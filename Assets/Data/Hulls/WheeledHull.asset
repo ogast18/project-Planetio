@@ -10,15 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 103de3064939cc142b663f4dac27344b, type: 3}
-  m_Name: BasicHull
+  m_Name: WheeledHull
   m_EditorClassIdentifier: Assembly-CSharp::HullStats
   baseHealth: 100
-  armorPercent: 0
+  armorPercent: 10
   maxSpeed: 6
   maxReverseSpeed: 3.5
   acceleration: 14
   turnSpeed: 220
   sideGrip: 8
+  releaseDeceleration: 4
   fullTurnSpeed: 2
   minDrive: 0.35
   reverseConeAngle: 90

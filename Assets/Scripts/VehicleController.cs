@@ -6,6 +6,10 @@ using UnityEngine.InputSystem;
 // The hull can only turn while it is rolling. It prefers driving forward: it only
 // reverses when the stick points inside a narrow cone straight behind the hull.
 // All numbers (movement, health, armor) come from the HullStats asset at the chosen level.
+// The hull's Movement Type changes how it drives:
+//   Wheeled: as described above.
+//   Tracked: the same, but it can turn while standing still.
+//   Flying:  it moves in the direction the stick points, without turning; the hull just slowly rotates that way.
 [RequireComponent(typeof(Rigidbody))]
 public class VehicleController : MonoBehaviour
 {
@@ -96,6 +100,13 @@ public class VehicleController : MonoBehaviour
         float dt = Time.fixedDeltaTime;
         float mag = Mathf.Clamp01(MoveInput.magnitude);
 
+        if (stats.movementType == HullMovementType.Flying)
+        {
+            reversing = false;
+            DriveFlying(dt, mag);
+            return;
+        }
+
         // Current speed along the facing direction (before turning this step).
         Vector3 forward = Forward(yaw);
         Vector3 vel = rb.linearVelocity;
@@ -122,7 +133,10 @@ public class VehicleController : MonoBehaviour
             float delta = Mathf.DeltaAngle(yaw, desiredYaw);
 
             // Turn only as much as we are rolling: no speed, no turning.
-            float turnFactor = Mathf.Clamp01(Mathf.Abs(currentFwdSpeed) / h.fullTurnSpeed);
+            // Tracked hulls are the exception: they can pivot on the spot.
+            float turnFactor = stats.movementType == HullMovementType.Tracked
+                ? 1f
+                : Mathf.Clamp01(Mathf.Abs(currentFwdSpeed) / h.fullTurnSpeed);
             yaw = Mathf.MoveTowardsAngle(yaw, desiredYaw, h.turnSpeed * turnFactor * dt);
 
             // Throttle: full when aligned, never below minDrive so it can always start moving and turn.
@@ -148,5 +162,42 @@ public class VehicleController : MonoBehaviour
         sideSpeed = Mathf.Lerp(sideSpeed, 0f, h.sideGrip * dt);
 
         rb.linearVelocity = forward * fwdSpeed + side * sideSpeed;
+    }
+
+    // Flying hull: the stick sets the direction of travel directly. The hull rotates slowly towards that
+    // direction, but its heading has no effect on where it goes. Speeding up along the stick direction uses
+    // "acceleration"; sideways drift fades with "sideGrip" (low = icy); letting go slows it with "releaseDeceleration".
+    void DriveFlying(float dt, float mag)
+    {
+        Vector3 vel = rb.linearVelocity;
+        Vector3 flat = new Vector3(vel.x, 0f, vel.z);
+
+        Vector3 dir = Vector3.zero;
+        if (mag > 0.01f)
+        {
+            dir = new Vector3(MoveInput.x, 0f, MoveInput.y).normalized;
+            float targetYaw = Mathf.Atan2(MoveInput.x, MoveInput.y) * Mathf.Rad2Deg;
+            yaw = Mathf.MoveTowardsAngle(yaw, targetYaw, h.turnSpeed * dt);
+        }
+
+        rb.MoveRotation(Quaternion.Euler(0f, yaw, 0f));
+        rb.angularVelocity = Vector3.zero;
+
+        if (mag > 0.01f)
+        {
+            float along = Vector3.Dot(flat, dir);
+            Vector3 across = flat - dir * along;
+
+            along = Mathf.MoveTowards(along, h.maxSpeed * mag, h.acceleration * dt);
+            across = Vector3.Lerp(across, Vector3.zero, h.sideGrip * dt);
+
+            flat = dir * along + across;
+        }
+        else
+        {
+            flat = Vector3.MoveTowards(flat, Vector3.zero, h.releaseDeceleration * dt);
+        }
+
+        rb.linearVelocity = flat;
     }
 }

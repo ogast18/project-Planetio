@@ -27,6 +27,15 @@ public class DebugLoadoutMenu : MonoBehaviour
     float previousTimeScale = 1f;
     Vector2 scroll;
 
+#if UNITY_EDITOR
+    // In the Editor the lists are refreshed every time the game starts, so new hull and turret assets always appear.
+    void Awake()
+    {
+        CollectAssets();
+        Debug.Log($"DebugLoadoutMenu: found {hulls.Length} hull and {turrets.Length} turret assets.", this);
+    }
+#endif
+
     void Start()
     {
         if (vehicle == null) vehicle = FindFirstObjectByType<VehicleController>();

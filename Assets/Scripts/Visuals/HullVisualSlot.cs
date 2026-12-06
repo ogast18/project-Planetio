@@ -137,7 +137,7 @@ public class HullVisualSlot : MonoBehaviour
         Current = go.GetComponent<HullVisual>();
         if (Current == null)
         {
-            Debug.LogError($"{prefab.name} has no HullVisual component on its root.", prefab);
+            Debug.LogError($"'{prefab.name}' has no HullVisual component on its root. If this is the model file (.fbx) from your Models folder, use the prefab made from it instead: the one with the hull visual script on its root.", prefab);
             return;
         }
         go.transform.localRotation = Quaternion.Euler(0f, Current.ModelYaw, 0f);   // turns a backwards-facing model round

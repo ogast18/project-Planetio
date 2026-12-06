@@ -69,7 +69,7 @@ public class TurretVisualSlot : MonoBehaviour
         var visual = go.GetComponent<TurretVisual>();
         if (visual == null)
         {
-            Debug.LogError($"{prefab.name} has no TurretVisual component on its root.", prefab);
+            Debug.LogError($"'{prefab.name}' has no TurretVisual component on its root. If this is the model file (.fbx) from your Models folder, use the prefab made from it instead: the one with the turret visual script on its root.", prefab);
             Destroy(go);
             return;
         }

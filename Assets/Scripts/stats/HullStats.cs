@@ -17,6 +17,8 @@ public class HullStats : ScriptableObject
     public float acceleration = 14f;       // how fast it speeds up and brakes
     public float turnSpeed = 220f;         // degrees per second at full turn rate
     public float sideGrip = 8f;            // higher = less drifting
+    [Tooltip("Flying hull only: how fast it slows down when the stick is released. Low = ice-like sliding")]
+    public float releaseDeceleration = 4f;
 
     [Header("Turning needs movement")]
     public float fullTurnSpeed = 2f;       // speed at which it turns at the full rate (0 speed = no turning)
@@ -58,7 +60,8 @@ public class HullStats : ScriptableObject
     public struct Resolved
     {
         public float maxHealth, armorPercent, maxSpeed, maxReverseSpeed, acceleration, turnSpeed,
-                     sideGrip, fullTurnSpeed, minDrive, reverseConeAngle, reverseSwitchMargin;
+                     sideGrip, fullTurnSpeed, minDrive, reverseConeAngle, reverseSwitchMargin,
+                     releaseDeceleration;
     }
 
     public Resolved AtLevel(int level)
@@ -77,7 +80,8 @@ public class HullStats : ScriptableObject
             fullTurnSpeed = fullTurnSpeed,
             minDrive = minDrive,
             reverseConeAngle = reverseConeAngle,
-            reverseSwitchMargin = reverseSwitchMargin
+            reverseSwitchMargin = reverseSwitchMargin,
+            releaseDeceleration = releaseDeceleration
         };
 
         foreach (var m in milestones)

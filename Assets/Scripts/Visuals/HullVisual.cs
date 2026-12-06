@@ -36,6 +36,29 @@ public abstract class HullVisual : MonoBehaviour
     Vector3 measuredVel;
     float measuredYaw;
 
+    // If the Turret Mount field was left empty, look for a child called "...TurretMount..." or "...Turret_Mount...".
+    protected virtual void Awake()
+    {
+        if (turretMount == null) turretMount = FindChildContaining("TurretMount") ?? FindChildContaining("Turret_Mount");
+    }
+
+    /// <summary>First child (at any depth) whose name contains the text, or null.</summary>
+    protected Transform FindChildContaining(string text)
+    {
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            if (t != transform && t.name.Contains(text)) return t;
+        return null;
+    }
+
+    /// <summary>All children (at any depth) whose name starts with the text, in the order of the hierarchy.</summary>
+    protected Transform[] FindChildrenStartingWith(string prefix)
+    {
+        var list = new System.Collections.Generic.List<Transform>();
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            if (t != transform && t.name.StartsWith(prefix)) list.Add(t);
+        return list.ToArray();
+    }
+
     /// <summary>Called by HullVisualSlot right after the model is spawned, at rest.</summary>
     public virtual void Initialize(Transform vehicleRoot)
     {
