@@ -89,7 +89,7 @@ public class TrackedHullVisual : HullVisual
         float right = forwardSpeed - turn;
 
         // Texture scrolling. Tile length is defined in the model's own size, so undo the model scale.
-        float sign = invertScroll ? -1f : 1f;
+        float sign = invertScroll ? 1f : -1f;   // the tank model's texture runs the other way, so "normal" is negative
         leftOffset = Mathf.Repeat(leftOffset + sign * left / Scale * scrollPerMetre * dt, 1f);
         rightOffset = Mathf.Repeat(rightOffset + sign * right / Scale * scrollPerMetre * dt, 1f);
 

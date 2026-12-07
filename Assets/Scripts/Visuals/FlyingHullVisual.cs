@@ -29,9 +29,17 @@ public class FlyingHullVisual : HullVisual
     [SerializeField] float fanSpeed = 900f;            // degrees per second at full speed
     [SerializeField] bool invertFan;
 
+    [Header("Thruster direction fixes (only if they point the wrong way)")]
+    [Tooltip("Extra turn of the thrusters in degrees. 180 turns them round if they sit backwards")]
+    [SerializeField] float thrusterAngleOffset = 0f;
+    [Tooltip("Tick this if the thrusters swing the wrong way when you push the stick")]
+    [SerializeField] bool invertThrusterTurn;
+
     [Header("Exhaust flames (optional)")]
     [Tooltip("One particle system per thruster, as children of the thruster pivots. They are aimed to blow out of the back")]
     [SerializeField] ParticleSystem[] exhausts;
+    [Tooltip("Tick this if the flames blow out of the front instead of the back")]
+    [SerializeField] bool flipExhaust;
     [SerializeField] float idleRate = 8f;
     [SerializeField] float maxRate = 50f;
     [SerializeField] float speedForMaxRate = 8f;
@@ -97,6 +105,19 @@ public class FlyingHullVisual : HullVisual
         if (n == 0) Debug.LogWarning(report, this);
         else Debug.Log(report, this);
 
+        // Make sure the flames are running: looping, in world space (so they trail behind), and playing.
+        if (exhausts != null)
+        {
+            foreach (ParticleSystem ps in exhausts)
+            {
+                if (!ps) continue;
+                var main = ps.main;
+                main.loop = true;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                ps.Play();
+            }
+        }
+
         int m = fans != null ? fans.Length : 0;
         fanStart = new Quaternion[m];
         fanAxis = new Vector3[m];
@@ -146,12 +167,13 @@ public class FlyingHullVisual : HullVisual
         }
 
         if (useTestThrusterAngle) target = testThrusterAngle;
+        if (invertThrusterTurn) target = -target;
         thrusterYaw = Mathf.MoveTowardsAngle(thrusterYaw, target, thrusterTurnSpeed * dt);
 
         if (thrusterPivots == null || pivotStart == null) return;
         for (int i = 0; i < thrusterPivots.Length; i++)
             if (thrusterPivots[i])
-                thrusterPivots[i].localRotation = Quaternion.AngleAxis(thrusterYaw, pivotAxis[i]) * pivotStart[i];
+                thrusterPivots[i].localRotation = Quaternion.AngleAxis(thrusterYaw + thrusterAngleOffset, pivotAxis[i]) * pivotStart[i];
     }
 
     void SpinFans(float dt)
@@ -171,8 +193,8 @@ public class FlyingHullVisual : HullVisual
         if (exhausts == null || exhausts.Length == 0) return;
 
         // The thrusters point where they are turned, so the exhaust blows the opposite way.
-        Vector3 facing = Quaternion.AngleAxis(thrusterYaw, Root.up) * Root.forward;
-        Quaternion blow = Quaternion.LookRotation(-facing, Root.up);
+        Vector3 facing = Quaternion.AngleAxis(thrusterYaw + thrusterAngleOffset, Root.up) * Root.forward;
+        Quaternion blow = Quaternion.LookRotation(flipExhaust ? facing : -facing, Root.up);
 
         float t = Mathf.Clamp01(LocalVelocity.magnitude / Mathf.Max(0.01f, speedForMaxRate));
         float rate = Mathf.Lerp(idleRate, maxRate, t);
@@ -180,6 +202,7 @@ public class FlyingHullVisual : HullVisual
         foreach (ParticleSystem ps in exhausts)
         {
             if (!ps) continue;
+            if (!ps.isPlaying) ps.Play();
             ps.transform.rotation = blow;
             var e = ps.emission;
             e.rateOverTime = rate;

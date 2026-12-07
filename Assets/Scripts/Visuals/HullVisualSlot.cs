@@ -25,6 +25,14 @@ public class HullVisualSlot : MonoBehaviour
     [Tooltip("Shift of the turret on its mount (x right, y up, z forward). Use a negative y to sit it lower")]
     [SerializeField] Vector3 turretOffset = Vector3.zero;
 
+    [Header("Collider")]
+    [Tooltip("Resizes the vehicle's Box Collider to match each hull model, so a big tank and a small flyer collide at their real size")]
+    [SerializeField] bool fitColliderToHull = true;
+    [SerializeField, Range(0.5f, 1.2f), Tooltip("1 = exactly the size of the model. A bit lower stops it snagging on walls")]
+    float colliderFit = 1f;
+    [Tooltip("The collider's bottom stays this far above the ground, so it doesn't rub on the floor")]
+    [SerializeField] float colliderGroundClearance = 0.05f;
+
     [Header("Fallback look (only used if there is no VehicleController)")]
     [SerializeField] HullStats equipOnStart;    // optional: spawn this hull's model when the scene starts
     [SerializeField, Min(1)] int startLevel = 1;
@@ -142,6 +150,7 @@ public class HullVisualSlot : MonoBehaviour
         }
         go.transform.localRotation = Quaternion.Euler(0f, Current.ModelYaw, 0f);   // turns a backwards-facing model round
         Current.Initialize(vehicleRoot);                                           // must run after the turn: it records the rest pose
+        if (fitColliderToHull) FitCollider(go);
 
         if (turret && Current.TurretMount)
         {
@@ -153,5 +162,51 @@ public class HullVisualSlot : MonoBehaviour
 
         currentPrefab = prefab;
         VisualChanged?.Invoke(Current);
+    }
+    // Sizes the vehicle's Box Collider to the hull model: the box around all its meshes (the placeholder turret
+    // is left out), measured in the vehicle's own space so it turns with the vehicle.
+    void FitCollider(GameObject model)
+    {
+        BoxCollider box = vehicleRoot.GetComponent<BoxCollider>();
+        if (box == null)
+        {
+            Debug.LogWarning("HullVisualSlot: there is no Box Collider on the vehicle, so the collider was not fitted to the hull.", this);
+            return;
+        }
+
+        bool found = false;
+        Bounds b = new Bounds();
+        Matrix4x4 toRoot = vehicleRoot.worldToLocalMatrix;
+        Transform skip = Current != null && Current.PlaceholderTurret ? Current.PlaceholderTurret.transform : null;
+
+        foreach (MeshFilter mf in model.GetComponentsInChildren<MeshFilter>())
+        {
+            if (mf.sharedMesh == null) continue;
+            if (skip != null && mf.transform.IsChildOf(skip)) continue;
+
+            Bounds mb = mf.sharedMesh.bounds;
+            Matrix4x4 m = toRoot * mf.transform.localToWorldMatrix;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = mb.center + Vector3.Scale(mb.extents,
+                    new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                Vector3 p = m.MultiplyPoint3x4(corner);
+                if (!found) { b = new Bounds(p, Vector3.zero); found = true; }
+                else b.Encapsulate(p);
+            }
+        }
+        if (!found) return;
+
+        // Keep the bottom a little above the ground.
+        float groundLocalY = (groundWorldY - vehicleRoot.position.y) / Mathf.Max(0.0001f, vehicleRoot.lossyScale.y);
+        float minY = Mathf.Max(b.min.y, groundLocalY + colliderGroundClearance);
+        float maxY = Mathf.Max(b.max.y, minY + 0.1f);
+
+        Vector3 size = new Vector3(b.size.x * colliderFit, (maxY - minY) * colliderFit, b.size.z * colliderFit);
+        Vector3 center = new Vector3(b.center.x, (minY + maxY) * 0.5f, b.center.z);
+
+        box.center = center;
+        box.size = size;
+        Debug.Log($"HullVisualSlot: collider fitted to the hull, size {size.x:0.00} x {size.y:0.00} x {size.z:0.00}.", this);
     }
 }

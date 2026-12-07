@@ -12,16 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 103de3064939cc142b663f4dac27344b, type: 3}
   m_Name: TankHull
   m_EditorClassIdentifier: Assembly-CSharp::HullStats
-  baseHealth: 100
-  armorPercent: 0
-  maxSpeed: 6
-  maxReverseSpeed: 3.5
-  acceleration: 14
-  turnSpeed: 220
+  baseHealth: 250
+  armorPercent: 35
+  maxSpeed: 3.5
+  maxReverseSpeed: 2
+  acceleration: 8
+  turnSpeed: 180
   sideGrip: 8
   releaseDeceleration: 4
   fullTurnSpeed: 2
-  minDrive: 0.35
+  minDrive: 0
   reverseConeAngle: 90
   reverseSwitchMargin: 12
   healthMultiplier:
@@ -66,5 +66,5 @@ MonoBehaviour:
     turnSpeedMultiplier: 1.1
   movementType: 1
   visualStages:
-  - fromLevel: 0
-    visualPrefab: {fileID: 919132149155446097, guid: b6c59fb7e4c0b2a46aa8edf6e071ec55, type: 3}
+  - fromLevel: 1
+    visualPrefab: {fileID: 7279464345586050033, guid: 641bc2b48a56b8a4799b343f3c56cf59, type: 3}
