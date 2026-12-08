@@ -86,6 +86,7 @@ public class TurretVisualSlot : MonoBehaviour
             weapon.Fired += visual.OnFire;
             weapon.FiringStarted += visual.OnFireStart;
             weapon.FiringStopped += visual.OnFireStop;
+            if (weapon.IsFiring) visual.OnFireStart();   // swapped in the middle of firing: catch up
         }
 
         foreach (GameObject g in hideWhenModelled)
