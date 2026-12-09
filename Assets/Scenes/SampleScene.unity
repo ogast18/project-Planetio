@@ -1055,6 +1055,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DebugLoadoutMenu
   hulls:
   - {fileID: 11400000, guid: 917c1c1797793864a93d0351f0564b00, type: 2}
+  - {fileID: 11400000, guid: cf995d63797121c4fb5ffa4ac5b51520, type: 2}
+  - {fileID: 11400000, guid: d3c183f24c1bd2b4c93017a46a36dff6, type: 2}
   turrets:
   - {fileID: 11400000, guid: 042d9f9c690f89a4a916681d7d9252e4, type: 2}
   - {fileID: 11400000, guid: e856523b7a6469e49a700f9ba0240c03, type: 2}
@@ -1065,7 +1067,7 @@ MonoBehaviour:
   vehicle: {fileID: 2031885911}
   turret: {fileID: 2034326825}
   pauseWhileOpen: 1
-  onlyInDevelopment: 1
+  onlyInDevelopment: 0
 --- !u!4 &1067346834
 Transform:
   m_ObjectHideFlags: 0
@@ -1418,6 +1420,7 @@ GameObject:
   - component: {fileID: 1512758266}
   - component: {fileID: 1512758265}
   - component: {fileID: 1512758264}
+  - component: {fileID: 1512758267}
   m_Layer: 0
   m_Name: Base
   m_TagString: Untagged
@@ -1480,6 +1483,22 @@ Transform:
   - {fileID: 548017502}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1512758267
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1512758263}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b027174f916285647a300bef427a0bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RepairZoneDisplay
+  zoneMaterial: {fileID: 2100000, guid: c4dfa76f7085d6a4c9871ef664b9fb36, type: 2}
+  groundHeight: 0.04
+  onlyDuringBreak: 1
+  segments: 64
 --- !u!1 &1622540745
 GameObject:
   m_ObjectHideFlags: 0
@@ -2641,6 +2660,7 @@ MonoBehaviour:
   fitColliderToHull: 1
   colliderFit: 1
   colliderGroundClearance: 0.05
+  matchHealthRadius: 1
   equipOnStart: {fileID: 11400000, guid: 917c1c1797793864a93d0351f0564b00, type: 2}
   startLevel: 1
 --- !u!1 &2034326823

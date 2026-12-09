@@ -40,6 +40,7 @@ public class WorldUI : MonoBehaviour
     public float riseDistance = 70f;                                // canvas units
     public Color damageToEnemyColor = new Color(1f, 0.92f, 0.3f);   // yellow
     public Color damageToAllyColor = new Color(1f, 0.45f, 0.25f);   // orange-red
+    public Color healColor = new Color(0.35f, 1f, 0.45f);           // green "+amount"
     [Min(0f), Tooltip("Hits on the same target within this many seconds of a number appearing are added to that number instead of making a new one. 0 = every hit gets its own number")]
     public float mergeWindow = 0.25f;
 
@@ -60,7 +61,8 @@ public class WorldUI : MonoBehaviour
         public float startOffset;
         public float xJitter;
         public float age;
-        public float total;        // damage added up in this number
+        public bool heal;          // a green "+" healing number instead of a "-" damage number
+        public float total;        // damage (or healing) added up in this number
         public RectTransform rect;
         public Text text;
     }
@@ -118,18 +120,23 @@ public class WorldUI : MonoBehaviour
 
     // ---- Damage numbers --------------------------------------------------
 
-    public void ShowDamage(Health h, float amount)
+    public void ShowDamage(Health h, float amount) { Show(h, amount, false); }
+
+    // Green "+amount" over something that was healed.
+    public void ShowHeal(Health h, float amount) { Show(h, amount, true); }
+
+    void Show(Health h, float amount, bool heal)
     {
         if (h == null) return;
 
-        // A fresh number on the same target? Add to it instead of stacking another one on top.
+        // A fresh number of the same kind on the same target? Add to it instead of stacking another one on top.
         // (8 shotgun pellets land together and read as one number.)
         if (mergeWindow > 0f)
         {
             for (int i = floats.Count - 1; i >= 0; i--)
             {
                 Floating existing = floats[i];
-                if (existing.owner == h && existing.age < mergeWindow)
+                if (existing.owner == h && existing.heal == heal && existing.age < mergeWindow)
                 {
                     existing.total += amount;
                     SetText(existing);
@@ -141,6 +148,7 @@ public class WorldUI : MonoBehaviour
         Floating f = pool.Count > 0 ? pool.Pop() : CreateFloating();
 
         f.owner = h;
+        f.heal = heal;
         f.lastPos = h.transform.position;
         f.startOffset = h.barOffset + 32f;               // starts just above the health bar
         f.xJitter = Random.Range(-18f, 18f);             // so numbers from fast hits don't sit exactly on top of each other
@@ -148,7 +156,7 @@ public class WorldUI : MonoBehaviour
         f.total = amount;
 
         SetText(f);
-        f.text.color = h.team == Team.Enemy ? damageToEnemyColor : damageToAllyColor;
+        f.text.color = heal ? healColor : (h.team == Team.Enemy ? damageToEnemyColor : damageToAllyColor);
         f.text.canvasRenderer.SetAlpha(1f);
         f.rect.gameObject.SetActive(true);
 
@@ -158,7 +166,8 @@ public class WorldUI : MonoBehaviour
     static void SetText(Floating f)
     {
         float v = f.total;
-        f.text.text = "-" + (v >= 1f ? Mathf.RoundToInt(v).ToString() : v.ToString("0.#"));
+        string number = v >= 1f ? Mathf.RoundToInt(v).ToString() : v.ToString("0.#");
+        f.text.text = (f.heal ? "+" : "-") + number;
     }
 
     Floating CreateFloating()

@@ -23,6 +23,9 @@ public class Health : MonoBehaviour
     public float barOffset = 55f;      // how far above the object the bar floats (screen units, bigger objects need more)
     public float barWidth = 90f;       // bar width (screen units)
     public bool showDamageNumbers = true;
+    public bool showHealNumbers = true;   // floating green "+amount" when healed (the base's repairs and regeneration)
+    [Min(0.1f), Tooltip("Healing happens a little every frame, so it is added up and shown as one number every this many seconds")]
+    public float healNumberInterval = 0.5f;
 
     [Header("Feedback")]
     public bool hitPunch = true;       // small scale pulse when hit (turn off for the vehicle and for enemies hit by fast-firing turrets)
@@ -35,6 +38,8 @@ public class Health : MonoBehaviour
 
     Vector3 baseScale;
     float punch;
+    float healPending;     // health restored since the last "+amount" number
+    float healTimer;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { All.Clear(); }
@@ -90,10 +95,14 @@ public class Health : MonoBehaviour
     }
 
     // Restores health up to the maximum (used by the base's repairs between waves). Does nothing once dead.
+    // What was really restored is added up and shown as a green "+amount" number now and then.
     public void Heal(float amount)
     {
         if (!IsAlive || amount <= 0f) return;
+
+        float before = Current;
         Current = Mathf.Min(maxHealth, Current + amount);
+        healPending += Current - before;
     }
 
     // Instant death with no armor and no damage number (e.g. a kamikaze enemy that explodes).
@@ -110,8 +119,24 @@ public class Health : MonoBehaviour
         if (destroyOnDeath) Destroy(gameObject);
     }
 
+    // Shows the healing added up so far as one number, about every healNumberInterval seconds.
+    // Less than 1 point waits and keeps adding up, so slow healing doesn't make a stream of "+0.2".
+    void UpdateHealNumber()
+    {
+        if (healPending <= 0f) { healTimer = 0f; return; }
+
+        healTimer += Time.deltaTime;
+        if (healTimer < healNumberInterval || healPending < 1f) return;
+
+        if (showHealNumbers) WorldUI.Instance.ShowHeal(this, healPending);
+        healPending = 0f;
+        healTimer = 0f;
+    }
+
     void Update()
     {
+        UpdateHealNumber();
+
         if (!hitPunch || punch <= 0f) return;
 
         punch = Mathf.MoveTowards(punch, 0f, Time.deltaTime * 6f);

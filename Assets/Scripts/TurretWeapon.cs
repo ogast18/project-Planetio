@@ -402,13 +402,15 @@ public class TurretWeapon : MonoBehaviour
             mr.receiveShadows = false;
             coneMesh = new Mesh { name = "FiringCone" };
             coneObject.GetComponent<MeshFilter>().sharedMesh = coneMesh;
-
-            // Lay it on the ground, whatever height the turret sits at.
-            coneObject.transform.localPosition = new Vector3(0f, groundHeight - transform.position.y, 0f);
         }
 
         coneObject.SetActive(showCone);
         if (!showCone) return;
+
+        // Lay it on the ground every frame, whatever height the turret sits at. The turret moves up and down when
+        // the hull model is spawned or swapped, so a height worked out once could leave the cone under the floor.
+        Vector3 tp = transform.position;
+        coneObject.transform.position = new Vector3(tp.x, groundHeight, tp.z);
 
         float half = CurrentConeAngle * 0.5f;
         int segments = Mathf.Clamp(Mathf.CeilToInt(CurrentConeAngle / Mathf.Max(0.5f, coneSegmentAngle)), 2, 180);
