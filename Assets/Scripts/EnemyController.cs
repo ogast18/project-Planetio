@@ -128,6 +128,20 @@ public class EnemyController : MonoBehaviour
         NavGrid.Instance.RecordDeath(transform.position, damageDealt, s.damage);
     }
 
+    // Kamikaze: touching the vehicle or the base sets it off, whatever the distance check says. Without this, a big
+    // collider can hold it just outside its explode range, so it sits on the target without ever blowing up.
+    void OnCollisionEnter(Collision c) { ExplodeOnContact(c); }
+    void OnCollisionStay(Collision c) { ExplodeOnContact(c); }
+
+    void ExplodeOnContact(Collision c)
+    {
+        if (stats == null || exploded || s.attackType != EnemyStats.AttackType.Kamikaze) return;
+
+        Health other = c.collider.GetComponentInParent<Health>();
+        if (other != null && other != health && other.team != MyTeam && other.IsAlive)
+            Explode();
+    }
+
     // Called whenever this enemy (or one of its bullets) deals damage.
     void CreditDamage(float amount, Vector3 from)
     {

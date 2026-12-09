@@ -32,6 +32,8 @@ public class HullVisualSlot : MonoBehaviour
     float colliderFit = 1f;
     [Tooltip("The collider's bottom stays this far above the ground, so it doesn't rub on the floor")]
     [SerializeField] float colliderGroundClearance = 0.05f;
+    [Tooltip("Also sets the vehicle's Health radius to the hull's size. Enemies (like a detonator) and turrets use that radius to judge how close the vehicle is")]
+    [SerializeField] bool matchHealthRadius = true;
 
     [Header("Fallback look (only used if there is no VehicleController)")]
     [SerializeField] HullStats equipOnStart;    // optional: spawn this hull's model when the scene starts
@@ -207,6 +209,12 @@ public class HullVisualSlot : MonoBehaviour
 
         box.center = center;
         box.size = size;
+
+        if (matchHealthRadius)
+        {
+            Health health = vehicleRoot.GetComponent<Health>();
+            if (health != null) health.radius = Mathf.Max(size.x, size.z) * 0.5f;
+        }
         Debug.Log($"HullVisualSlot: collider fitted to the hull, size {size.x:0.00} x {size.y:0.00} x {size.z:0.00}.", this);
     }
 }
