@@ -130,6 +130,7 @@ public class HullVisualSlot : MonoBehaviour
     public void Equip(GameObject prefab)
     {
         if (prefab == null || prefab == currentPrefab) return;   // same look: nothing to do
+        currentPrefab = prefab;   // set first, so a broken prefab is reported once, not spawned again every frame
 
         Quaternion turretRot = turret ? turret.rotation : Quaternion.identity;
         if (turret) turret.SetParent(vehicleRoot, true);         // rescue the turret before the old hull goes
@@ -148,6 +149,7 @@ public class HullVisualSlot : MonoBehaviour
         if (Current == null)
         {
             Debug.LogError($"'{prefab.name}' has no HullVisual component on its root. If this is the model file (.fbx) from your Models folder, use the prefab made from it instead: the one with the hull visual script on its root.", prefab);
+            Destroy(go);
             return;
         }
         go.transform.localRotation = Quaternion.Euler(0f, Current.ModelYaw, 0f);   // turns a backwards-facing model round
@@ -162,7 +164,6 @@ public class HullVisualSlot : MonoBehaviour
             if (Current.PlaceholderTurret) Current.PlaceholderTurret.SetActive(false);
         }
 
-        currentPrefab = prefab;
         VisualChanged?.Invoke(Current);
     }
     // Sizes the vehicle's Box Collider to the hull model: the box around all its meshes (the placeholder turret

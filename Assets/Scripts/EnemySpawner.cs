@@ -23,7 +23,6 @@ public class EnemySpawner : MonoBehaviour
 
     [Header("References")]
     public EnemyType[] enemyTypes;          // the mix of enemies this spawner can create
-    public GameObject enemyPrefab;          // old single slot: only used if Enemy Types is empty
     public Transform[] spawnPoints;         // optional: if empty, it spawns around this object
 
     [Header("Spawning (tune these)")]
@@ -36,7 +35,9 @@ public class EnemySpawner : MonoBehaviour
     [Header("Waves (set by the WaveManager, no need to touch)")]
     public bool waveControlled;             // true = waits for the WaveManager to start each wave
 
-    readonly List<GameObject> spawned = new List<GameObject>();
+    // Enemies of this spawner that have not died yet. Dead ones are switched off and reused by the EnemyPool
+    // (possibly by another spawner), so "alive" is tracked through the Died event, not by checking for null.
+    readonly List<Health> spawned = new List<Health>();
     float timer;
     int spawnedTotal;
 
@@ -51,7 +52,7 @@ public class EnemySpawner : MonoBehaviour
     // Enemies of this spawner that are alive right now.
     public int Alive
     {
-        get { Prune(); return spawned.Count; }
+        get { return spawned.Count; }
     }
 
     // Enemies still to be defeated: not spawned yet plus alive (0 when endless).
@@ -111,21 +112,20 @@ public class EnemySpawner : MonoBehaviour
         if (timer > 0f) return;
 
         // Full: keep waiting, and spawn as soon as there is room.
-        Prune();
         if (spawned.Count >= maxAlive) return;
 
         Spawn();
         timer = interval;
     }
 
-    // Forget enemies that have died.
-    void Prune()
+    // Forget an enemy that has died.
+    void OnEnemyDied(Health h)
     {
-        for (int i = spawned.Count - 1; i >= 0; i--)
-            if (spawned[i] == null) spawned.RemoveAt(i);
+        h.Died -= OnEnemyDied;
+        spawned.Remove(h);
     }
 
-    // Picks one prefab from the enemy mix by weight (falls back to the old single Enemy Prefab slot).
+    // Picks one prefab from the enemy mix by weight.
     GameObject PickPrefab()
     {
         EnemyType[] types = (waveTypes != null && waveTypes.Length > 0) ? waveTypes : enemyTypes;
@@ -143,7 +143,7 @@ public class EnemySpawner : MonoBehaviour
             }
         }
 
-        if (total <= 0f) return enemyPrefab;
+        if (total <= 0f) return null;
 
         float roll = Random.value * total;
         foreach (EnemyType t in types)
@@ -169,7 +169,7 @@ public class EnemySpawner : MonoBehaviour
                                   prefab.transform.position.y,   // keep the height saved in the prefab
                                   p.position.z + offset.y);
 
-        GameObject enemy = Instantiate(prefab, pos, Quaternion.identity);
+        GameObject enemy = EnemyPool.Get(prefab, pos, Quaternion.identity);
 
         // Later waves are stronger.
         if (waveControlled)
@@ -178,7 +178,16 @@ public class EnemySpawner : MonoBehaviour
             if (ec != null) ec.SetScaling(waveHealth, waveDamage);
         }
 
-        spawned.Add(enemy);
+        Health health = enemy.GetComponent<Health>();
+        if (health != null)
+        {
+            health.Died += OnEnemyDied;
+            spawned.Add(health);
+        }
+        else
+        {
+            Debug.LogError("Enemy prefab '" + prefab.name + "' has no Health component, so it can never be defeated.", prefab);
+        }
         spawnedTotal++;
     }
 }

@@ -50,7 +50,21 @@ public class Health : MonoBehaviour
         baseScale = transform.localScale;
     }
 
-    void OnEnable() { All.Add(this); }
+    void OnEnable()
+    {
+        All.Add(this);
+
+        // A dead enemy coming back from the EnemyPool: start a fresh life. (On the very first enable Current
+        // is already full, so nothing happens.)
+        if (!IsAlive)
+        {
+            Current = maxHealth;
+            punch = 0f;
+            healPending = 0f;
+            healTimer = 0f;
+            transform.localScale = baseScale;
+        }
+    }
     void OnDisable() { All.Remove(this); }
 
     void Start()
@@ -116,7 +130,9 @@ public class Health : MonoBehaviour
     {
         Current = 0f;
         Died?.Invoke(this);
-        if (destroyOnDeath) Destroy(gameObject);
+        // Pooled enemies are switched off for reuse; anything else is destroyed. Died was invoked first, because
+        // switching off is immediate (unlike Destroy).
+        if (destroyOnDeath && !EnemyPool.Release(gameObject)) Destroy(gameObject);
     }
 
     // Shows the healing added up so far as one number, about every healNumberInterval seconds.

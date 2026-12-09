@@ -163,9 +163,23 @@ public class WorldUI : MonoBehaviour
         floats.Add(f);
     }
 
+    // Ready-made "-N" and "+N" strings, filled the first time a value is needed, so frequent hits make no garbage.
+    // Safe without a reset between play sessions: strings never change, so a cached one is always still right.
+    const int CachedMax = 1000;
+    static readonly string[] damageStrings = new string[CachedMax];
+    static readonly string[] healStrings = new string[CachedMax];
+
     static void SetText(Floating f)
     {
         float v = f.total;
+        if (v >= 1f && v < CachedMax - 0.5f)
+        {
+            int n = Mathf.RoundToInt(v);
+            string[] cache = f.heal ? healStrings : damageStrings;
+            f.text.text = cache[n] ?? (cache[n] = (f.heal ? "+" : "-") + n.ToString());
+            return;
+        }
+
         string number = v >= 1f ? Mathf.RoundToInt(v).ToString() : v.ToString("0.#");
         f.text.text = (f.heal ? "+" : "-") + number;
     }
@@ -213,8 +227,9 @@ public class WorldUI : MonoBehaviour
                 continue;
             }
 
+            // A pooled enemy that died is only switched off, not destroyed: hide its bar until it comes back.
             Vector3 sp = cam.WorldToScreenPoint(b.health.transform.position);
-            bool visible = sp.z > 0f;
+            bool visible = sp.z > 0f && b.health.isActiveAndEnabled;
             if (visible != b.shown)
             {
                 b.shown = visible;
@@ -254,7 +269,7 @@ public class WorldUI : MonoBehaviour
             }
 
             // Follow the target while it lives; stay where it died otherwise.
-            if (f.owner != null) f.lastPos = f.owner.transform.position;
+            if (f.owner != null && f.owner.IsAlive) f.lastPos = f.owner.transform.position;
 
             Vector3 sp = cam.WorldToScreenPoint(f.lastPos);
             f.rect.gameObject.SetActive(sp.z > 0f);

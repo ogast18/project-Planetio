@@ -61,6 +61,7 @@ public class TurretWeapon : MonoBehaviour
     Vector3[] coneVerts;
     int[] coneTris;
     int builtSegments = -1;
+    const int MaxSegments = 180;
     readonly RaycastHit[] hitBuffer = new RaycastHit[16];
 
     // Beam / flame state
@@ -347,16 +348,12 @@ public class TurretWeapon : MonoBehaviour
             ramp.TryGetValue(h, out float t);
             float rampMultiplier = Mathf.Lerp(1f, s.rampMaxMultiplier, Mathf.Clamp01(t / Mathf.Max(0.01f, s.rampTime)));
 
-            h.TakeDamage(s.damage * interval * rampMultiplier * FlameArmorMultiplier(h), forward, 0f, s.armorPenetration);
+            h.TakeDamage(s.damage * interval * rampMultiplier, forward, 0f, s.armorPenetration);
 
             if (s.burnDamageFraction > 0f && s.burnDuration > 0f)
                 BurnEffect.Apply(h, s.damage * s.burnDamageFraction, s.burnDuration);
         }
     }
-
-    // Reserved for later: low-armor enemies should burn more easily (take more flame damage) and
-    // high-armor enemies less. For now every target takes the normal amount.
-    float FlameArmorMultiplier(Health target) { return 1f; }
 
     void Fire()
     {
@@ -402,6 +399,17 @@ public class TurretWeapon : MonoBehaviour
             mr.receiveShadows = false;
             coneMesh = new Mesh { name = "FiringCone" };
             coneObject.GetComponent<MeshFilter>().sharedMesh = coneMesh;
+
+            // Sized for the most slices there can be (180), once. A narrower cone just uses the first part of them,
+            // so changing the cone width never allocates.
+            coneVerts = new Vector3[MaxSegments + 2];
+            coneTris = new int[MaxSegments * 3];
+            for (int i = 0; i < MaxSegments; i++)
+            {
+                coneTris[i * 3] = 0;
+                coneTris[i * 3 + 1] = i + 1;
+                coneTris[i * 3 + 2] = i + 2;
+            }
         }
 
         coneObject.SetActive(showCone);
@@ -413,23 +421,15 @@ public class TurretWeapon : MonoBehaviour
         coneObject.transform.position = new Vector3(tp.x, groundHeight, tp.z);
 
         float half = CurrentConeAngle * 0.5f;
-        int segments = Mathf.Clamp(Mathf.CeilToInt(CurrentConeAngle / Mathf.Max(0.5f, coneSegmentAngle)), 2, 180);
+        int segments = Mathf.Clamp(Mathf.CeilToInt(CurrentConeAngle / Mathf.Max(0.5f, coneSegmentAngle)), 2, MaxSegments);
 
         // Only rebuild the triangle list when the number of slices changes.
         if (segments != builtSegments)
         {
             builtSegments = segments;
-            coneVerts = new Vector3[segments + 2];
-            coneTris = new int[segments * 3];
-            for (int i = 0; i < segments; i++)
-            {
-                coneTris[i * 3] = 0;
-                coneTris[i * 3 + 1] = i + 1;
-                coneTris[i * 3 + 2] = i + 2;
-            }
             coneMesh.Clear();
-            coneMesh.vertices = coneVerts;
-            coneMesh.triangles = coneTris;
+            coneMesh.SetVertices(coneVerts, 0, segments + 2);
+            coneMesh.SetTriangles(coneTris, 0, segments * 3, 0);
         }
 
         // The outline is re-measured every frame, so it follows walls as you drive and aim.
@@ -445,7 +445,7 @@ public class TurretWeapon : MonoBehaviour
             coneVerts[i + 1] = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * d;
         }
 
-        coneMesh.vertices = coneVerts;
+        coneMesh.SetVertices(coneVerts, 0, segments + 2);
         coneMesh.RecalculateBounds();
     }
 }

@@ -91,16 +91,34 @@ public class EnemyController : MonoBehaviour
         if (stats == null)
             Debug.LogError("EnemyController has no EnemyStats assigned, so this enemy will not act.", this);
         RefreshStats();
+    }
 
+    // Everything that belongs to one life. Runs on every enable, so an enemy reused from the EnemyPool starts clean.
+    void ResetState()
+    {
         yaw = transform.eulerAngles.y;
         attackTimer = stats != null ? s.attackInterval : 1f;
         repathTimer = Random.value * baseRepathInterval;   // so enemies don't all plan on the same frame
         lastProgressPos = transform.position;
         prevPos = transform.position;
+        exploded = false;
+        wasBlocked = false;
+        damageDealt = 0f;
+        idleTimer = 0f;
+        pushVelocity = Vector3.zero;
+        chasing = false;
+        currentTarget = null;
+        path.Clear();
+        pathIndex = 0;
+        progressTimer = 0f;
+        escapeTimer = 0f;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
     }
 
     void OnEnable()
     {
+        ResetState();
         All.Add(this);
         if (health != null)
         {
