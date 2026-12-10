@@ -20,3 +20,10 @@ MonoBehaviour:
     amount: 10
   - material: {fileID: 11400000, guid: 3c70ccdfadbc77c4b9d0f35f20176856, type: 2}
     amount: 3
+  craftCost:
+  - material: {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
+    amount: 40
+  - material: {fileID: 11400000, guid: c621b606af3a6824f88db2548bf478a0, type: 2}
+    amount: 25
+  - material: {fileID: 11400000, guid: 3c70ccdfadbc77c4b9d0f35f20176856, type: 2}
+    amount: 6

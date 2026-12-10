@@ -47,8 +47,19 @@ public class LootPickup : MonoBehaviour
         Blueprint[] list = stats.blueprints;
         if (list != null && list.Length > 0 && Random.value < stats.blueprintChance)
         {
-            Blueprint b = list[Random.Range(0, list.Length)];
-            if (b != null) Spawn(position).Setup(b);
+            // Only blueprints the player can use next (see Progression.CanDrop). Counted first, then picked by
+            // index, so nothing is allocated.
+            int eligible = 0;
+            for (int i = 0; i < list.Length; i++)
+                if (list[i] != null && Progression.CanDrop(list[i])) eligible++;
+            if (eligible == 0) return;
+
+            int pick = Random.Range(0, eligible);
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (list[i] == null || !Progression.CanDrop(list[i])) continue;
+                if (pick-- == 0) { Spawn(position).Setup(list[i]); break; }
+            }
         }
     }
 

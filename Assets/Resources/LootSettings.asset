@@ -23,3 +23,44 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c418c68232a8b4544a4ca74ccf6f2a17, type: 2}
   - {fileID: 11400000, guid: b1431a66e3a6bec4598b078e9ba3fe9c, type: 2}
   - {fileID: 11400000, guid: 84f1d83e8c5188f498f1a345da7836e4, type: 2}
+  allBlueprints:
+  - {fileID: 11400000, guid: 84f1d83e8c5188f498f1a345da7836e4, type: 2}
+  - {fileID: 11400000, guid: 6aeed4599c11c694e95c8044f9bac4e6, type: 2}
+  - {fileID: 11400000, guid: 88ce2ee64a1517e4f972e7b11f0d7cf9, type: 2}
+  - {fileID: 11400000, guid: b1431a66e3a6bec4598b078e9ba3fe9c, type: 2}
+  - {fileID: 11400000, guid: 5d8da614872295a41bdd3981862b0b6f, type: 2}
+  - {fileID: 11400000, guid: 80880e34907ad054a96a4fde0327db1a, type: 2}
+  - {fileID: 11400000, guid: be85670611d5ef54984312b1b3c1e33c, type: 2}
+  - {fileID: 11400000, guid: e498cbafed3ab5e40accc2e640094cad, type: 2}
+  - {fileID: 11400000, guid: 168174f98418f3b4ea39faaac3436f0d, type: 2}
+  - {fileID: 11400000, guid: 8b580beb39c08994284975f81e53b1fd, type: 2}
+  - {fileID: 11400000, guid: 2997c2263f5b6d54eb6a8b57bec7c4df, type: 2}
+  - {fileID: 11400000, guid: d07cd18e951c5bf4b80b5db7f759eb1c, type: 2}
+  - {fileID: 11400000, guid: 51ffa4f6a96d71b4bbe0478912072715, type: 2}
+  - {fileID: 11400000, guid: 87f5a746d113e8a418eeadf20a30a585, type: 2}
+  - {fileID: 11400000, guid: 7bcd3157b2ec30e4ab0990903d6b4e84, type: 2}
+  - {fileID: 11400000, guid: fa8949a5fa626e64d95c0bec33451523, type: 2}
+  - {fileID: 11400000, guid: 741a9d9fe85de9e45929815c26884570, type: 2}
+  - {fileID: 11400000, guid: 7f9f298a7d54bdf4f9e5b8916e1c464c, type: 2}
+  - {fileID: 11400000, guid: c6e19fc1463831043ad47d4cb67f2252, type: 2}
+  - {fileID: 11400000, guid: 2d3591b0cf14b1545b5166ecd869e26a, type: 2}
+  - {fileID: 11400000, guid: 4f4f8755c78af844997e7a83ea650578, type: 2}
+  - {fileID: 11400000, guid: 97744ad9b43877f4297627f3f5626958, type: 2}
+  - {fileID: 11400000, guid: 97914095117cc894baba9631e84afb41, type: 2}
+  - {fileID: 11400000, guid: 2d1c799a890ddb548ac476c51da77bd4, type: 2}
+  - {fileID: 11400000, guid: c418c68232a8b4544a4ca74ccf6f2a17, type: 2}
+  - {fileID: 11400000, guid: 02288f7827aac304e83be66b1d9148b7, type: 2}
+  - {fileID: 11400000, guid: cdfe5a3b666e42e44acae10d17525655, type: 2}
+  hullLevelCost:
+  - material: {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
+    amount: 5
+  turretLevelCost:
+  - material: {fileID: 11400000, guid: c621b606af3a6824f88db2548bf478a0, type: 2}
+    amount: 4
+  levelCostGrowth: 1.15
+  allMaterials:
+  - {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
+  - {fileID: 11400000, guid: c621b606af3a6824f88db2548bf478a0, type: 2}
+  - {fileID: 11400000, guid: 3c70ccdfadbc77c4b9d0f35f20176856, type: 2}
+  - {fileID: 11400000, guid: 5388b137c81b4874a9c9de84f962a136, type: 2}
+  - {fileID: 11400000, guid: 9359da4a9b62d2e4ebe5f24ad64a3553, type: 2}

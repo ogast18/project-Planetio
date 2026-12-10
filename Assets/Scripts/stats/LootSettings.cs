@@ -26,6 +26,18 @@ public class LootSettings : ScriptableObject
     [Tooltip("Tier 1 blueprints the player owns from the start")]
     public Blueprint[] starterBlueprints;
 
+    [Header("Progression")]
+    [Tooltip("Every blueprint in the game. The hangar and the item registry are built from this list")]
+    public Blueprint[] allBlueprints;
+    [Tooltip("Cost of a hull's level 1 to 2 step. Later steps cost more (Level Cost Growth)")]
+    public MaterialAmount[] hullLevelCost;
+    [Tooltip("Cost of a turret's level 1 to 2 step. Later steps cost more (Level Cost Growth)")]
+    public MaterialAmount[] turretLevelCost;
+    [Min(1f), Tooltip("Each level multiplies the level-up cost by this")]
+    public float levelCostGrowth = 1.15f;
+    [Tooltip("The materials shown in the hangar's top bar, in display order")]
+    public LootMaterial[] allMaterials;
+
     static LootSettings instance;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 // The game loop: shows how many enemies are left, decides when the level is won or lost,
-// and offers a Restart button on the end screen.
+// and offers a Hangar button on the end screen (upgrades, then PLAY restarts the level).
 //   Lost: the base is destroyed (or the vehicle, if Vehicle Death Loses is on).
 //   Won:  every enemy has been spawned and defeated (needs Total Enemies above 0 on the spawner).
 // Put this on an empty object called "GameManager". It builds its own UI.
@@ -34,6 +34,7 @@ public class GameManager : MonoBehaviour
     string endLootText;
     int lastRemaining = -2;
     Font font;
+    Hangar hangar;
 
     void Start()
     {
@@ -123,6 +124,16 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    void OpenHangar()
+    {
+        if (hangar == null)
+        {
+            hangar = new GameObject("Hangar").AddComponent<Hangar>();
+            hangar.onPlay = Restart;
+        }
+        hangar.Show();
+    }
+
     void OnDestroy()
     {
         // Never leave the game frozen behind us.
@@ -171,17 +182,17 @@ public class GameManager : MonoBehaviour
         endLoot = NewText("Loot", endScreen.transform, "", 40, TextAnchor.MiddleCenter);
         SetCentered(endLoot.rectTransform, new Vector2(0f, -45f), new Vector2(1600f, 70f));
 
-        // Restart button.
-        var btnGo = new GameObject("RestartButton", typeof(RectTransform), typeof(Image), typeof(Button));
+        // Hangar button.
+        var btnGo = new GameObject("HangarButton", typeof(RectTransform), typeof(Image), typeof(Button));
         btnGo.transform.SetParent(endScreen.transform, false);
         SetCentered((RectTransform)btnGo.transform, new Vector2(0f, -140f), new Vector2(420f, 120f));
         var btnImage = btnGo.GetComponent<Image>();
         btnImage.color = new Color(0.2f, 0.65f, 0.35f);
         var button = btnGo.GetComponent<Button>();
         button.targetGraphic = btnImage;
-        button.onClick.AddListener(Restart);
+        button.onClick.AddListener(OpenHangar);
 
-        Text label = NewText("Label", btnGo.transform, "RESTART", 56, TextAnchor.MiddleCenter);
+        Text label = NewText("Label", btnGo.transform, "HANGAR", 56, TextAnchor.MiddleCenter);
         var labelRt = label.rectTransform;
         labelRt.anchorMin = Vector2.zero;
         labelRt.anchorMax = Vector2.one;

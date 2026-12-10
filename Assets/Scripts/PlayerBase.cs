@@ -40,6 +40,9 @@ public class PlayerBase : MonoBehaviour
         // The base is always on the player's side: green bar, and the turret never targets it.
         Health.team = Team.Player;
 
+        // The tier built in the hangar replaces the scene's one.
+        if (stats != null && Progression.Level(stats) >= 1) tier = Mathf.Clamp(Progression.Level(stats), 1, BaseStats.MaxTier);
+
         if (stats == null)
         {
             Debug.LogError("PlayerBase has no BaseStats assigned, so it keeps the Health component's own numbers and does not repair.", this);

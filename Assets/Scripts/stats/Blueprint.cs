@@ -11,6 +11,8 @@ public class Blueprint : ScriptableObject
     [Range(1, 3)] public int tier = 1;
     [Tooltip("What a duplicate (already owned) blueprint turns into")]
     public MaterialAmount[] duplicateReward;
+    [Tooltip("Materials needed (together with owning this blueprint) to build the item (tier 1) or upgrade it to this tier")]
+    public MaterialAmount[] craftCost;
 
     // "Laser T2"
     public string DisplayName => (item != null ? item.name : name) + " T" + tier;

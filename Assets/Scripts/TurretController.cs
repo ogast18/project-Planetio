@@ -18,6 +18,13 @@ public class TurretController : MonoBehaviour
     // World heading the turret is facing (0 = +Z / screen up, 90 = +X / screen right).
     public float Angle { get; private set; }
 
+    // Awake, so the turret picked in the hangar is in place before TurretWeapon and the visuals read it.
+    void Awake()
+    {
+        TurretStats chosen = Progression.Loadout<TurretStats>(Inventory.SelectedTurret, out int chosenLevel);
+        if (chosen != null) { stats = chosen; level = chosenLevel; }
+    }
+
     void Start()
     {
         Angle = transform.eulerAngles.y;
