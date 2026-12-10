@@ -1,4 +1,15 @@
+using System;
 using UnityEngine;
+
+// One possible material drop of an enemy.
+[Serializable]
+public class MaterialDrop
+{
+    public LootMaterial material;
+    [Range(0f, 1f)] public float chance = 0.5f;
+    [Min(1)] public int min = 1;
+    [Min(1)] public int max = 1;
+}
 
 // One asset per enemy type (Warrior, Thrower, Detonator...).
 // The attack type decides how the enemy fights; the fields below it are only used by the types that need them.
@@ -54,6 +65,14 @@ public class EnemyStats : ScriptableObject
 
     [Header("Kamikaze only")]
     [Min(0.1f)] public float explosionRadius = 2.5f;   // everything of the other team inside this takes 'damage'
+
+    [Header("Drops")]
+    [Tooltip("Each entry is rolled on its own when the enemy dies. The amount is random between Min and Max")]
+    public MaterialDrop[] materialDrops;
+    [Range(0f, 1f), Tooltip("Chance of one blueprint from the list below")]
+    public float blueprintChance = 0.04f;
+    [Tooltip("When the chance hits, one of these is picked (all equally likely)")]
+    public Blueprint[] blueprints;
 
     // What the enemy actually uses (with wave / planet multipliers applied)
     public struct Resolved

@@ -18,6 +18,7 @@ MonoBehaviour:
   knockbackResistance: 0
   speed: 5
   turnSpeed: 360
+  mudSpeedMultiplier: 0.5
   riskAversion: 0
   chaseRange: 10
   loseRange: 15
@@ -27,4 +28,25 @@ MonoBehaviour:
   projectilePrefab: {fileID: 0}
   projectileSpeed: 8
   projectileSpread: 5
+  projectileSize: 1
   explosionRadius: 2.5
+  materialDrops:
+  - material: {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
+    chance: 0.6
+    min: 1
+    max: 2
+  - material: {fileID: 11400000, guid: 5388b137c81b4874a9c9de84f962a136, type: 2}
+    chance: 0.08
+    min: 1
+    max: 1
+  - material: {fileID: 11400000, guid: 9359da4a9b62d2e4ebe5f24ad64a3553, type: 2}
+    chance: 0.01
+    min: 1
+    max: 1
+  blueprintChance: 0.04
+  blueprints:
+  - {fileID: 11400000, guid: 02288f7827aac304e83be66b1d9148b7, type: 2}
+  - {fileID: 11400000, guid: cdfe5a3b666e42e44acae10d17525655, type: 2}
+  - {fileID: 11400000, guid: 8b580beb39c08994284975f81e53b1fd, type: 2}
+  - {fileID: 11400000, guid: 2997c2263f5b6d54eb6a8b57bec7c4df, type: 2}
+  - {fileID: 11400000, guid: d07cd18e951c5bf4b80b5db7f759eb1c, type: 2}

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8eab39b7832141d4db3d92b480fc56b5, type: 3}
+  m_Name: LootSettings
+  m_EditorClassIdentifier: Assembly-CSharp::LootSettings
+  pickupPrefab: {fileID: 329788446794557245, guid: e3793ae9444d5e149b119a3392d7a13f, type: 3}
+  magnetRadius: 3
+  collectRadius: 0.6
+  magnetSpeed: 12
+  lifetime: 20
+  blinkTime: 3
+  scatter: 0.8
+  starterBlueprints:
+  - {fileID: 11400000, guid: c418c68232a8b4544a4ca74ccf6f2a17, type: 2}
+  - {fileID: 11400000, guid: b1431a66e3a6bec4598b078e9ba3fe9c, type: 2}
+  - {fileID: 11400000, guid: 84f1d83e8c5188f498f1a345da7836e4, type: 2}

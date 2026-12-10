@@ -18,6 +18,7 @@ MonoBehaviour:
   knockbackResistance: 0
   speed: 2.5
   turnSpeed: 360
+  mudSpeedMultiplier: 0.5
   riskAversion: 1.7
   chaseRange: 12
   loseRange: 18
@@ -27,4 +28,42 @@ MonoBehaviour:
   projectilePrefab: {fileID: 1608362130225858055, guid: 7feccf5e391ad724096886c33ee06e01, type: 3}
   projectileSpeed: 8
   projectileSpread: 6
+  projectileSize: 1
   explosionRadius: 2.5
+  materialDrops:
+  - material: {fileID: 11400000, guid: c621b606af3a6824f88db2548bf478a0, type: 2}
+    chance: 0.6
+    min: 1
+    max: 2
+  - material: {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
+    chance: 0.4
+    min: 1
+    max: 2
+  - material: {fileID: 11400000, guid: 3c70ccdfadbc77c4b9d0f35f20176856, type: 2}
+    chance: 0.06
+    min: 1
+    max: 1
+  - material: {fileID: 11400000, guid: 5388b137c81b4874a9c9de84f962a136, type: 2}
+    chance: 0.06
+    min: 1
+    max: 1
+  - material: {fileID: 11400000, guid: 9359da4a9b62d2e4ebe5f24ad64a3553, type: 2}
+    chance: 0.01
+    min: 1
+    max: 1
+  blueprintChance: 0.05
+  blueprints:
+  - {fileID: 11400000, guid: 5d8da614872295a41bdd3981862b0b6f, type: 2}
+  - {fileID: 11400000, guid: 80880e34907ad054a96a4fde0327db1a, type: 2}
+  - {fileID: 11400000, guid: 51ffa4f6a96d71b4bbe0478912072715, type: 2}
+  - {fileID: 11400000, guid: 87f5a746d113e8a418eeadf20a30a585, type: 2}
+  - {fileID: 11400000, guid: 7bcd3157b2ec30e4ab0990903d6b4e84, type: 2}
+  - {fileID: 11400000, guid: fa8949a5fa626e64d95c0bec33451523, type: 2}
+  - {fileID: 11400000, guid: 741a9d9fe85de9e45929815c26884570, type: 2}
+  - {fileID: 11400000, guid: 7f9f298a7d54bdf4f9e5b8916e1c464c, type: 2}
+  - {fileID: 11400000, guid: c6e19fc1463831043ad47d4cb67f2252, type: 2}
+  - {fileID: 11400000, guid: 2d3591b0cf14b1545b5166ecd869e26a, type: 2}
+  - {fileID: 11400000, guid: 4f4f8755c78af844997e7a83ea650578, type: 2}
+  - {fileID: 11400000, guid: be85670611d5ef54984312b1b3c1e33c, type: 2}
+  - {fileID: 11400000, guid: e498cbafed3ab5e40accc2e640094cad, type: 2}
+  - {fileID: 11400000, guid: 168174f98418f3b4ea39faaac3436f0d, type: 2}

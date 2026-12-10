@@ -35,7 +35,7 @@ public class EnemySpawner : MonoBehaviour
     [Header("Waves (set by the WaveManager, no need to touch)")]
     public bool waveControlled;             // true = waits for the WaveManager to start each wave
 
-    // Enemies of this spawner that have not died yet. Dead ones are switched off and reused by the EnemyPool
+    // Enemies of this spawner that have not died yet. Dead ones are switched off and reused by the GameObjectPool
     // (possibly by another spawner), so "alive" is tracked through the Died event, not by checking for null.
     readonly List<Health> spawned = new List<Health>();
     float timer;
@@ -169,7 +169,7 @@ public class EnemySpawner : MonoBehaviour
                                   prefab.transform.position.y,   // keep the height saved in the prefab
                                   p.position.z + offset.y);
 
-        GameObject enemy = EnemyPool.Get(prefab, pos, Quaternion.identity);
+        GameObject enemy = GameObjectPool.Get(prefab, pos, Quaternion.identity);
 
         // Later waves are stronger.
         if (waveControlled)

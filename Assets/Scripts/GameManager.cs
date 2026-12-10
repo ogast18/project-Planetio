@@ -30,7 +30,8 @@ public class GameManager : MonoBehaviour
 
     Text hudText;
     GameObject endScreen;
-    Text endTitle, endSubtitle;
+    Text endTitle, endSubtitle, endLoot;
+    string endLootText;
     int lastRemaining = -2;
     Font font;
 
@@ -47,6 +48,10 @@ public class GameManager : MonoBehaviour
 
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         BuildUI();
+
+        // A new round starts with empty loot (statics survive a scene reload).
+        RoundLoot.Clear();
+        new GameObject("LootHud").AddComponent<LootHud>();
     }
 
     void Update()
@@ -92,6 +97,10 @@ public class GameManager : MonoBehaviour
     void End(State result, string title, string subtitle)
     {
         Current = result;
+        // The loot becomes real now, once: a win keeps it all, a loss keeps half the materials and no blueprints.
+        bool won = result == State.Won;
+        endLootText = RoundLoot.Summary(won);
+        RoundLoot.Commit(won);
         StartCoroutine(ShowEndScreen(title, subtitle));
     }
 
@@ -102,6 +111,7 @@ public class GameManager : MonoBehaviour
 
         endTitle.text = title;
         endSubtitle.text = subtitle;
+        endLoot.text = endLootText;
         endTitle.color = Current == State.Won ? new Color(0.45f, 1f, 0.55f) : new Color(1f, 0.4f, 0.35f);
         endScreen.SetActive(true);
         Time.timeScale = 0f;     // freeze the game behind the screen
@@ -157,6 +167,9 @@ public class GameManager : MonoBehaviour
 
         endSubtitle = NewText("Subtitle", endScreen.transform, "", 52, TextAnchor.MiddleCenter);
         SetCentered(endSubtitle.rectTransform, new Vector2(0f, 20f), new Vector2(1400f, 90f));
+
+        endLoot = NewText("Loot", endScreen.transform, "", 40, TextAnchor.MiddleCenter);
+        SetCentered(endLoot.rectTransform, new Vector2(0f, -45f), new Vector2(1600f, 70f));
 
         // Restart button.
         var btnGo = new GameObject("RestartButton", typeof(RectTransform), typeof(Image), typeof(Button));

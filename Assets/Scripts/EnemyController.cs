@@ -93,7 +93,7 @@ public class EnemyController : MonoBehaviour
         RefreshStats();
     }
 
-    // Everything that belongs to one life. Runs on every enable, so an enemy reused from the EnemyPool starts clean.
+    // Everything that belongs to one life. Runs on every enable, so an enemy reused from the GameObjectPool starts clean.
     void ResetState()
     {
         yaw = transform.eulerAngles.y;
@@ -144,6 +144,7 @@ public class EnemyController : MonoBehaviour
     {
         if (stats == null) return;
         NavGrid.Instance.RecordDeath(transform.position, damageDealt, s.damage);
+        LootPickup.Drop(stats, transform.position);   // also when a kamikaze blew itself up: it still died
     }
 
     // Kamikaze: touching the vehicle or the base sets it off, whatever the distance check says. Without this, a big

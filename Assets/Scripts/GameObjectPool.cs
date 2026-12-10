@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Reuses enemies instead of creating and destroying them, which avoids stutter on phones.
-// Use EnemyPool.Get(...) where you used Instantiate; Health releases the enemy back here when it dies.
-// Same idea as ProjectilePool: it makes an "Enemy Pool" object by itself to keep the switched-off enemies in,
+// Reuses game objects (enemies, loot pickups) instead of creating and destroying them, which avoids stutter on phones.
+// Use GameObjectPool.Get(...) where you used Instantiate; Health releases enemies back here when they die,
+// and loot pickups release themselves.
+// Same idea as ProjectilePool: it makes a "Game Object Pool" object by itself to keep the switched-off objects in,
 // and it starts fresh whenever the scene is reloaded.
-public static class EnemyPool
+public static class GameObjectPool
 {
     // Unused enemies, kept per prefab.
     static readonly Dictionary<GameObject, Stack<GameObject>> free = new Dictionary<GameObject, Stack<GameObject>>();
@@ -25,7 +26,7 @@ public static class EnemyPool
         {
             free.Clear();
             prefabOf.Clear();
-            root = new GameObject("Enemy Pool").transform;
+            root = new GameObject("Game Object Pool").transform;
         }
         return root;
     }
