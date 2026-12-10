@@ -63,6 +63,7 @@ public class TurretWeapon : MonoBehaviour
     int builtSegments = -1;
     const int MaxSegments = 180;
     readonly RaycastHit[] hitBuffer = new RaycastHit[16];
+    Health wallHealth;                     // see WallDistance
 
     // Beam / flame state
     float tickTimer;
@@ -143,10 +144,15 @@ public class TurretWeapon : MonoBehaviour
 
     // Distance to the nearest wall along a direction. A wall is anything solid that is not
     // a Health object (enemies and allies don't cut the cone) and not part of our own vehicle.
-    float WallDistance(Vector3 origin, Vector3 dir, float maxDistance)
+    // A Neutral Health (a breakable wall) counts as a wall: it cuts the cone and hides what is behind it.
+    // ignore: one Health that does not count (the target being tested, so a breakable wall doesn't hide itself).
+    // wallHealth is set to the breakable wall that ended the line (null if it ended on a plain wall or nothing),
+    // so the beam knows what it hit.
+    float WallDistance(Vector3 origin, Vector3 dir, float maxDistance, Health ignore = null)
     {
         int n = Physics.RaycastNonAlloc(origin, dir, hitBuffer, maxDistance, ~0, QueryTriggerInteraction.Ignore);
         float best = maxDistance;
+        wallHealth = null;
 
         for (int i = 0; i < n; i++)
         {
@@ -154,18 +160,20 @@ public class TurretWeapon : MonoBehaviour
 
             Collider c = hitBuffer[i].collider;
             if (body != null && c.attachedRigidbody == body) continue;
-            if (c.GetComponentInParent<Health>() != null) continue;
+            Health owner = c.GetComponentInParent<Health>();
+            if (owner != null && (owner.team != Team.Neutral || owner == ignore)) continue;
 
             best = hitBuffer[i].distance;
+            wallHealth = owner;
         }
         return best;
     }
 
     // How far the cone reaches in the direction yawOffset degrees away from straight ahead.
-    float ClipDistance(Vector3 origin, Vector3 flatForward, float yawOffset)
+    float ClipDistance(Vector3 origin, Vector3 flatForward, float yawOffset, Health ignore = null)
     {
         Vector3 dir = Quaternion.Euler(0f, yawOffset, 0f) * flatForward;
-        return WallDistance(origin, dir, s.range);
+        return WallDistance(origin, dir, s.range, ignore);
     }
 
     // True if anything a bullet could hit (wall, obstacle, enemy) is within a short distance ahead.
@@ -190,9 +198,12 @@ public class TurretWeapon : MonoBehaviour
     // ---- Targeting and firing ----------------------------------------------
 
     // True if this enemy touches the firing cone and no wall is in the way.
-    bool EnemyInCone(Health h, Vector3 origin, Vector3 forward, float half)
+    // includeNeutral: also count Neutral things (breakable walls). Auto-fire never does; the flame does, because
+    // it burns everything in the cone.
+    bool EnemyInCone(Health h, Vector3 origin, Vector3 forward, float half, bool includeNeutral)
     {
         if (h.team == team || !h.IsAlive) return false;
+        if (h.team == Team.Neutral && !includeNeutral) return false;
 
         Vector3 to = h.transform.position - transform.position;
         to.y = 0f;
@@ -206,7 +217,7 @@ public class TurretWeapon : MonoBehaviour
 
         // A wall in the way means the shot could never hit, so don't fire.
         float offset = Mathf.Clamp(signed, -half, half);
-        if (ClipDistance(origin, forward, offset) < dist - h.radius) return false;
+        if (ClipDistance(origin, forward, offset, h) < dist - h.radius) return false;
 
         return true;
     }
@@ -218,7 +229,7 @@ public class TurretWeapon : MonoBehaviour
         float half = CurrentConeAngle * 0.5f;
 
         foreach (Health h in Health.All)
-            if (EnemyInCone(h, origin, forward, half)) return true;
+            if (EnemyInCone(h, origin, forward, half, false)) return true;
         return false;
     }
 
@@ -249,9 +260,10 @@ public class TurretWeapon : MonoBehaviour
         SetFiring(want);
         if (!want) { tickTimer = 0f; return; }
 
-        // Where the beam stops: the nearest wall, or the first enemy in front of it.
+        // Where the beam stops: the nearest wall, or the first enemy in front of it. Neutral things (breakable walls)
+        // count here too, since only our own team is skipped: the beam hits them when it is fired.
         float stopAt = WallDistance(origin, dir, s.range);
-        Health target = null;
+        Health target = wallHealth;   // a breakable wall that stops the beam is hit like anything else
         Vector3 sideDir = new Vector3(dir.z, 0f, -dir.x);
 
         foreach (Health h in Health.All)
@@ -302,7 +314,7 @@ public class TurretWeapon : MonoBehaviour
         if (want)
         {
             foreach (Health h in Health.All)
-                if (EnemyInCone(h, origin, forward, half)) inFlames.Add(h);
+                if (EnemyInCone(h, origin, forward, half, true)) inFlames.Add(h);
         }
 
         UpdateRamp(dt);

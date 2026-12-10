@@ -26,6 +26,9 @@ public class EnemyStats : ScriptableObject
     public float speed = 2.5f;              // units per second
     public float turnSpeed = 360f;          // degrees per second (only affects how fast it faces where it walks)
 
+    [Range(0.1f, 1f), Tooltip("Speed multiplier while in mud. Enemies also plan routes around mud when that is faster")]
+    public float mudSpeedMultiplier = 0.5f;
+
     [Range(0f, 3f), Tooltip("How strongly it avoids spots where enemies died for nothing and prefers spots where they dealt damage. 0 = ignores what was learned (detonators), 1 = normal, higher = very cautious")]
     public float riskAversion = 1f;
 
@@ -56,7 +59,7 @@ public class EnemyStats : ScriptableObject
     public struct Resolved
     {
         public AttackType attackType;
-        public float maxHealth, armorPercent, knockbackResistance, speed, turnSpeed, riskAversion, chaseRange, loseRange,
+        public float maxHealth, armorPercent, knockbackResistance, speed, mudSpeedMultiplier, turnSpeed, riskAversion, chaseRange, loseRange,
                      damage, attackInterval, attackRange, projectileSpeed, projectileSpread, projectileSize, explosionRadius;
     }
 
@@ -71,6 +74,7 @@ public class EnemyStats : ScriptableObject
             armorPercent = armorPercent,
             knockbackResistance = knockbackResistance,
             speed = speed,
+            mudSpeedMultiplier = mudSpeedMultiplier,
             turnSpeed = turnSpeed,
             riskAversion = riskAversion,
             chaseRange = chaseRange,

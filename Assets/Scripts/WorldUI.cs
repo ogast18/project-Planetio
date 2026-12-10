@@ -32,6 +32,7 @@ public class WorldUI : MonoBehaviour
     public float barHeight = 14f;                                   // canvas units
     public Color enemyBarColor = new Color(0.90f, 0.20f, 0.20f);    // red
     public Color allyBarColor = new Color(0.25f, 0.85f, 0.35f);     // green
+    public Color neutralBarColor = new Color(0.75f, 0.75f, 0.75f);  // grey (breakable walls)
     public Color barBackColor = new Color(0f, 0f, 0f, 0.65f);
 
     [Header("Damage numbers")]
@@ -108,7 +109,7 @@ public class WorldUI : MonoBehaviour
         Image back = NewImage("Back", rt, barBackColor);
         Stretch(back.rectTransform);
 
-        Image fillImg = NewImage("Fill", rt, h.team == Team.Enemy ? enemyBarColor : allyBarColor);
+        Image fillImg = NewImage("Fill", rt, h.team == Team.Enemy ? enemyBarColor : h.team == Team.Neutral ? neutralBarColor : allyBarColor);
         RectTransform fr = fillImg.rectTransform;
         fr.anchorMin = Vector2.zero;
         fr.anchorMax = Vector2.one;
@@ -156,7 +157,7 @@ public class WorldUI : MonoBehaviour
         f.total = amount;
 
         SetText(f);
-        f.text.color = heal ? healColor : (h.team == Team.Enemy ? damageToEnemyColor : damageToAllyColor);
+        f.text.color = heal ? healColor : (h.team == Team.Player ? damageToAllyColor : damageToEnemyColor);   // Neutral: the player's hits feel like hits
         f.text.canvasRenderer.SetAlpha(1f);
         f.rect.gameObject.SetActive(true);
 

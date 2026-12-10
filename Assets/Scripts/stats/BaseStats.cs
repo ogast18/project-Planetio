@@ -24,6 +24,12 @@ public class BaseStats : ScriptableObject
         public float repairRange = 8f;
     }
 
+    [Header("Placement (at level start)")]
+    [Min(0), Tooltip("Free space kept between the base and any wall so the vehicle and enemies can pass")]
+    public float placementWallGap = 1.5f;
+    [Min(0), Tooltip("The base centre must be at least this far from every enemy spawn point")]
+    public float minSpawnDistance = 10f;
+
     [Tooltip("Tier 1, 2 and 3")]
     public Tier[] tiers =
     {

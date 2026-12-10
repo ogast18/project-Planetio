@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Team { Player, Enemy }
+// Neutral: things both sides can damage but nobody targets, e.g. breakable walls.
+public enum Team { Player, Enemy, Neutral }
 
 // Hit points for anything that can be shot: enemies, the base, and the vehicle.
 // Every Health registers itself in Health.All so turrets can find targets without layers or physics queries.

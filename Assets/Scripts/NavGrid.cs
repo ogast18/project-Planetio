@@ -42,6 +42,9 @@ public class NavGrid : MonoBehaviour
     int width, height;
     Vector3 origin;                      // world position of the grid's minimum corner
     bool[] blocked;
+    bool[] mud;                          // cells inside a MudZone (walkable, but slow)
+    Vector3 cellHalfExtents;             // the box used to test a cell for solid things
+    float cellCenterY;
 
     // What the enemies have learned (see PathLearningSettings for the numbers).
     float[] risk;                        // extra cost of walking here (0 = safe)
@@ -95,21 +98,51 @@ public class NavGrid : MonoBehaviour
         value = new float[count];
         settings = PathLearningSettings.Load();
 
+        mud = new bool[count];
+
         Physics.SyncTransforms();   // make sure freshly created walls are known to the physics system
 
         float half = cellSize * 0.5f + agentRadius;
-        Vector3 halfExtents = new Vector3(half, (checkTop - checkBottom) * 0.5f, half);
-        float centerY = (checkTop + checkBottom) * 0.5f;
+        cellHalfExtents = new Vector3(half, (checkTop - checkBottom) * 0.5f, half);
+        cellCenterY = (checkTop + checkBottom) * 0.5f;
 
+        // Mud zones register when they are enabled, which is before the grid is first built.
+        // Mud never blocks, it only makes a cell cost more (see FindPath).
         for (int z = 0; z < height; z++)
         {
             for (int x = 0; x < width; x++)
             {
-                Vector3 center = CellCenter(x, z);
-                center.y = centerY;
-                blocked[z * width + x] = IsSolid(center, halfExtents);
+                blocked[z * width + x] = TestCellSolid(x, z);
+                mud[z * width + x] = MudZone.IsMud(CellCenter(x, z));
             }
         }
+    }
+
+    bool TestCellSolid(int x, int z)
+    {
+        Vector3 center = CellCenter(x, z);
+        center.y = cellCenterY;
+        return IsSolid(center, cellHalfExtents);
+    }
+
+    // Measures the cells around a world area again. Call it after something solid appeared or went away
+    // (a breakable wall was destroyed, the base landed). Cells are tested with the same grown size as at the start,
+    // so every cell the changed area can touch is included.
+    public void RebuildArea(Bounds worldBounds)
+    {
+        if (blocked == null) return;
+
+        Physics.SyncTransforms();   // a freshly moved or switched-on object must be known to the physics system
+
+        float grow = agentRadius + cellSize;
+        int x0 = Mathf.Max(0, Mathf.FloorToInt((worldBounds.min.x - grow - origin.x) / cellSize));
+        int x1 = Mathf.Min(width - 1, Mathf.FloorToInt((worldBounds.max.x + grow - origin.x) / cellSize));
+        int z0 = Mathf.Max(0, Mathf.FloorToInt((worldBounds.min.z - grow - origin.z) / cellSize));
+        int z1 = Mathf.Min(height - 1, Mathf.FloorToInt((worldBounds.max.z + grow - origin.z) / cellSize));
+
+        for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+                blocked[z * width + x] = TestCellSolid(x, z);
     }
 
     // Anything that is fixed in place (no Rigidbody) and solid blocks the cell. Moving things
@@ -243,7 +276,8 @@ public class NavGrid : MonoBehaviour
     // checked, because the target itself may be standing in a blocked cell.
     // maxCellRisk: when given, cells riskier than this also count as "not clear" (used so route smoothing
     // doesn't cut straight back through a danger zone that the route was avoiding).
-    bool LineClear(Vector3 a, Vector3 b, float endIgnore = 0f, float maxCellRisk = float.MaxValue)
+    // avoidMud: mud cells also count as "not clear" (same idea, for mud the route went around).
+    bool LineClear(Vector3 a, Vector3 b, float endIgnore = 0f, float maxCellRisk = float.MaxValue, bool avoidMud = false)
     {
         float fx = b.x - a.x, fz = b.z - a.z;
         float len = Mathf.Sqrt(fx * fx + fz * fz);
@@ -262,6 +296,7 @@ public class NavGrid : MonoBehaviour
 
             if (blocked[node]) return false;
             if (maxCellRisk < float.MaxValue && risk[node] > maxCellRisk) return false;
+            if (avoidMud && mud[node]) return false;
         }
         return true;
     }
@@ -273,9 +308,11 @@ public class NavGrid : MonoBehaviour
     //   and by shooters, which need a clear shot). lineEndIgnore: how much of the line next to the target
     //   is not checked (the target's own size, since it may stand in a blocked cell).
     // riskAversion: how much this enemy avoids learned danger (0 = ignores it).
+    // mudCost: how many times more a step through mud costs (1 = mud is ignored; 1 / the enemy's mud speed multiplier
+    //   is the honest value, so it only takes a detour when that is really faster).
     // Returns false if there is no grid (the caller should then just walk straight).
     public bool FindPath(Vector3 from, Vector3 to, float arriveRadius, bool needLineOfSight, List<Vector3> result,
-                         float lineEndIgnore = 1.2f, float riskAversion = 0f)
+                         float lineEndIgnore = 1.2f, float riskAversion = 0f, float mudCost = 1f)
     {
         result.Clear();
         if (blocked == null) return false;
@@ -330,6 +367,7 @@ public class NavGrid : MonoBehaviour
                 // so the straight-line distance used to steer the search stays a safe estimate.
                 float step = (diagonal ? 1.4142f : 1f) * cellSize;
                 if (useRisk) step *= 1f + risk[nb] * riskAversion;
+                if (mud[nb]) step *= mudCost;   // mudCost is never below 1 here, so the estimate stays safe
 
                 float ng = gCost[cur] + step;
                 if (seenStamp[nb] != stamp || ng < gCost[nb])
@@ -348,12 +386,13 @@ public class NavGrid : MonoBehaviour
         result.Reverse();
 
         if (result.Count > 1) result.RemoveAt(0);   // we are already standing in the first cell
-        Smooth(from, result, useRisk ? 0.25f / riskAversion : float.MaxValue);
+        Smooth(from, result, useRisk ? 0.25f / riskAversion : float.MaxValue, mudCost > 1f);
         return true;
     }
 
     // Removes unnecessary waypoints so enemies cut straight across open ground instead of following the grid.
-    void Smooth(Vector3 from, List<Vector3> path, float maxCellRisk)
+    // avoidMud: don't cut across mud the route went around (a route that really crosses mud keeps its grid waypoints there).
+    void Smooth(Vector3 from, List<Vector3> path, float maxCellRisk, bool avoidMud)
     {
         if (path.Count < 2) return;
 
@@ -364,7 +403,7 @@ public class NavGrid : MonoBehaviour
         while (i < path.Count)
         {
             int j = path.Count - 1;
-            while (j > i && !LineClear(anchor, path[j], 0f, maxCellRisk)) j--;
+            while (j > i && !LineClear(anchor, path[j], 0f, maxCellRisk, avoidMud)) j--;
 
             smoothTemp.Add(path[j]);
             anchor = path[j];
@@ -441,6 +480,15 @@ public class NavGrid : MonoBehaviour
                 for (int x = 0; x < width; x++)
                     if (blocked[z * width + x])
                         Gizmos.DrawCube(CellCenter(x, z) + Vector3.up * 0.05f, size);
+        }
+
+        if (drawGizmos && mud != null)
+        {
+            Gizmos.color = new Color(0.45f, 0.3f, 0.1f, 0.35f);
+            for (int z = 0; z < height; z++)
+                for (int x = 0; x < width; x++)
+                    if (mud[z * width + x])
+                        Gizmos.DrawCube(CellCenter(x, z) + Vector3.up * 0.03f, size);
         }
 
         if (drawLearning && risk != null && settings != null)

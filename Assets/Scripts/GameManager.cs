@@ -40,7 +40,8 @@ public class GameManager : MonoBehaviour
 
         hadBase = PlayerBase.Instance != null;
 
-        var vehicle = FindFirstObjectByType<VehicleController>();
+        // Include inactive: BasePlacement hides the vehicle during the placement phase, and it may start before us.
+        var vehicle = FindFirstObjectByType<VehicleController>(FindObjectsInactive.Include);
         vehicleHealth = vehicle != null ? vehicle.GetComponent<Health>() : null;
         hadVehicle = vehicleHealth != null;
 

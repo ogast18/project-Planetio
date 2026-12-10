@@ -20,6 +20,9 @@ public class HullStats : ScriptableObject
     [Tooltip("Flying hull only: how fast it slows down when the stick is released. Low = ice-like sliding")]
     public float releaseDeceleration = 4f;
 
+    [Range(0.1f, 1f), Tooltip("Top speed multiplier while in mud. Flying hulls ignore mud")]
+    public float mudSpeedMultiplier = 0.5f;
+
     [Header("Turning needs movement")]
     public float fullTurnSpeed = 2f;       // speed at which it turns at the full rate (0 speed = no turning)
     public float minDrive = 0.35f;         // minimum throttle when the target is not in front
@@ -61,7 +64,7 @@ public class HullStats : ScriptableObject
     {
         public float maxHealth, armorPercent, maxSpeed, maxReverseSpeed, acceleration, turnSpeed,
                      sideGrip, fullTurnSpeed, minDrive, reverseConeAngle, reverseSwitchMargin,
-                     releaseDeceleration;
+                     releaseDeceleration, mudSpeedMultiplier;
     }
 
     public Resolved AtLevel(int level)
@@ -81,7 +84,8 @@ public class HullStats : ScriptableObject
             minDrive = minDrive,
             reverseConeAngle = reverseConeAngle,
             reverseSwitchMargin = reverseSwitchMargin,
-            releaseDeceleration = releaseDeceleration
+            releaseDeceleration = releaseDeceleration,
+            mudSpeedMultiplier = mudSpeedMultiplier
         };
 
         foreach (var m in milestones)

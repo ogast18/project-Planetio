@@ -38,8 +38,9 @@ public class DebugLoadoutMenu : MonoBehaviour
 
     void Start()
     {
-        if (vehicle == null) vehicle = FindFirstObjectByType<VehicleController>();
-        if (turret == null) turret = FindFirstObjectByType<TurretController>();
+        // Include inactive: the vehicle is hidden while BasePlacement runs the placement phase.
+        if (vehicle == null) vehicle = FindFirstObjectByType<VehicleController>(FindObjectsInactive.Include);
+        if (turret == null) turret = FindFirstObjectByType<TurretController>(FindObjectsInactive.Include);
     }
 
     void Update()

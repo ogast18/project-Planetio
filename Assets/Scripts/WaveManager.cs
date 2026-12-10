@@ -94,6 +94,8 @@ public class WaveManager : MonoBehaviour
         switch (CurrentState)
         {
             case State.Waiting:
+                // The first-wave countdown starts only after the player has deployed the base.
+                if (BasePlacement.Instance != null && BasePlacement.Instance.IsPlacing) break;
                 timer -= Time.deltaTime;
                 if (timer <= 0f) StartWave();
                 break;
@@ -165,6 +167,7 @@ public class WaveManager : MonoBehaviour
     void OnGUI()
     {
         if (!showHud || CurrentState == State.Done) return;
+        if (CurrentState == State.Waiting && BasePlacement.Instance != null && BasePlacement.Instance.IsPlacing) return;
 
         float scale = Screen.height / 540f;
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));

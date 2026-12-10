@@ -142,6 +142,7 @@ public class VehicleController : MonoBehaviour
             // Throttle: full when aligned, never below minDrive so it can always start moving and turn.
             float alignment = Mathf.Max(h.minDrive, Mathf.Cos(delta * Mathf.Deg2Rad));
             float topSpeed = reversing ? -h.maxReverseSpeed : h.maxSpeed;
+            if (MudZone.IsMud(rb.position)) topSpeed *= h.mudSpeedMultiplier;   // mud slows wheels and tracks
             targetSpeed = topSpeed * mag * alignment;
         }
 
@@ -167,6 +168,7 @@ public class VehicleController : MonoBehaviour
     // Flying hull: the stick sets the direction of travel directly. The hull rotates slowly towards that
     // direction, but its heading has no effect on where it goes. Speeding up along the stick direction uses
     // "acceleration"; sideways drift fades with "sideGrip" (low = icy); letting go slows it with "releaseDeceleration".
+    // Mud does not slow it: a flying hull hovers over it.
     void DriveFlying(float dt, float mag)
     {
         Vector3 vel = rb.linearVelocity;

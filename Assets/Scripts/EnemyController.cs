@@ -156,7 +156,9 @@ public class EnemyController : MonoBehaviour
         if (stats == null || exploded || s.attackType != EnemyStats.AttackType.Kamikaze) return;
 
         Health other = c.collider.GetComponentInParent<Health>();
-        if (other != null && other != health && other.team != MyTeam && other.IsAlive)
+        // Neutral things (breakable walls) don't set it off: only the vehicle and the base do. The blast itself
+        // still hurts a wall inside its radius.
+        if (other != null && other != health && other.team != MyTeam && other.team != Team.Neutral && other.IsAlive)
             Explode();
     }
 
@@ -224,6 +226,10 @@ public class EnemyController : MonoBehaviour
         float speedNow = (pos - prevPos).magnitude / dt;
         prevPos = pos;
 
+        // Walking speed right now: mud slows it. The "am I stuck" checks use the same number, so a slow walk
+        // through mud is not mistaken for being stuck.
+        float speed = MudZone.IsMud(pos) ? s.speed * s.mudSpeedMultiplier : s.speed;
+
         // Shooters need a clear line even to the base; everyone needs one to reach the vehicle.
         bool needsLineOfSight = targetIsVehicle || s.attackType == EnemyStats.AttackType.Ranged;
 
@@ -268,7 +274,7 @@ public class EnemyController : MonoBehaviour
         }
 
         // Standing around unable to attack (stuck behind a wall, for example) is a bad place to be.
-        if (speedNow < s.speed * 0.2f)
+        if (speedNow < speed * 0.2f)
         {
             idleTimer += dt;
             if (idleTimer >= NavGrid.Instance.IdleSeconds)
@@ -293,7 +299,7 @@ public class EnemyController : MonoBehaviour
             float lineEndIgnore = Mathf.Max(1.2f, target.radius + 0.6f);
 
             if (!NavGrid.Instance.FindPath(pos, targetPos, stopDistance * 0.85f, needsLineOfSight, path,
-                                           lineEndIgnore, s.riskAversion))
+                                           lineEndIgnore, s.riskAversion, 1f / s.mudSpeedMultiplier))
                 path.Clear();
             pathIndex = 0;
         }
@@ -314,9 +320,9 @@ public class EnemyController : MonoBehaviour
 
         if (move.sqrMagnitude > 0.0001f) move.Normalize();
 
-        rb.linearVelocity = move * s.speed + push;
+        rb.linearVelocity = move * speed + push;
         Face(move, dt);
-        CheckStuck(pos, desired, dt);
+        CheckStuck(pos, desired, speed, dt);
     }
 
     // ---- Attacks ------------------------------------------------------------------
@@ -448,7 +454,7 @@ public class EnemyController : MonoBehaviour
     }
 
     // If it hasn't gone anywhere for a while, sidestep one way for a moment and plan a new route.
-    void CheckStuck(Vector3 pos, Vector3 desired, float dt)
+    void CheckStuck(Vector3 pos, Vector3 desired, float speed, float dt)
     {
         progressTimer += dt;
         if (progressTimer < stuckTime) return;
@@ -457,7 +463,7 @@ public class EnemyController : MonoBehaviour
         progressTimer = 0f;
         lastProgressPos = pos;
 
-        if (moved < s.speed * stuckTime * 0.25f)
+        if (moved < speed * stuckTime * 0.25f)
         {
             Vector3 side = new Vector3(desired.z, 0f, -desired.x) * (Random.value < 0.5f ? 1f : -1f);
             escapeDir = (side - desired * 0.3f).normalized;

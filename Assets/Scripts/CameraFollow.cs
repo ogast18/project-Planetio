@@ -21,6 +21,8 @@ public class CameraFollow : MonoBehaviour
     Camera cam;
     Vector3 focus;                     // the point on the ground the camera looks at
     Vector3 velocity;
+    bool overview;                     // placement phase: show the whole map instead of following
+    float savedOrthoSize;
 
     void Awake()
     {
@@ -37,6 +39,12 @@ public class CameraFollow : MonoBehaviour
     // LateUpdate so the vehicle has already moved this frame.
     void LateUpdate()
     {
+        if (overview)
+        {
+            ApplyOverview();
+            return;
+        }
+
         if (target == null) return;
 
         Vector3 goal = GetGoal();
@@ -46,12 +54,53 @@ public class CameraFollow : MonoBehaviour
         Apply();
     }
 
-    void Apply()
+    void Apply() { Apply(distance); }
+
+    void Apply(float dist)
     {
         // Screen up = world +Z when yaw is 0, so the sticks match the screen.
         Quaternion rot = Quaternion.Euler(pitch, 0f, 0f);
         transform.rotation = rot;
-        transform.position = focus - rot * Vector3.forward * distance;
+        transform.position = focus - rot * Vector3.forward * dist;
+    }
+
+    // On: look at the whole map from above (used while the player picks where the base lands).
+    // Off: back to following the target, snapped at once so there is no long slide across the map.
+    public void SetOverview(bool on)
+    {
+        if (on == overview) return;
+        if (cam == null) cam = GetComponent<Camera>();
+        if (map == null) map = FindFirstObjectByType<MapBuilder>();
+
+        if (on)
+        {
+            if (map == null) return;             // nothing to fit, keep the normal view
+            savedOrthoSize = cam.orthographicSize;
+            overview = true;
+            ApplyOverview();
+            return;
+        }
+
+        overview = false;
+        cam.orthographicSize = savedOrthoSize;
+        velocity = Vector3.zero;
+        if (target == null) return;
+        focus = GetGoal();
+        Apply();
+    }
+
+    void ApplyOverview()
+    {
+        // Half of the map's height, or of its width converted to height, whichever needs more room.
+        float halfH = Mathf.Max(map.Size.y * 0.5f, map.Size.x * 0.5f / cam.aspect) * 1.1f;
+
+        focus = new Vector3(map.transform.position.x, 0f, map.transform.position.z);
+        if (cam.orthographic)
+        {
+            cam.orthographicSize = halfH;
+            Apply();
+        }
+        else Apply(halfH / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
     }
 
     Vector3 GetGoal()
