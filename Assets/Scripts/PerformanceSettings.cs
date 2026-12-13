@@ -4,9 +4,15 @@ using UnityEngine;
 // to add it to any scene. Phones default to 30 FPS, which makes sticks feel laggy on their own.
 public class PerformanceSettings : MonoBehaviour
 {
-    // Change these two lines to taste.
-    const int TargetFps = 120;          // try 90 or 120 on high refresh rate phones
+    // Change this line to taste.
     const bool ShowFps = true;         // set to false when you no longer want the counter
+
+    // The player's choice (60 or 120 in the menu settings), kept between runs. 120 until chosen.
+    public static int TargetFps
+    {
+        get => PlayerPrefs.GetInt("TargetFps", 120);
+        set { PlayerPrefs.SetInt("TargetFps", value); Application.targetFrameRate = value; }
+    }
 
     float smoothDelta = 1f / 60f;
     float labelTimer;

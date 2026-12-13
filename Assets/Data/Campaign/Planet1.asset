@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3238f6e56bc6b844f8740ef69aa04dae, type: 3}
+  m_Name: Planet1
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetDef
+  id: Planet1
+  displayName: Planet 1
+  color: {r: 0.85, g: 0.5, b: 0.3, a: 1}
+  levels:
+  - {fileID: 11400000, guid: a944b265046179249a40d6f861159fc9, type: 2}
+  - {fileID: 11400000, guid: 8829a752d261ddb448a2e4c2a2ab6bec, type: 2}
+  - {fileID: 11400000, guid: ce0d5aac66404384ebd3507b204fd183, type: 2}
+  incomePerHour:
+  - material: {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
+    amount: 6
+  - material: {fileID: 11400000, guid: c621b606af3a6824f88db2548bf478a0, type: 2}
+    amount: 3
+  incomeCapHours: 12

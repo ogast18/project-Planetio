@@ -38,6 +38,12 @@ public class LootSettings : ScriptableObject
     [Tooltip("The materials shown in the hangar's top bar, in display order")]
     public LootMaterial[] allMaterials;
 
+    [Header("Campaign")]
+    [Tooltip("The planets of the menu. The demo uses the first one")]
+    public PlanetDef[] planets;
+    [Tooltip("Scene the end screen returns to. If it is not in the Build Settings the level just restarts")]
+    public string menuScene = "Menu";
+
     static LootSettings instance;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

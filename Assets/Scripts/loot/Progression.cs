@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// The upgrade rules, no UI. Items are HullStats, TurretStats and BaseStats assets.
+// The upgrade rules, no UI. Items are HullStats, TurretStats, BaseStats and BaseAttribute assets.
 // Level 0 = not built. Hulls and turrets go 1..30 in tiers of 10 levels (T1 1-10, T2 11-20, T3 21-30).
 // The base has no levels, only tiers 1..3, so its "level" IS its tier (1 level per tier).
+// A base attribute is built once (level 1 = unlocked, tier 1 only).
 // Build (0 to 1) and tier up (10 to 11, 20 to 21, base 1 to 2 to 3) need the blueprint of the target tier plus
 // its craft cost. A level up inside a tier costs common materials from LootSettings.
 public static class Progression
@@ -23,7 +24,7 @@ public static class Progression
 
     // ---- Registry ---------------------------------------------------------------
 
-    // Every item that has a blueprint, ordered hulls, then turrets, then the base.
+    // Every item that has a blueprint, ordered hulls, then turrets, then the base, then base attributes.
     public static List<ScriptableObject> Items
     {
         get { Build(); return items; }
@@ -50,13 +51,13 @@ public static class Progression
             byTier[Mathf.Clamp(b.tier, 1, 3)] = b;
         }
 
-        // Hulls first, then turrets, then the base; inside a kind the order of the blueprint list.
-        for (int kind = 0; kind < 3; kind++)
+        // Hulls first, then turrets, then the base, then attributes; inside a kind the order of the blueprint list.
+        for (int kind = 0; kind < 4; kind++)
             foreach (Blueprint b in all)
                 if (b != null && b.item != null && Order(b.item) == kind && !items.Contains(b.item)) items.Add(b.item);
     }
 
-    static int Order(ScriptableObject item) => item is HullStats ? 0 : item is TurretStats ? 1 : 2;
+    static int Order(ScriptableObject item) => item is HullStats ? 0 : item is TurretStats ? 1 : item is BaseStats ? 2 : 3;
 
     public static Blueprint BlueprintFor(ScriptableObject item, int tier)
     {
@@ -79,10 +80,10 @@ public static class Progression
 
     public static int Level(ScriptableObject item) => Inventory.GetLevel(item.name);
 
-    public static int LevelsPerTier(ScriptableObject item) => item is BaseStats ? 1 : HullTurretLevelsPerTier;
+    public static int LevelsPerTier(ScriptableObject item) => item is HullStats || item is TurretStats ? HullTurretLevelsPerTier : 1;
 
     public static int MaxLevel(ScriptableObject item) =>
-        item is HullStats ? HullStats.MaxLevel : item is TurretStats ? TurretStats.MaxLevel : BaseStats.MaxTier;
+        item is HullStats ? HullStats.MaxLevel : item is TurretStats ? TurretStats.MaxLevel : item is BaseStats ? BaseStats.MaxTier : 1;
 
     // 0 = not built.
     public static int Tier(ScriptableObject item)
@@ -94,12 +95,20 @@ public static class Progression
     // The level an item has right after building / reaching a tier.
     public static int FirstLevel(ScriptableObject item, int tier) => (tier - 1) * LevelsPerTier(item) + 1;
 
-    public static void Select(ScriptableObject item)
+    // Attribute slots on the base = its tier (T1 = 1, T2 = 2, T3 = 3), at least 1.
+    public static int BaseSlots()
     {
-        if (item is HullStats) Inventory.SelectedHull = item.name;
-        else if (item is TurretStats) Inventory.SelectedTurret = item.name;
-        else return;
-        Inventory.Save();
+        foreach (ScriptableObject item in Items)
+            if (item is BaseStats) return Mathf.Max(1, Tier(item));
+        return 1;
+    }
+
+    // True if the game has any attribute blueprint. Without one the scene's own attribute list stays.
+    public static bool HasAttributes()
+    {
+        foreach (ScriptableObject item in Items)
+            if (item is BaseAttribute) return true;
+        return false;
     }
 
     // Designer's rule: a tier n blueprint drops only once the item is at tier n - 1 (T1 only while not built).
@@ -116,7 +125,7 @@ public static class Progression
     }
 
     // The blueprint the next action needs (Build and TierUp only).
-    static Blueprint NextBlueprint(ScriptableObject item, Action a) =>
+    public static Blueprint NextBlueprint(ScriptableObject item, Action a) =>
         a == Action.Build ? BlueprintFor(item, 1) : a == Action.TierUp ? BlueprintFor(item, Tier(item) + 1) : null;
 
     public static bool HasBlueprintForNext(ScriptableObject item)

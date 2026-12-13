@@ -51,6 +51,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c418c68232a8b4544a4ca74ccf6f2a17, type: 2}
   - {fileID: 11400000, guid: 02288f7827aac304e83be66b1d9148b7, type: 2}
   - {fileID: 11400000, guid: cdfe5a3b666e42e44acae10d17525655, type: 2}
+  - {fileID: 11400000, guid: 5b9789420bc0ebf499245883f243f108, type: 2}
   hullLevelCost:
   - material: {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
     amount: 5
@@ -64,3 +65,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3c70ccdfadbc77c4b9d0f35f20176856, type: 2}
   - {fileID: 11400000, guid: 5388b137c81b4874a9c9de84f962a136, type: 2}
   - {fileID: 11400000, guid: 9359da4a9b62d2e4ebe5f24ad64a3553, type: 2}
+  planets:
+  - {fileID: 11400000, guid: 52e91f3c84748e34ab6e6f213c5196b4, type: 2}
+  menuScene: Menu

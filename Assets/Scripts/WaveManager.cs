@@ -130,10 +130,21 @@ public class WaveManager : MonoBehaviour
     {
         Wave w = waves[waveIndex];
 
+        // The chosen level makes every wave harder (no session = x1).
+        LevelDef level = GameSession.Level;
+        float health = w.healthMultiplier, damage = w.damageMultiplier;
+        int count = w.enemiesPerSpawner;
+        if (level != null)
+        {
+            health *= level.enemyHealthMultiplier;
+            damage *= level.enemyDamageMultiplier;
+            count = Mathf.Max(1, Mathf.CeilToInt(count * level.enemyCountMultiplier));
+        }
+
         foreach (EnemySpawner s in spawners)
         {
             if (s == null) continue;
-            s.BeginWave(w.enemiesPerSpawner, w.interval, w.maxAlive, w.healthMultiplier, w.damageMultiplier, w.enemyTypes);
+            s.BeginWave(count, w.interval, w.maxAlive, health, damage, w.enemyTypes);
         }
 
         CurrentState = State.Fighting;

@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.UI;
+
+// The main menu. Put it on one empty object in the Menu scene (with a camera and a light); it builds its own UI.
+// Three bottom tabs: HANGAR, PLANETS (default), STORAGE. Each page lives in its own part of this class
+// (MainMenu.Planets.cs, MainMenu.Hangar.cs, MainMenu.Storage.cs) so a later step can replace one page's body.
+// A page is rebuilt from scratch on every action or tab change, never per frame.
+public partial class MainMenu : MonoBehaviour
+{
+    const int PageHangar = 0, PagePlanets = 1, PageStorage = 2;
+    static readonly string[] PageNames = { "HANGAR", "PLANETS", "STORAGE" };
+
+    RectTransform canvasRoot, pageRoot;
+    Button[] tabs;
+    int page = PagePlanets;
+    GameObject popup;
+
+    // Reused by the pages (menu code runs on clicks only, but there is no reason to keep allocating).
+    readonly StringBuilder sb = new StringBuilder();
+    readonly List<MaterialAmount> amounts = new List<MaterialAmount>();
+
+    void Start()
+    {
+        Time.timeScale = 1f;
+        UIKit.EnsureEventSystem();
+
+        canvasRoot = UIKit.NewCanvas("MenuUI", transform, 0);
+        UIKit.NewPanel(canvasRoot, "Background", UIKit.Dark);   // plain for now; the 3D scene comes later
+        RectTransform safe = UIKit.NewSafeArea(canvasRoot);
+
+        RectTransform bar = UIKit.NewHRow(safe, 100f);
+        UIKit.Anchor(bar, 0f, 0f, 1f, 0.11f);
+        tabs = new Button[PageNames.Length];
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            int index = i;
+            tabs[i] = UIKit.NewButton(bar, PageNames[i], UIKit.Grey, -1f, 100f, 44);
+            tabs[i].onClick.AddListener(() => Show(index));
+        }
+
+        pageRoot = UIKit.NewPanel(safe, "Page", Color.clear);
+        UIKit.Anchor(pageRoot, 0f, 0.11f, 1f, 1f);
+
+        Show(PagePlanets);
+    }
+
+    void Show(int newPage)
+    {
+        page = newPage;
+        Rebuild();
+    }
+
+    void Rebuild()
+    {
+        for (int i = 0; i < tabs.Length; i++) UIKit.SetColor(tabs[i], i == page ? UIKit.Blue : UIKit.Grey);
+
+        for (int i = pageRoot.childCount - 1; i >= 0; i--)
+        {
+            GameObject child = pageRoot.GetChild(i).gameObject;
+            child.SetActive(false);      // Destroy waits for the end of the frame
+            Destroy(child);
+        }
+
+        if (page == PageHangar) BuildHangar();
+        else if (page == PageStorage) BuildStorage();
+        else BuildPlanets();
+    }
+
+    // ---- Popups ------------------------------------------------------------------
+
+    // A dimmed full-screen layer with a box: title, a body (a list, or a scrolling list) and a footer row for buttons.
+    // Only one popup exists; opening another replaces it.
+    RectTransform OpenPopup(string title, bool scroll, out RectTransform footer)
+    {
+        ClosePopup();
+        RectTransform dim = UIKit.NewPanel(canvasRoot, "Popup", new Color(0f, 0f, 0f, 0.75f), true);
+        popup = dim.gameObject;
+
+        RectTransform box = UIKit.NewPanel(dim, "Box", UIKit.Dark, true);
+        UIKit.Anchor(box, 0.2f, 0.1f, 0.8f, 0.9f);
+
+        Text t = UIKit.NewText(box, title, 48, TextAnchor.MiddleCenter);
+        UIKit.Anchor(t.rectTransform, 0.03f, 0.86f, 0.97f, 0.98f);
+
+        RectTransform body = scroll ? UIKit.NewScrollList(box) : UIKit.NewVList(box);
+        UIKit.Anchor(scroll ? (RectTransform)body.parent : body, 0.03f, 0.17f, 0.97f, 0.84f);
+
+        footer = UIKit.NewHRow(box, 90f);
+        UIKit.Anchor(footer, 0.03f, 0.03f, 0.97f, 0.15f);
+        return body;
+    }
+
+    void ClosePopup()
+    {
+        if (popup == null) return;
+        popup.SetActive(false);
+        Destroy(popup);
+        popup = null;
+    }
+
+    // A footer button that closes the popup.
+    void AddClose(RectTransform footer, string label)
+    {
+        Button b = UIKit.NewButton(footer, label, UIKit.Grey, -1f, 90f);
+        b.onClick.AddListener(ClosePopup);
+    }
+
+    // "Scrap 10/100" in green when have >= need, red when not.
+    static string Requirement(string label, int need, int have)
+    {
+        return "<color=" + (have >= need ? "#4CD964" : "#FF5A4F") + ">" + label + " " + have + "/" + need + "</color>";
+    }
+
+    // "Scrap 3, Alloy 1" (suffix after each amount, e.g. "/h").
+    static void AppendAmounts(StringBuilder s, IList<MaterialAmount> list, string suffix)
+    {
+        bool any = false;
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].material == null) continue;
+            if (any) s.Append(", ");
+            s.Append(list[i].material.displayName).Append(' ').Append(list[i].amount).Append(suffix);
+            any = true;
+        }
+        if (!any) s.Append("nothing");
+    }
+}

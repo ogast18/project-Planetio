@@ -6,7 +6,7 @@ public class Blueprint : ScriptableObject
 {
     [Tooltip("Key in the save file. Filled from the asset name; do not change it after release or saved progress is lost")]
     public string id;
-    [Tooltip("A HullStats, TurretStats or BaseStats asset")]
+    [Tooltip("A HullStats, TurretStats, BaseStats or BaseAttribute asset (an attribute only has tier 1: the blueprint unlocks it)")]
     public ScriptableObject item;
     [Range(1, 3)] public int tier = 1;
     [Tooltip("What a duplicate (already owned) blueprint turns into")]
@@ -20,7 +20,7 @@ public class Blueprint : ScriptableObject
     void OnValidate()
     {
         if (string.IsNullOrEmpty(id)) id = name;
-        if (item != null && !(item is HullStats || item is TurretStats || item is BaseStats))
-            Debug.LogWarning("Blueprint item must be a HullStats, TurretStats or BaseStats asset.", this);
+        if (item != null && !(item is HullStats || item is TurretStats || item is BaseStats || item is BaseAttribute))
+            Debug.LogWarning("Blueprint item must be a HullStats, TurretStats, BaseStats or BaseAttribute asset.", this);
     }
 }

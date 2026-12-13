@@ -43,6 +43,19 @@ public class PlayerBase : MonoBehaviour
         // The tier built in the hangar replaces the scene's one.
         if (stats != null && Progression.Level(stats) >= 1) tier = Mathf.Clamp(Progression.Level(stats), 1, BaseStats.MaxTier);
 
+        // The attributes of the chosen loadout replace the scene's list (only unlocked ones, as many as the base has slots).
+        if (Progression.HasAttributes())
+        {
+            attributes.Clear();
+            int slots = Progression.BaseSlots();
+            foreach (string id in GameSession.Loadout.attributes)
+            {
+                if (attributes.Count >= slots) break;
+                BaseAttribute a = Progression.Loadout<BaseAttribute>(id, out _);
+                if (a != null && !attributes.Contains(a)) attributes.Add(a);
+            }
+        }
+
         if (stats == null)
         {
             Debug.LogError("PlayerBase has no BaseStats assigned, so it keeps the Health component's own numbers and does not repair.", this);

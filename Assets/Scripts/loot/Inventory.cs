@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-// What the player owns for good: materials, unlocked blueprints, item levels and the chosen loadout.
+// What the player owns for good: materials, unlocked blueprints, item levels, the 5 loadouts, level progress and captured planets.
 // Saved as JSON in the persistent data folder. Loaded the first time it is used.
 // With no save file yet (or an old one without item levels), the starter blueprints from LootSettings are owned
-// and built at the first level of their tier, and the first starter hull and turret are equipped.
+// and built at the first level of their tier, and all 5 loadouts use the first starter hull and turret.
 public static class Inventory
 {
     [Serializable] class Entry { public string id; public int count; }
@@ -17,23 +17,62 @@ public static class Inventory
         public List<Entry> materials = new List<Entry>();
         public List<string> blueprints = new List<string>();
         public List<Entry> levels = new List<Entry>();
-        public string selectedHull, selectedTurret;
+        public List<LoadoutData> loadouts = new List<LoadoutData>();
+        public int selectedLoadout;
+        public List<string> completedLevels = new List<string>();
+        public List<PlanetEntry> planets = new List<PlanetEntry>();
+        public string selectedHull, selectedTurret;   // old saves only: read once to build the loadouts, never written
     }
+    [Serializable] class PlanetEntry { public string id; public long lastClaim; }
+
+    // A loadout: hull + turret (item ids = stats asset names) and the installed base attributes. Call Save after changing one.
+    [Serializable] public class LoadoutData
+    {
+        public string hull, turret;
+        public List<string> attributes = new List<string>();
+    }
+
+    public const int LoadoutCount = 5;
 
     static readonly Dictionary<string, int> materials = new Dictionary<string, int>();
     static readonly HashSet<string> blueprints = new HashSet<string>();
     static readonly Dictionary<string, int> levels = new Dictionary<string, int>();
+    static readonly List<LoadoutData> loadouts = new List<LoadoutData>();
+    static readonly HashSet<string> completedLevels = new HashSet<string>();
+    static readonly Dictionary<string, long> planets = new Dictionary<string, long>();   // captured planet id -> last claim (UTC ticks)
+    static int selectedLoadout;
     static bool loaded;
 
-    // Item ids (the stats asset names) of the equipped hull and turret. Call Save after changing them.
-    public static string SelectedHull { get { Load(); return selectedHull; } set { Load(); selectedHull = value; } }
-    public static string SelectedTurret { get { Load(); return selectedTurret; } set { Load(); selectedTurret = value; } }
-    static string selectedHull, selectedTurret;
+    public static LoadoutData Loadout(int i)
+    {
+        Load();
+        return loadouts[Mathf.Clamp(i, 0, loadouts.Count - 1)];
+    }
+
+    // The loadout the player picked last. Call Save after changing it.
+    public static int SelectedLoadout
+    {
+        get { Load(); return selectedLoadout; }
+        set { Load(); selectedLoadout = Mathf.Clamp(value, 0, LoadoutCount - 1); }
+    }
+
+    public static bool IsCompleted(LevelDef l) { Load(); return completedLevels.Contains(l.id); }
+    public static void Complete(LevelDef l) { Load(); completedLevels.Add(l.id); }
+
+    // A planet is captured once its last level is won. The claim time is when income was last paid (UTC ticks).
+    public static bool IsCaptured(PlanetDef p) { Load(); return planets.ContainsKey(p.id); }
+    public static void Capture(PlanetDef p) { Load(); if (!planets.ContainsKey(p.id)) planets[p.id] = DateTime.UtcNow.Ticks; }
+    public static long LastClaimTicks(PlanetDef p) { Load(); return planets.TryGetValue(p.id, out long t) ? t : 0; }
+    public static void SetLastClaim(PlanetDef p, long ticks) { Load(); planets[p.id] = ticks; }
 
     static string Path => System.IO.Path.Combine(Application.persistentDataPath, "inventory.json");
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { materials.Clear(); blueprints.Clear(); levels.Clear(); selectedHull = selectedTurret = null; loaded = false; }
+    static void ResetStatics()
+    {
+        materials.Clear(); blueprints.Clear(); levels.Clear(); loadouts.Clear(); completedLevels.Clear(); planets.Clear();
+        selectedLoadout = 0; loaded = false;
+    }
 
     public static int Count(LootMaterial m)
     {
@@ -87,8 +126,10 @@ public static class Inventory
         foreach (var kv in materials) data.materials.Add(new Entry { id = kv.Key, count = kv.Value });
         data.blueprints.AddRange(blueprints);
         foreach (var kv in levels) data.levels.Add(new Entry { id = kv.Key, count = kv.Value });
-        data.selectedHull = selectedHull;
-        data.selectedTurret = selectedTurret;
+        data.loadouts.AddRange(loadouts);
+        data.selectedLoadout = selectedLoadout;
+        data.completedLevels.AddRange(completedLevels);
+        foreach (var kv in planets) data.planets.Add(new PlanetEntry { id = kv.Key, lastClaim = kv.Value });
         try { File.WriteAllText(Path, JsonUtility.ToJson(data)); }
         catch (Exception e) { Debug.LogWarning("Could not save inventory: " + e.Message); }
     }
@@ -99,6 +140,7 @@ public static class Inventory
         loaded = true;
 
         bool hasLevels = false;
+        string oldHull = null, oldTurret = null;
         try
         {
             if (File.Exists(Path))
@@ -107,8 +149,12 @@ public static class Inventory
                 foreach (Entry e in data.materials) materials[e.id] = e.count;
                 foreach (string id in data.blueprints) blueprints.Add(id);
                 foreach (Entry e in data.levels) levels[e.id] = e.count;
-                selectedHull = data.selectedHull;
-                selectedTurret = data.selectedTurret;
+                loadouts.AddRange(data.loadouts);
+                selectedLoadout = data.selectedLoadout;
+                foreach (string id in data.completedLevels) completedLevels.Add(id);
+                foreach (PlanetEntry e in data.planets) planets[e.id] = e.lastClaim;
+                oldHull = data.selectedHull;
+                oldTurret = data.selectedTurret;
                 hasLevels = data.levels.Count > 0;
             }
         }
@@ -118,30 +164,48 @@ public static class Inventory
             materials.Clear();
             blueprints.Clear();
             levels.Clear();
-            selectedHull = selectedTurret = null;
+            loadouts.Clear();
+            completedLevels.Clear();
+            planets.Clear();
+            selectedLoadout = 0;
+            oldHull = oldTurret = null;
+            hasLevels = false;
         }
 
         // No save, or a save from before item levels existed: the starters are owned and built.
-        if (hasLevels) return;
+        string starterHull = null, starterTurret = null;
         Blueprint[] starter = LootSettings.Instance.starterBlueprints;
-        if (starter == null) return;
-        foreach (Blueprint b in starter)
+        if (starter != null)
+            foreach (Blueprint b in starter)
+            {
+                if (b == null) continue;
+                if (!hasLevels) blueprints.Add(b.id);
+                if (b.item == null) continue;
+                if (!hasLevels) levels[b.item.name] = Progression.FirstLevel(b.item, b.tier);
+                if (b.item is HullStats && string.IsNullOrEmpty(starterHull)) starterHull = b.item.name;
+                if (b.item is TurretStats && string.IsNullOrEmpty(starterTurret)) starterTurret = b.item.name;
+            }
+
+        // No loadouts yet (new or old save): all 5 start as the old equipped hull and turret, or the starters, with no attributes.
+        // shortcut: an old save without a saved hull falls back to the starter hull, not the first built one.
+        if (loadouts.Count < LoadoutCount)
         {
-            if (b == null) continue;
-            blueprints.Add(b.id);
-            if (b.item == null) continue;
-            levels[b.item.name] = Progression.FirstLevel(b.item, b.tier);
-            if (b.item is HullStats && string.IsNullOrEmpty(selectedHull)) selectedHull = b.item.name;
-            if (b.item is TurretStats && string.IsNullOrEmpty(selectedTurret)) selectedTurret = b.item.name;
+            string hull = string.IsNullOrEmpty(oldHull) ? starterHull : oldHull;
+            string turret = string.IsNullOrEmpty(oldTurret) ? starterTurret : oldTurret;
+            while (loadouts.Count < LoadoutCount) loadouts.Add(new LoadoutData { hull = hull, turret = turret });
         }
+        selectedLoadout = Mathf.Clamp(selectedLoadout, 0, LoadoutCount - 1);
     }
 
-#if UNITY_EDITOR
-    [UnityEditor.MenuItem("Planetio/Reset Saved Progress")]
-    static void ResetProgress()
+    // Deletes the save and starts over (the starters again). Also the editor menu item below.
+    public static void ResetProgress()
     {
         if (File.Exists(Path)) File.Delete(Path);
         ResetStatics();
     }
+
+#if UNITY_EDITOR
+    [UnityEditor.MenuItem("Planetio/Reset Saved Progress")]
+    static void ResetProgressMenu() => ResetProgress();
 #endif
 }

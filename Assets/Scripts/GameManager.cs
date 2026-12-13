@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 // The game loop: shows how many enemies are left, decides when the level is won or lost,
-// and offers a Hangar button on the end screen (upgrades, then PLAY restarts the level).
+// and offers a CONTINUE button on the end screen (back to the menu scene, or a restart if there is no menu).
 //   Lost: the base is destroyed (or the vehicle, if Vehicle Death Loses is on).
 //   Won:  every enemy has been spawned and defeated (needs Total Enemies above 0 on the spawner).
 // Put this on an empty object called "GameManager". It builds its own UI.
@@ -34,7 +34,6 @@ public class GameManager : MonoBehaviour
     string endLootText;
     int lastRemaining = -2;
     Font font;
-    Hangar hangar;
 
     void Start()
     {
@@ -101,6 +100,14 @@ public class GameManager : MonoBehaviour
         // The loot becomes real now, once: a win keeps it all, a loss keeps half the materials and no blueprints.
         bool won = result == State.Won;
         endLootText = RoundLoot.Summary(won);
+        // Level progress goes in before Commit, because Commit saves.
+        LevelDef level = GameSession.Level;
+        if (won && level != null)
+        {
+            Inventory.Complete(level);
+            PlanetDef planet = GameSession.Planet;
+            if (planet != null && planet.levels.Length > 0 && planet.levels[planet.levels.Length - 1] == level) Inventory.Capture(planet);
+        }
         RoundLoot.Commit(won);
         StartCoroutine(ShowEndScreen(title, subtitle));
     }
@@ -124,14 +131,15 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
-    void OpenHangar()
+    void Continue()
     {
-        if (hangar == null)
+        string menu = LootSettings.Instance.menuScene;
+        if (!string.IsNullOrEmpty(menu) && Application.CanStreamedLevelBeLoaded(menu))
         {
-            hangar = new GameObject("Hangar").AddComponent<Hangar>();
-            hangar.onPlay = Restart;
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(menu);
         }
-        hangar.Show();
+        else Restart();
     }
 
     void OnDestroy()
@@ -182,17 +190,17 @@ public class GameManager : MonoBehaviour
         endLoot = NewText("Loot", endScreen.transform, "", 40, TextAnchor.MiddleCenter);
         SetCentered(endLoot.rectTransform, new Vector2(0f, -45f), new Vector2(1600f, 70f));
 
-        // Hangar button.
-        var btnGo = new GameObject("HangarButton", typeof(RectTransform), typeof(Image), typeof(Button));
+        // Continue button.
+        var btnGo = new GameObject("ContinueButton", typeof(RectTransform), typeof(Image), typeof(Button));
         btnGo.transform.SetParent(endScreen.transform, false);
         SetCentered((RectTransform)btnGo.transform, new Vector2(0f, -140f), new Vector2(420f, 120f));
         var btnImage = btnGo.GetComponent<Image>();
         btnImage.color = new Color(0.2f, 0.65f, 0.35f);
         var button = btnGo.GetComponent<Button>();
         button.targetGraphic = btnImage;
-        button.onClick.AddListener(OpenHangar);
+        button.onClick.AddListener(Continue);
 
-        Text label = NewText("Label", btnGo.transform, "HANGAR", 56, TextAnchor.MiddleCenter);
+        Text label = NewText("Label", btnGo.transform, "CONTINUE", 56, TextAnchor.MiddleCenter);
         var labelRt = label.rectTransform;
         labelRt.anchorMin = Vector2.zero;
         labelRt.anchorMax = Vector2.one;

@@ -46,8 +46,8 @@ public class VehicleController : MonoBehaviour
 
         yaw = transform.eulerAngles.y;
 
-        // The hull picked in the hangar replaces the scene's one (only if it is built and in the registry).
-        HullStats chosen = Progression.Loadout<HullStats>(Inventory.SelectedHull, out int chosenLevel);
+        // The hull of the chosen loadout replaces the scene's one (only if it is built and in the registry).
+        HullStats chosen = Progression.Loadout<HullStats>(GameSession.Loadout.hull, out int chosenLevel);
         if (chosen != null) { stats = chosen; level = chosenLevel; }
 
         if (stats == null)
