@@ -1,53 +1,125 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// STORAGE page: every material with its count (the only menu page that shows materials), and the blueprint list.
+// STORAGE page: every material grouped by rarity, as cards with their count (the only menu page that shows materials),
+// and the blueprint collection in a popup.
 public partial class MainMenu
 {
+    static readonly string[] RarityNames = { "COMMON", "RARE", "EPIC" };
+    static readonly Color[] RarityColors = { new Color(0.75f, 0.75f, 0.78f), new Color(0.35f, 0.6f, 1f), new Color(0.75f, 0.4f, 1f) };
+    static readonly Color OwnedGreen = new Color(0.3f, 0.85f, 0.45f);
+    static readonly Color LockedGrey = new Color(0.55f, 0.55f, 0.6f);
+
     void BuildStorage()
     {
         Text title = UIKit.NewText(pageRoot, "STORAGE", 64);
         UIKit.Anchor(title.rectTransform, 0.03f, 0.88f, 0.5f, 0.99f);
 
-        Button blueprints = UIKit.NewButton(pageRoot, "BLUEPRINTS", UIKit.Blue, -1f, 0f, 36);
-        UIKit.Anchor((RectTransform)blueprints.transform, 0.68f, 0.89f, 0.97f, 0.99f);
+        Blueprint[] all = LootSettings.Instance.allBlueprints;
+        int owned = 0, total = 0;
+        if (all != null)
+            foreach (Blueprint b in all)
+                if (b != null) { total++; if (Inventory.Owns(b)) owned++; }
+        Button blueprints = UIKit.NewButton(pageRoot, "BLUEPRINTS  " + owned + "/" + total, UIKit.Blue, -1f, 0f, 36);
+        UIKit.Anchor((RectTransform)blueprints.transform, 0.64f, 0.89f, 0.97f, 0.99f);
         blueprints.onClick.AddListener(OpenBlueprints);
 
-        RectTransform list = UIKit.NewScrollList(pageRoot);
+        RectTransform list = UIKit.NewScrollList(pageRoot, 16f);
         UIKit.Anchor((RectTransform)list.parent, 0.03f, 0.03f, 0.97f, 0.85f);
         LootMaterial[] mats = LootSettings.Instance.allMaterials;
         if (mats == null) return;
-        foreach (LootMaterial m in mats)
+
+        // One header and one row of cards (3 per row) for each rarity that has materials.
+        for (int r = 0; r < RarityNames.Length; r++)
         {
-            if (m == null) continue;
-            RectTransform row = UIKit.NewHRow(list, 80f);
-            Text name = UIKit.NewText(row, m.displayName, 44);
-            name.color = m.color;
-            UIKit.Size(name.transform, -1f, -1f, 1f);
-            UIKit.Size(UIKit.NewText(row, Inventory.Count(m).ToString(), 44, TextAnchor.MiddleRight).transform, 300f, -1f);
+            RectTransform row = null;
+            int inRow = 0;
+            foreach (LootMaterial m in mats)
+            {
+                if (m == null || (int)m.rarity != r) continue;
+                if (row == null)
+                {
+                    Text header = UIKit.NewText(list, RarityNames[r], 36);
+                    header.color = RarityColors[r];
+                    UIKit.Size(header.transform, -1f, 50f);
+                }
+                if (row == null || inRow == 3)
+                {
+                    if (row != null) FillRow(row, inRow);
+                    row = UIKit.NewHRow(list, 150f, 16f);
+                    inRow = 0;
+                }
+                AddMaterialCard(row, m, RarityColors[r]);
+                inRow++;
+            }
+            if (row != null) FillRow(row, inRow);
         }
     }
 
-    // Every blueprint of the game, grouped by item: Owned (green) or Locked (grey).
+    // Empty space after the last cards, so every card keeps the same width.
+    static void FillRow(RectTransform row, int used)
+    {
+        for (int i = used; i < 3; i++)
+        {
+            var spacer = new GameObject("Spacer", typeof(RectTransform));
+            spacer.transform.SetParent(row, false);
+            UIKit.Size(spacer.transform, -1f, -1f, 1f);
+        }
+    }
+
+    // A card: the material's colour as a square (the same colour as its pickup), the name, the count.
+    static void AddMaterialCard(RectTransform row, LootMaterial m, Color rarityColor)
+    {
+        RectTransform card = UIKit.NewPanel(row, m.displayName, UIKit.Dark);
+        UIKit.Size(card, -1f, -1f, 1f);
+
+        RectTransform swatch = UIKit.NewPanel(card, "Swatch", m.color);
+        UIKit.Anchor(swatch, 0.05f, 0.2f, 0.22f, 0.8f);
+
+        Text name = UIKit.NewText(card, m.displayName, 34);
+        UIKit.Anchor(name.rectTransform, 0.27f, 0.5f, 0.97f, 0.92f);
+        name.color = rarityColor;
+
+        Text count = UIKit.NewText(card, Inventory.Count(m).ToString(), 52);
+        UIKit.Anchor(count.rectTransform, 0.27f, 0.08f, 0.97f, 0.55f);
+    }
+
+    // Every blueprint of the game, grouped HULLS / TURRETS / BASE: one row per item with its icon and a badge per tier,
+    // green = owned, grey = locked.
     void OpenBlueprints()
     {
         RectTransform body = OpenPopup("Blueprints", true, out RectTransform footer);
-        foreach (ScriptableObject item in Progression.Items)
+        for (int tab = 0; tab < 3; tab++)
         {
-            Text header = UIKit.NewText(body, item.name, 40);
+            Text header = UIKit.NewText(body, tab == 0 ? "HULLS" : tab == 1 ? "TURRETS" : "BASE", 36);
             header.color = new Color(1f, 0.85f, 0.4f);
-            UIKit.Size(header.transform, -1f, 60f);
+            UIKit.Size(header.transform, -1f, 50f);
 
-            for (int tier = 1; tier <= 3; tier++)
+            foreach (ScriptableObject item in Progression.Items)
             {
-                Blueprint b = Progression.BlueprintFor(item, tier);
-                if (b == null) continue;
-                bool owned = Inventory.Owns(b);
-                RectTransform row = UIKit.NewHRow(body, 56f);
-                UIKit.Size(UIKit.NewText(row, "   " + b.DisplayName, 34).transform, -1f, -1f, 1f);
-                Text status = UIKit.NewText(row, owned ? "Owned" : "Locked", 34, TextAnchor.MiddleRight);
-                status.color = owned ? new Color(0.3f, 0.85f, 0.45f) : new Color(0.55f, 0.55f, 0.6f);
-                UIKit.Size(status.transform, 200f, -1f);
+                if (!InTab(item, tab)) continue;
+                RectTransform row = UIKit.NewHRow(body, 80f, 12f);
+
+                bool any = false;
+                for (int tier = 1; tier <= 3; tier++)
+                {
+                    Blueprint b = Progression.BlueprintFor(item, tier);
+                    if (b != null && Inventory.Owns(b)) any = true;
+                }
+                Image icon = AddIcon(row, item, any, 36);
+                UIKit.Size(icon.transform, 80f, -1f);
+
+                UIKit.Size(UIKit.NewText(row, item.name, 32).transform, -1f, -1f, 1f);
+
+                for (int tier = 1; tier <= 3; tier++)
+                {
+                    Blueprint b = Progression.BlueprintFor(item, tier);
+                    if (b == null) continue;
+                    RectTransform badge = UIKit.NewPanel(row, "T" + tier, Inventory.Owns(b) ? OwnedGreen : LockedGrey);
+                    UIKit.Size(badge, 90f, -1f);
+                    Text t = UIKit.NewText(badge, "T" + tier, 30, TextAnchor.MiddleCenter);
+                    UIKit.Anchor(t.rectTransform, 0f, 0f, 1f, 1f);
+                }
             }
         }
         AddClose(footer, "CLOSE");

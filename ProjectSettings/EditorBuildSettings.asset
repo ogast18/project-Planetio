@@ -11,6 +11,15 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 8c9cfa26abfee488c85f1582747f6a02
+  - enabled: 1
+    path: Assets/Scenes/Planet1_L1.unity
+    guid: f6d0f364b198ca64ebdac22880787a4e
+  - enabled: 1
+    path: Assets/Scenes/Planet1_L2.unity
+    guid: 05964fd821600b0419da83770850eac9
+  - enabled: 1
+    path: Assets/Scenes/Planet1_L3.unity
+    guid: 1b11fc0d30167574ea65f83222a57f96
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

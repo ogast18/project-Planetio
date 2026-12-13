@@ -73,6 +73,8 @@ public class EnemyStats : ScriptableObject
     public float blueprintChance = 0.04f;
     [Tooltip("When the chance hits, one of these is picked (all equally likely)")]
     public Blueprint[] blueprints;
+    [Range(0f, 1f), Tooltip("After a blueprint dropped: chance of a second, different one (bosses)")]
+    public float secondBlueprintChance = 0f;
 
     // What the enemy actually uses (with wave / planet multipliers applied)
     public struct Resolved

@@ -56,10 +56,22 @@ public class LootPickup : MonoBehaviour
             if (eligible == 0) return;
 
             int pick = Random.Range(0, eligible);
+            int first = -1;
             for (int i = 0; i < list.Length; i++)
             {
                 if (list[i] == null || !Progression.CanDrop(list[i])) continue;
-                if (pick-- == 0) { Spawn(position).Setup(list[i]); break; }
+                if (pick-- == 0) { Spawn(position).Setup(list[i]); first = i; break; }
+            }
+
+            // Bosses: a chance of a second blueprint, never the same one twice.
+            if (eligible > 1 && Random.value < stats.secondBlueprintChance)
+            {
+                pick = Random.Range(0, eligible - 1);
+                for (int i = 0; i < list.Length; i++)
+                {
+                    if (i == first || list[i] == null || !Progression.CanDrop(list[i])) continue;
+                    if (pick-- == 0) { Spawn(position).Setup(list[i]); break; }
+                }
             }
         }
     }

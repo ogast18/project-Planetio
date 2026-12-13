@@ -29,6 +29,8 @@ public class WaveManager : MonoBehaviour
         public float damageMultiplier = 1f;
         [Tooltip("Optional: this wave's own enemy mix. Empty = each spawner's own Enemy Types")]
         public EnemySpawner.EnemyType[] enemyTypes;
+        [Tooltip("Optional: a boss spawned once at the start of this wave, at the first spawner. The wave ends only when it is dead too")]
+        public GameObject boss;
         [Min(0), Tooltip("Break after this wave, in seconds (not used after the last wave)")]
         public float breakSeconds = 10f;
     }
@@ -58,6 +60,7 @@ public class WaveManager : MonoBehaviour
     int waveIndex;
     float timer;
     GUIStyle labelStyle;
+    Health bossHealth;                      // the boss of the current wave while it is alive, else null
 
     void Awake() { Instance = this; }
 
@@ -85,6 +88,7 @@ public class WaveManager : MonoBehaviour
         }
 
         waveIndex = 0;
+        bossHealth = null;
         CurrentState = State.Waiting;
         timer = firstWaveDelay;
     }
@@ -101,7 +105,7 @@ public class WaveManager : MonoBehaviour
                 break;
 
             case State.Fighting:
-                if (AllSpawnersDone()) EndWave();
+                if (bossHealth == null && AllSpawnersDone()) EndWave();
                 break;
 
             case State.Break:
@@ -147,7 +151,40 @@ public class WaveManager : MonoBehaviour
             s.BeginWave(count, w.interval, w.maxAlive, health, damage, w.enemyTypes);
         }
 
+        if (w.boss != null) SpawnBoss(w.boss, health, damage);
+
         CurrentState = State.Fighting;
+    }
+
+    // The boss appears at the first spawner. The wave cannot end while bossHealth is set.
+    void SpawnBoss(GameObject prefab, float health, float damage)
+    {
+        EnemySpawner first = null;
+        foreach (EnemySpawner s in spawners)
+            if (s != null) { first = s; break; }
+        if (first == null) return;
+
+        Vector3 pos = first.transform.position;
+        pos.y = prefab.transform.position.y;   // keep the height saved in the prefab
+        GameObject go = GameObjectPool.Get(prefab, pos, Quaternion.identity);
+
+        if (go.TryGetComponent(out EnemyController ec)) ec.SetScaling(health, damage);
+
+        if (go.TryGetComponent(out Health h))
+        {
+            bossHealth = h;
+            h.Died += OnBossDied;
+        }
+        else
+        {
+            Debug.LogError("Boss prefab '" + prefab.name + "' has no Health component, so it can never be defeated.", prefab);
+        }
+    }
+
+    void OnBossDied(Health h)
+    {
+        h.Died -= OnBossDied;
+        if (bossHealth == h) bossHealth = null;
     }
 
     void EndWave()
@@ -197,7 +234,7 @@ public class WaveManager : MonoBehaviour
 
         string text;
         if (CurrentState == State.Waiting) text = "Get ready...";
-        else if (CurrentState == State.Fighting) text = "Wave " + WaveNumber + " / " + WaveCount;
+        else if (CurrentState == State.Fighting) text = "Wave " + WaveNumber + " / " + WaveCount + (bossHealth != null ? " - BOSS" : "");
         else text = "Wave " + WaveNumber + " cleared. Next wave in " + Mathf.CeilToInt(BreakTimeLeft) + " s";
 
         GUI.Label(new Rect(0f, hudTopOffset, width, 30f), text, labelStyle);

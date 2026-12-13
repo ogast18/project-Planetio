@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LevelDef
   id: Planet1_L3
   displayName: Level 3
-  sceneName: SampleScene
+  sceneName: Planet1_L3
   enemyHealthMultiplier: 1.7
   enemyDamageMultiplier: 1.4
-  enemyCountMultiplier: 1.5
+  enemyCountMultiplier: 1

@@ -75,16 +75,9 @@ public partial class MainMenu
         for (int i = 0; i < tabItems.Count; i += 3)
         {
             RectTransform row = UIKit.NewHRow(grid, 170f);
-            for (int c = 0; c < 3; c++)
-            {
-                if (i + c < tabItems.Count) AddCell(row, tabItems[i + c], tabItems[i + c] == selected);
-                else
-                {
-                    var spacer = new GameObject("Spacer", typeof(RectTransform));
-                    spacer.transform.SetParent(row, false);
-                    UIKit.Size(spacer.transform, -1f, -1f, 1f);
-                }
-            }
+            int used = Mathf.Min(3, tabItems.Count - i);
+            for (int c = 0; c < used; c++) AddCell(row, tabItems[i + c], tabItems[i + c] == selected);
+            FillRow(row, used);
         }
 
         if (selected != null) BuildDetails(selected);
@@ -149,11 +142,15 @@ public partial class MainMenu
         label.text = item.name + "\n" + ItemState(item);
         cell.onClick.AddListener(() => { picked[hangarTab] = item; Rebuild(); });
 
-        // The baked icon, or a coloured square with the first letter when there is none yet. Dimmed while not built.
-        bool owned = Progression.Level(item) >= 1;
+        Image icon = AddIcon(cell.transform, item, Progression.Level(item) >= 1, 56);
+        UIKit.Anchor(icon.rectTransform, 0.1f, 0.42f, 0.9f, 0.99f);
+    }
+
+    // The baked icon, or a coloured square with the first letter when there is none yet. Dimmed while not owned.
+    static Image AddIcon(Transform parent, ScriptableObject item, bool owned, int letterSize)
+    {
         var go = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-        go.transform.SetParent(cell.transform, false);
-        UIKit.Anchor((RectTransform)go.transform, 0.1f, 0.42f, 0.9f, 0.99f);
+        go.transform.SetParent(parent, false);
         var image = go.GetComponent<Image>();
         image.raycastTarget = false;
         image.preserveAspect = true;
@@ -166,9 +163,10 @@ public partial class MainMenu
         else
         {
             image.color = Color.HSVToRGB((item.name[0] * 37 % 255) / 255f, 0.5f, owned ? 0.8f : 0.4f);
-            Text letter = UIKit.NewText(go.transform, char.ToUpper(item.name[0]).ToString(), 56, TextAnchor.MiddleCenter);
+            Text letter = UIKit.NewText(go.transform, char.ToUpper(item.name[0]).ToString(), letterSize, TextAnchor.MiddleCenter);
             UIKit.Anchor(letter.rectTransform, 0f, 0f, 1f, 1f);
         }
+        return image;
     }
 
     // Tells the 3D preview what to show. A not built item is shown at level 1.
