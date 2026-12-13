@@ -25,6 +25,7 @@ public class LootPickup : MonoBehaviour
     bool cached;
     Vector3 basePos;
     float age, phase;
+    float life;            // seconds on the ground while fighting: runs the expiry (age keeps the bobbing going)
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { block = null; fallbackPrefab = null; vehicle = null; nextVehicleSearch = 0f; }
@@ -117,7 +118,7 @@ public class LootPickup : MonoBehaviour
         cfg = LootSettings.Instance;
         transform.localScale = prefabScale * scale;
         basePos = transform.position;
-        age = 0f;
+        age = life = 0f;
         phase = Random.value * 6.2832f;
 
         if (rend != null)
@@ -137,10 +138,20 @@ public class LootPickup : MonoBehaviour
     {
         float dt = Time.deltaTime;
         age += dt;
-        if (age >= cfg.lifetime) { Release(); return; }
 
-        // Blink (about 5 times a second) in the last seconds.
-        if (rend != null) rend.enabled = cfg.lifetime - age > cfg.blinkTime || ((int)(age * 10f) & 1) == 0;
+        // Once the area is clear the pickups wait for the player: the life clock stops and the blinking ends.
+        if (GameManager.AreaClear)
+        {
+            if (rend != null) rend.enabled = true;
+        }
+        else
+        {
+            life += dt;
+            if (life >= cfg.lifetime) { Release(); return; }
+
+            // Blink (about 5 times a second) in the last seconds.
+            if (rend != null) rend.enabled = cfg.lifetime - life > cfg.blinkTime || ((int)(life * 10f) & 1) == 0;
+        }
 
         Transform v = Vehicle();
         if (v != null)

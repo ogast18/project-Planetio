@@ -43,6 +43,8 @@ Earth is abandoned. A small group of mechanics lives on a space station and trav
 - Enemies spawn at fixed points, such as a landing ship or a cave.
 - Enemies head for the base. They attack whatever is closest, including your vehicle.
 - If the vehicle is destroyed there is **no respawn**. A special attribute or ability might allow it later.
+- **Winning a round:** defeat every enemy of the last wave. The level is not over yet: the area is clear, so you can keep driving and collect the remaining loot (drops stop expiring). The round ends with **victory** when your vehicle drives back to the base.
+- **Base under attack:** if the base is hit while it is off screen, a "BASE UNDER ATTACK!" message shows and the screen edges glow red until the attack stops.
 - **Losing a round** (vehicle or base destroyed, you retreat): you keep **half of the loot** you collected and lose all **blueprints**. Then repair your base and try again.
 - **Breaks:** each break lasts around 10 or 30 seconds and can be skipped. The base opens and restores some of the vehicle's health, or you can simply take a real-life break.
 
@@ -65,6 +67,7 @@ You can modify both the hull and the turret. The hull defines the movement, and 
 ### Turrets
 
 - `Cannon:` single target, moderate damage and fire rate.
+- `Heavy Cannon:` single target, very high damage, slow fire rate.
 - `Laser:` single target, damage over time, high precision, **high armor penetration**.
 - `Machine gun:` can hit multiple targets because of the high bullet spread, high fire rate, low damage.
 - `Shotgun:` multiple targets, bullets spread and lose damage over distance, high damage at close range.
@@ -117,7 +120,7 @@ Enemies drop materials and blueprints depending on their type. Tanky enemies dro
 ## Demo scope
 
 - **1 planet, 3 levels,** with 3 waves per level and a **final boss** in the last wave of level 3.
-- **All 3 hulls** and **all 5 turrets**.
+- **All 3 hulls** and **all 6 turrets**.
 - **3 enemy types:** detonator, warrior, thrower.
 - **3 upgrade tiers** for hulls, turrets and the base.
 - Base with storage and vehicle section.

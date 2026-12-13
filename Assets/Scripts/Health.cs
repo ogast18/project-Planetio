@@ -35,6 +35,7 @@ public class Health : MonoBehaviour
     public float Current { get; private set; }
     public bool IsAlive => Current > 0f;
     public event Action<Health> Died;
+    public event Action<float> Damaged;    // fires with the damage really applied (after armor), also on the killing hit
     public event Action<Vector3> Pushed;   // fires with the shove velocity when a hit has knockback
 
     Vector3 baseScale;
@@ -94,6 +95,7 @@ public class Health : MonoBehaviour
         float applied = DamageCalc.Apply(amount, armorPercent, armorPenetration);
         Current -= applied;
         punch = 1f;
+        Damaged?.Invoke(applied);
 
         if (showDamageNumbers) WorldUI.Instance.ShowDamage(this, applied);
 

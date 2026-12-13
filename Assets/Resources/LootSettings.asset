@@ -52,6 +52,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 02288f7827aac304e83be66b1d9148b7, type: 2}
   - {fileID: 11400000, guid: cdfe5a3b666e42e44acae10d17525655, type: 2}
   - {fileID: 11400000, guid: 5b9789420bc0ebf499245883f243f108, type: 2}
+  - {fileID: 11400000, guid: b9188f14864ddc8419423a7479c87cd7, type: 2}
+  - {fileID: 11400000, guid: 2f02256a38437c3489aa48a195448cc6, type: 2}
+  - {fileID: 11400000, guid: b6fb59a8d0613834682882b204cbf853, type: 2}
   hullLevelCost:
   - material: {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
     amount: 5

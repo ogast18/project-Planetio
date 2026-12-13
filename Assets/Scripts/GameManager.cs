@@ -6,17 +6,28 @@ using UnityEngine.UI;
 // The game loop: shows how many enemies are left, decides when the level is won or lost,
 // and offers a CONTINUE button on the end screen (back to the menu scene, or a restart if there is no menu).
 //   Lost: the base is destroyed (or the vehicle, if Vehicle Death Loses is on).
-//   Won:  every enemy has been spawned and defeated (needs Total Enemies above 0 on the spawner).
+//   Clear: every enemy has been spawned and defeated (needs Total Enemies above 0 on the spawner). The level is
+//          not over yet: the player may keep driving (loot waits for them) until the vehicle is back at the base.
+//   Won:  the vehicle is back at the base after the area is clear.
 // Put this on an empty object called "GameManager". It builds its own UI.
 public class GameManager : MonoBehaviour
 {
     public enum State { Playing, Won, Lost }
 
+    // True from the moment every enemy is defeated until the round ends. Loot pickups stop expiring while it is true.
+    public static bool AreaClear { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { AreaClear = false; }
+
     [Header("Rules (tune these)")]
     public bool vehicleDeathLoses = true;
     public float endScreenDelay = 1f;      // seconds you can still see the last hit before the end screen
+    [Min(0f), Tooltip("To finish a cleared level the vehicle must be this close to the base, or inside the base's repair range if that is bigger")]
+    public float minReturnRadius = 4f;
 
     [Header("Texts")]
+    public string clearText = "AREA CLEAR - return to base to finish";
     public string winTitle = "VICTORY";
     public string winText = "All enemies defeated";
     public string loseTitle = "DEFEAT";
@@ -38,6 +49,7 @@ public class GameManager : MonoBehaviour
     void Start()
     {
         Time.timeScale = 1f;
+        AreaClear = false;
 
         hadBase = PlayerBase.Instance != null;
 
@@ -52,6 +64,7 @@ public class GameManager : MonoBehaviour
         // A new round starts with empty loot (statics survive a scene reload).
         RoundLoot.Clear();
         new GameObject("LootHud").AddComponent<LootHud>();
+        new GameObject("BaseAlertHud").AddComponent<BaseAlertHud>();
     }
 
     void Update()
@@ -67,6 +80,13 @@ public class GameManager : MonoBehaviour
         if (vehicleDeathLoses && hadVehicle && (vehicleHealth == null || !vehicleHealth.IsAlive))
         {
             End(State.Lost, loseTitle, loseVehicleText);
+            return;
+        }
+
+        // Area clear: the round ends only when the vehicle is back at the base.
+        if (AreaClear)
+        {
+            if (ReturnedToBase()) End(State.Won, winTitle, winText);
             return;
         }
 
@@ -91,7 +111,22 @@ public class GameManager : MonoBehaviour
         }
 
         if (anyFinite && !anyEndless && allFinished)
-            End(State.Won, winTitle, winText);
+        {
+            AreaClear = true;
+            hudText.text = clearText;
+        }
+    }
+
+    // Without a base or a vehicle there is nothing to wait for, so the level ends at once.
+    bool ReturnedToBase()
+    {
+        if (!hadBase || !hadVehicle || vehicleHealth == null || PlayerBase.Instance == null) return true;   // also a destroyed vehicle (Vehicle Death Loses off)
+
+        PlayerBase b = PlayerBase.Instance;
+        Vector3 d = vehicleHealth.transform.position - b.transform.position;
+        d.y = 0f;
+        float r = Mathf.Max(b.Current.repairRange, minReturnRadius);
+        return d.sqrMagnitude <= r * r;
     }
 
     void End(State result, string title, string subtitle)
@@ -146,6 +181,7 @@ public class GameManager : MonoBehaviour
     {
         // Never leave the game frozen behind us.
         Time.timeScale = 1f;
+        AreaClear = false;
     }
 
     // ---- UI (built in code, nothing to set up) --------------------------------------

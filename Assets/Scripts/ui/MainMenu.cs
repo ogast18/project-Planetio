@@ -17,6 +17,7 @@ public partial class MainMenu : MonoBehaviour
     int page = PagePlanets;
     GameObject popup;
     HangarPreview preview;   // the 3D view of the hangar pages; lives on this same object
+    PlanetView planetView;   // the 3D view of the planets page; same
 
     // Reused by the pages (menu code runs on clicks only, but there is no reason to keep allocating).
     readonly StringBuilder sb = new StringBuilder();
@@ -29,6 +30,10 @@ public partial class MainMenu : MonoBehaviour
 
         preview = GetComponent<HangarPreview>();
         if (preview == null) preview = gameObject.AddComponent<HangarPreview>();   // without its assets it only logs an error
+
+        planetView = GetComponent<PlanetView>();
+        if (planetView == null) planetView = gameObject.AddComponent<PlanetView>();   // without its material it falls back to the pipeline default
+        planetView.Changed = Rebuild;
 
         // The menu camera paints the background. A full-screen UI panel would be drawn OVER the hangar's 3D view
         // (an overlay canvas always is), so the plain colour comes from the camera instead.
@@ -76,6 +81,7 @@ public partial class MainMenu : MonoBehaviour
         }
 
         if (page != PageHangar || hangarTab == LoadoutsTab) preview.Hide();   // the 3D hangar pages show it again
+        if (page != PagePlanets) planetView.Hide();                           // the planets page shows it again
 
         if (page == PageHangar) BuildHangar();
         else if (page == PageStorage) BuildStorage();

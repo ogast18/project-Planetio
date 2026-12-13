@@ -222,6 +222,7 @@ GameObject:
   - component: {fileID: 1091727916}
   - component: {fileID: 1091727915}
   - component: {fileID: 1091727917}
+  - component: {fileID: 1091727918}
   m_Layer: 0
   m_Name: MainMenu
   m_TagString: Untagged
@@ -285,6 +286,39 @@ MonoBehaviour:
   followSmoothTime: 0.15
   driveRadius: 7
   driveTurnRate: 25
+--- !u!114 &1091727918
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1091727914}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a677b3449d91b8d48aea3600beab0b6e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetView
+  planetMaterial: {fileID: 2100000, guid: 934cd860da56a4142bc851c159869437, type: 2}
+  stagePosition: {x: -500, y: 0, z: 0}
+  backgroundColor: {r: 0.03, g: 0.04, b: 0.08, a: 1}
+  planetRadius: 2
+  planetSpacing: 7
+  spinSpeed: 6
+  faceSpeed: 180
+  markerSize: 0.4
+  touchRadius: 0.5
+  capAngle: 60
+  selectedScale: 1.5
+  pulseAmount: 0.2
+  pulseSpeed: 4
+  lockedColor: {r: 0.4, g: 0.4, b: 0.45, a: 1}
+  availableColor: {r: 1, g: 0.65, b: 0.15, a: 1}
+  completedColor: {r: 0.25, g: 0.8, b: 0.4, a: 1}
+  fieldOfView: 40
+  overviewDistance: 12
+  zoomDistance: 7
+  planetScreenX: 0.3
+  glideTime: 0.25
 --- !u!1 &2139402795
 GameObject:
   m_ObjectHideFlags: 0
