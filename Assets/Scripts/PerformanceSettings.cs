@@ -4,8 +4,12 @@ using UnityEngine;
 // to add it to any scene. Phones default to 30 FPS, which makes sticks feel laggy on their own.
 public class PerformanceSettings : MonoBehaviour
 {
-    // Change this line to taste.
-    const bool ShowFps = true;         // set to false when you no longer want the counter
+    // The FPS counter, switched in the menu settings. Off until chosen.
+    public static bool ShowFps
+    {
+        get => PlayerPrefs.GetInt("ShowFps", 0) == 1;
+        set => PlayerPrefs.SetInt("ShowFps", value ? 1 : 0);
+    }
 
     // The player's choice (60 or 120 in the menu settings), kept between runs. 120 until chosen.
     public static int TargetFps
@@ -32,6 +36,7 @@ public class PerformanceSettings : MonoBehaviour
 
     void Update()
     {
+        if (!ShowFps) return;
         smoothDelta += (Time.unscaledDeltaTime - smoothDelta) * 0.1f;
 
         // Refresh the text a few times per second so it doesn't create garbage every frame.

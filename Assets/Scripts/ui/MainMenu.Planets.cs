@@ -194,6 +194,10 @@ public partial class MainMenu
             b.onClick.AddListener(() => { PerformanceSettings.TargetFps = v; OpenSettings(); });
         }
 
+        bool showFps = PerformanceSettings.ShowFps;
+        Button fpsToggle = UIKit.NewButton(body, "FPS COUNTER: " + (showFps ? "ON" : "OFF"), showFps ? UIKit.Blue : UIKit.Grey, -1f, 90f);
+        fpsToggle.onClick.AddListener(() => { PerformanceSettings.ShowFps = !showFps; OpenSettings(); });
+
         Button reset = UIKit.NewButton(body, "RESET PROGRESS", UIKit.Red, -1f, 90f);
         reset.onClick.AddListener(OpenResetConfirm);
 
