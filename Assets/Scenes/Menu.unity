@@ -221,6 +221,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1091727916}
   - component: {fileID: 1091727915}
+  - component: {fileID: 1091727917}
   m_Layer: 0
   m_Name: MainMenu
   m_TagString: Untagged
@@ -255,6 +256,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1091727917
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1091727914}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e26b090df595b1c468b2ece913782354, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HangarPreview
+  vehiclePrefab: {fileID: 4866840252019581989, guid: 85828ab5765842849a7ab5857c3189c3, type: 3}
+  basePrefab: {fileID: 4411355422313494867, guid: 0e6d823adda7d6d499a6aec910e34f8b, type: 3}
+  groundMaterial: {fileID: 2100000, guid: 934cd860da56a4142bc851c159869437, type: 2}
+  stagePosition: {x: 500, y: 0, z: 0}
+  groundSize: {x: 40, y: 40}
+  backgroundColor: {r: 0.08, g: 0.1, b: 0.14, a: 1}
+  fieldOfView: 40
+  pitch: 20
+  rotationSpeed: 12
+  startYaw: 150
+  lookHeight: 0.5
+  vehicleDistance: 4
+  baseDistance: 9
+  followDistance: 4.5
+  followSmoothTime: 0.15
+  driveRadius: 7
+  driveTurnRate: 25
 --- !u!1 &2139402795
 GameObject:
   m_ObjectHideFlags: 0

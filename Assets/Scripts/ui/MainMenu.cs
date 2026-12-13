@@ -16,6 +16,7 @@ public partial class MainMenu : MonoBehaviour
     Button[] tabs;
     int page = PagePlanets;
     GameObject popup;
+    HangarPreview preview;   // the 3D view of the hangar pages; lives on this same object
 
     // Reused by the pages (menu code runs on clicks only, but there is no reason to keep allocating).
     readonly StringBuilder sb = new StringBuilder();
@@ -26,8 +27,19 @@ public partial class MainMenu : MonoBehaviour
         Time.timeScale = 1f;
         UIKit.EnsureEventSystem();
 
+        preview = GetComponent<HangarPreview>();
+        if (preview == null) preview = gameObject.AddComponent<HangarPreview>();   // without its assets it only logs an error
+
+        // The menu camera paints the background. A full-screen UI panel would be drawn OVER the hangar's 3D view
+        // (an overlay canvas always is), so the plain colour comes from the camera instead.
+        Camera menuCamera = Camera.main;
+        if (menuCamera != null)
+        {
+            menuCamera.clearFlags = CameraClearFlags.SolidColor;
+            menuCamera.backgroundColor = UIKit.Dark;
+        }
+
         canvasRoot = UIKit.NewCanvas("MenuUI", transform, 0);
-        UIKit.NewPanel(canvasRoot, "Background", UIKit.Dark);   // plain for now; the 3D scene comes later
         RectTransform safe = UIKit.NewSafeArea(canvasRoot);
 
         RectTransform bar = UIKit.NewHRow(safe, 100f);
@@ -62,6 +74,8 @@ public partial class MainMenu : MonoBehaviour
             child.SetActive(false);      // Destroy waits for the end of the frame
             Destroy(child);
         }
+
+        if (page != PageHangar || hangarTab == LoadoutsTab) preview.Hide();   // the 3D hangar pages show it again
 
         if (page == PageHangar) BuildHangar();
         else if (page == PageStorage) BuildStorage();

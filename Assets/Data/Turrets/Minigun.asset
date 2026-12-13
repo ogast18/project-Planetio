@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8900ef13784424243b8a7fa1125315f8, type: 3}
   m_Name: Minigun
   m_EditorClassIdentifier: Assembly-CSharp::TurretStats
+  icon: {fileID: 21300000, guid: e503191f120ec5841b98e29d3c31faaf, type: 3}
   baseDamage: 3
   fireRate: 12
   projectileSpeed: 35
@@ -76,6 +77,14 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  fireMode: 0
+  ticksPerSecond: 4
+  beamWidth: 0.15
+  rampTime: 2
+  rampMaxMultiplier: 2.5
+  rampDecayTime: 1
+  burnDamageFraction: 0.25
+  burnDuration: 3
   visualStages:
   - fromLevel: 1
     visualPrefab: {fileID: 8896164316794669209, guid: 235b79aae06706240a038f61b918f575, type: 3}

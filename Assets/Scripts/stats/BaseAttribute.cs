@@ -8,6 +8,8 @@ using UnityEngine;
 public class BaseAttribute : ScriptableObject
 {
     [TextArea] public string description;
+    [Tooltip("Hangar icon. Baked by Planetio/Bake Hangar Icons")]
+    public Sprite icon;
 
     [Header("Visual (optional)")]
     [Tooltip("Appears on the base while this attribute is installed, e.g. spiked walls or a crane room. Best without colliders for now")]

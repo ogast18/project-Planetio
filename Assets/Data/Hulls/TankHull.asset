@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 103de3064939cc142b663f4dac27344b, type: 3}
   m_Name: TankHull
   m_EditorClassIdentifier: Assembly-CSharp::HullStats
+  icon: {fileID: 21300000, guid: ebab947397dd26a43ba0328ac8eb8972, type: 3}
   baseHealth: 250
   armorPercent: 35
   maxSpeed: 3.5
@@ -20,6 +21,7 @@ MonoBehaviour:
   turnSpeed: 180
   sideGrip: 8
   releaseDeceleration: 4
+  mudSpeedMultiplier: 0.5
   fullTurnSpeed: 2
   minDrive: 0
   reverseConeAngle: 90

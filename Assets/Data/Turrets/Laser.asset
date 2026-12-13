@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8900ef13784424243b8a7fa1125315f8, type: 3}
   m_Name: Laser
   m_EditorClassIdentifier: Assembly-CSharp::TurretStats
+  icon: {fileID: 21300000, guid: 0861b8c7009cc274fb45a6634d7af714, type: 3}
   baseDamage: 40
   fireRate: 1.5
   projectileSpeed: 50

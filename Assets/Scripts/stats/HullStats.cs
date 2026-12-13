@@ -6,6 +6,9 @@ public class HullStats : ScriptableObject
 {
     public const int MaxLevel = 30;
 
+    [Tooltip("Hangar icon. Baked by Planetio/Bake Hangar Icons")]
+    public Sprite icon;
+
     [Header("Durability (level 1)")]
     [Min(1)] public float baseHealth = 100f;
     [Range(0f, 90f), Tooltip("Percentage of damage that is ignored")]

@@ -2,18 +2,25 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-// HANGAR page (plain list version): HULL / TURRET / BASE items with one action button that opens the craft popup,
-// and the LOADOUTS editor. A later step replaces BuildHangar with the 3D hangar.
+// HANGAR page: HULL / TURRET / BASE each have a live 3D preview on top (HangarPreview), an icon grid (3 per row)
+// on the left and the selected item's stats with its action button on the right. LOADOUTS is the loadout editor.
+// The page is rebuilt on every action; the 3D preview is one persistent object that is only told what to show.
 public partial class MainMenu
 {
     const int LoadoutsTab = 3;
     static readonly string[] HangarTabs = { "HULL", "TURRET", "BASE", "LOADOUTS" };
+    static readonly Color PanelColor = new Color(0.16f, 0.19f, 0.25f, 1f);
 
     int hangarTab;
+    readonly ScriptableObject[] picked = new ScriptableObject[3];   // the tapped item per 3D tab (null = the equipped one)
+    readonly List<ScriptableObject> tabItems = new List<ScriptableObject>();
+    readonly List<BaseAttribute> previewAttributes = new List<BaseAttribute>();
     readonly List<ScriptableObject> built = new List<ScriptableObject>();
 
     void BuildHangar()
     {
+        bool is3D = hangarTab != LoadoutsTab;
+
         RectTransform bar = UIKit.NewHRow(pageRoot, 80f);
         UIKit.Anchor(bar, 0.03f, 0.88f, 0.97f, 0.98f);
         for (int i = 0; i < HangarTabs.Length; i++)
@@ -23,10 +30,85 @@ public partial class MainMenu
             b.onClick.AddListener(() => { hangarTab = index; Rebuild(); });
         }
 
-        RectTransform list = UIKit.NewScrollList(pageRoot);
-        UIKit.Anchor((RectTransform)list.parent, 0.03f, 0.03f, 0.97f, 0.85f);
-        if (hangarTab == LoadoutsTab) BuildLoadoutRows(list);
-        else BuildItemRows(list);
+        if (!is3D)
+        {
+            RectTransform list = UIKit.NewScrollList(pageRoot);
+            UIKit.Anchor((RectTransform)list.parent, 0.03f, 0.03f, 0.97f, 0.85f);
+            BuildLoadoutRows(list);
+            return;
+        }
+
+        // Which loadout the previews and EQUIP use.
+        Button prev = UIKit.NewButton(bar, "<", UIKit.Grey, 80f, 80f, 40);
+        prev.onClick.AddListener(() => ChangeLoadout(-1));
+        UIKit.Size(UIKit.NewText(bar, "Loadout " + (Inventory.SelectedLoadout + 1), 30, TextAnchor.MiddleCenter).transform, 220f, -1f);
+        Button next = UIKit.NewButton(bar, ">", UIKit.Grey, 80f, 80f, 40);
+        next.onClick.AddListener(() => ChangeLoadout(1));
+
+        // The 3D camera fills this rect. Nothing opaque may be drawn over it (an overlay canvas is always on top).
+        RectTransform area = UIKit.NewPanel(pageRoot, "Preview", Color.clear);
+        UIKit.Anchor(area, 0.03f, 0.40f, 0.97f, 0.86f);
+        preview.SetViewArea(area);
+
+        tabItems.Clear();
+        foreach (ScriptableObject item in Progression.Items)
+            if (InTab(item, hangarTab)) tabItems.Add(item);
+        ScriptableObject selected = Selected();
+
+        FireButton fire = null;
+        if (hangarTab == 1)
+        {
+            var go = new GameObject("FireButton", typeof(RectTransform), typeof(Image), typeof(FireButton));
+            go.transform.SetParent(pageRoot, false);
+            UIKit.Anchor((RectTransform)go.transform, 0.82f, 0.42f, 0.95f, 0.56f);
+            Text label = UIKit.NewText(go.transform, "FIRE", 44, TextAnchor.MiddleCenter);
+            UIKit.Anchor(label.rectTransform, 0f, 0f, 1f, 1f);
+            fire = go.GetComponent<FireButton>();
+        }
+
+        if (selected != null) ShowPreview(selected);
+        preview.SetFireButton(fire);   // after ShowPreview: the turret exists by then
+
+        // Icon grid, 3 per row. shortcut: tapping an item rebuilds the page, so the grid scrolls back to the top; keep the scroll position when the lists get long.
+        RectTransform grid = UIKit.NewScrollList(pageRoot);
+        UIKit.Anchor((RectTransform)grid.parent, 0.03f, 0.02f, 0.55f, 0.38f);
+        for (int i = 0; i < tabItems.Count; i += 3)
+        {
+            RectTransform row = UIKit.NewHRow(grid, 170f);
+            for (int c = 0; c < 3; c++)
+            {
+                if (i + c < tabItems.Count) AddCell(row, tabItems[i + c], tabItems[i + c] == selected);
+                else
+                {
+                    var spacer = new GameObject("Spacer", typeof(RectTransform));
+                    spacer.transform.SetParent(row, false);
+                    UIKit.Size(spacer.transform, -1f, -1f, 1f);
+                }
+            }
+        }
+
+        if (selected != null) BuildDetails(selected);
+    }
+
+    // The tapped item, else the one the loadout uses (hull / turret), else the first (the base).
+    ScriptableObject Selected()
+    {
+        if (picked[hangarTab] != null) return picked[hangarTab];
+        if (hangarTab < 2)
+        {
+            Inventory.LoadoutData lo = Inventory.Loadout(Inventory.SelectedLoadout);
+            string id = hangarTab == 0 ? lo.hull : lo.turret;
+            foreach (ScriptableObject item in tabItems)
+                if (item.name == id) return item;
+        }
+        return tabItems.Count > 0 ? tabItems[0] : null;
+    }
+
+    void ChangeLoadout(int step)
+    {
+        Inventory.SelectedLoadout = (Inventory.SelectedLoadout + step + Inventory.LoadoutCount) % Inventory.LoadoutCount;
+        Inventory.Save();
+        Rebuild();
     }
 
     // ---- Items -------------------------------------------------------------------
@@ -34,44 +116,191 @@ public partial class MainMenu
     static bool InTab(ScriptableObject item, int tab) =>
         tab == 0 ? item is HullStats : tab == 1 ? item is TurretStats : item is BaseStats || item is BaseAttribute;
 
-    void BuildItemRows(RectTransform list)
+    static Sprite IconOf(ScriptableObject item)
     {
-        bool any = false;
-        foreach (ScriptableObject item in Progression.Items)
+        switch (item)
         {
-            if (!InTab(item, hangarTab)) continue;
-            any = true;
-            ScriptableObject it = item;
-            int level = Progression.Level(item);
-            bool isAttribute = item is BaseAttribute;
+            case HullStats h: return h.icon;
+            case TurretStats t: return t.icon;
+            case BaseStats b: return b.icon;
+            case BaseAttribute a: return a.icon;
+            default: return null;
+        }
+    }
 
-            sb.Clear();
-            if (isAttribute) sb.Append(level < 1 ? "Locked" : "Unlocked");
-            else if (level < 1) sb.Append("Not built");
+    // "T2 · Lv14", "Not built", attributes "Unlocked" / "Locked".
+    string ItemState(ScriptableObject item)
+    {
+        int level = Progression.Level(item);
+        if (item is BaseAttribute) return level < 1 ? "Locked" : "Unlocked";
+        if (level < 1) return "Not built";
+        sb.Clear();
+        sb.Append('T').Append(Progression.Tier(item));
+        if (!(item is BaseStats)) sb.Append(" · Lv").Append(level);
+        return sb.ToString();
+    }
+
+    // One grid cell: icon on top, name and state below. Tapping selects it.
+    void AddCell(RectTransform row, ScriptableObject item, bool isSelected)
+    {
+        Button cell = UIKit.NewButton(row, "", isSelected ? UIKit.Blue : UIKit.Grey, -1f, 170f, 26);
+        Text label = cell.GetComponentInChildren<Text>();
+        UIKit.Anchor(label.rectTransform, 0f, 0f, 1f, 0.42f);
+        label.text = item.name + "\n" + ItemState(item);
+        cell.onClick.AddListener(() => { picked[hangarTab] = item; Rebuild(); });
+
+        // The baked icon, or a coloured square with the first letter when there is none yet. Dimmed while not built.
+        bool owned = Progression.Level(item) >= 1;
+        var go = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(cell.transform, false);
+        UIKit.Anchor((RectTransform)go.transform, 0.1f, 0.42f, 0.9f, 0.99f);
+        var image = go.GetComponent<Image>();
+        image.raycastTarget = false;
+        image.preserveAspect = true;
+        Sprite icon = IconOf(item);
+        if (icon != null)
+        {
+            image.sprite = icon;
+            image.color = owned ? Color.white : new Color(0.45f, 0.45f, 0.45f, 1f);
+        }
+        else
+        {
+            image.color = Color.HSVToRGB((item.name[0] * 37 % 255) / 255f, 0.5f, owned ? 0.8f : 0.4f);
+            Text letter = UIKit.NewText(go.transform, char.ToUpper(item.name[0]).ToString(), 56, TextAnchor.MiddleCenter);
+            UIKit.Anchor(letter.rectTransform, 0f, 0f, 1f, 1f);
+        }
+    }
+
+    // Tells the 3D preview what to show. A not built item is shown at level 1.
+    void ShowPreview(ScriptableObject item)
+    {
+        Inventory.LoadoutData lo = Inventory.Loadout(Inventory.SelectedLoadout);
+        int level = Mathf.Max(1, Progression.Level(item));
+
+        if (item is HullStats hull)
+        {
+            TurretStats t = Progression.Loadout<TurretStats>(lo.turret, out int tl);
+            preview.ShowHull(hull, level, t, tl);
+        }
+        else if (item is TurretStats turret)
+        {
+            HullStats h = Progression.Loadout<HullStats>(lo.hull, out int hl);
+            preview.ShowTurret(h, hl, turret, level);
+        }
+        else
+        {
+            // The base shows the loadout's installed attributes; a tapped attribute is shown alone, so it can be seen.
+            previewAttributes.Clear();
+            if (item is BaseAttribute attribute) previewAttributes.Add(attribute);
             else
-            {
-                sb.Append('T').Append(Progression.Tier(item));
-                if (!(item is BaseStats)) sb.Append(" · Lv ").Append(level);
-            }
-
-            RectTransform row = UIKit.NewHRow(list, 100f);
-            UIKit.Size(UIKit.NewText(row, item.name, 38).transform, 420f, -1f);
-            UIKit.Size(UIKit.NewText(row, sb.ToString(), 36).transform, -1f, -1f, 1f);
-
-            Progression.Action action = Progression.NextAction(item);
-            string label = action == Progression.Action.Build ? (isAttribute ? "UNLOCK" : "BUILD")
-                         : action == Progression.Action.LevelUp ? "LEVEL UP"
-                         : action == Progression.Action.TierUp ? "TIER UP" : "MAX";
-            Button b = UIKit.NewButton(row, label, UIKit.Blue, 300f, 100f, 36);
-            b.interactable = action != Progression.Action.Max;
-            b.onClick.AddListener(() => OpenCraft(it, label));
+                foreach (string id in lo.attributes)
+                {
+                    BaseAttribute a = Progression.Loadout<BaseAttribute>(id, out _);
+                    if (a != null && previewAttributes.Count < Progression.BaseSlots()) previewAttributes.Add(a);
+                }
+            preview.ShowBase(Progression.BaseSlots(), previewAttributes);   // slots = tier (at least 1)
         }
+    }
 
-        if (!any)
+    // ---- Selected item: stats and buttons ------------------------------------------
+
+    void BuildDetails(ScriptableObject item)
+    {
+        RectTransform panel = UIKit.NewPanel(pageRoot, "Details", PanelColor, true);
+        UIKit.Anchor(panel, 0.57f, 0.02f, 0.97f, 0.38f);
+
+        Text title = UIKit.NewText(panel, item.name + "   " + ItemState(item), 38);
+        UIKit.Anchor(title.rectTransform, 0.03f, 0.8f, 0.97f, 0.98f);
+
+        int level = Progression.Level(item);
+        AppendStats(item, level);
+        Text stats = UIKit.NewText(panel, sb.ToString(), 30, TextAnchor.UpperLeft);
+        UIKit.Anchor(stats.rectTransform, 0.03f, 0.24f, 0.97f, 0.8f);
+
+        RectTransform buttons = UIKit.NewHRow(panel, 80f);
+        UIKit.Anchor(buttons, 0.03f, 0.03f, 0.97f, 0.22f);
+
+        bool isAttribute = item is BaseAttribute;
+        Progression.Action action = Progression.NextAction(item);
+        string label = action == Progression.Action.Build ? (isAttribute ? "UNLOCK" : "BUILD")
+                     : action == Progression.Action.LevelUp ? "LEVEL UP"
+                     : action == Progression.Action.TierUp ? "TIER UP" : "MAX";
+        Button act = UIKit.NewButton(buttons, label, UIKit.Blue, -1f, 80f, 32);
+        act.interactable = action != Progression.Action.Max;
+        act.onClick.AddListener(() => OpenCraft(item, label));
+
+        // EQUIP puts a built hull / turret into the loadout being edited (< > on top).
+        if (item is HullStats || item is TurretStats)
         {
-            Text none = UIKit.NewText(list, "Nothing here yet", 44, TextAnchor.MiddleCenter);
-            UIKit.Size(none.transform, -1f, 120f);
+            Inventory.LoadoutData lo = Inventory.Loadout(Inventory.SelectedLoadout);
+            bool isHull = item is HullStats;
+            bool equipped = (isHull ? lo.hull : lo.turret) == item.name;
+            Button equip = UIKit.NewButton(buttons, equipped ? "EQUIPPED" : "EQUIP", UIKit.Green, 250f, 80f, 28);
+            equip.interactable = level >= 1 && !equipped;
+            equip.onClick.AddListener(() =>
+            {
+                if (isHull) lo.hull = item.name;
+                else lo.turret = item.name;
+                Inventory.Save();
+                Rebuild();
+            });
         }
+    }
+
+    // Fills sb with one line per stat: "HP 120 → 135" (only "HP 120" at max level, or when the item is not built:
+    // then it shows what building gives, level 1).
+    void AppendStats(ScriptableObject item, int level)
+    {
+        sb.Clear();
+        int now = Mathf.Max(1, level);
+        bool hasNext = level >= 1 && level < Progression.MaxLevel(item);
+
+        if (item is HullStats hull)
+        {
+            HullStats.Resolved a = hull.AtLevel(now), b = hull.AtLevel(now + 1);
+            Stat("HP", a.maxHealth, b.maxHealth, hasNext);
+            Stat("Armor %", a.armorPercent, b.armorPercent, hasNext);
+            Stat("Speed", a.maxSpeed, b.maxSpeed, hasNext);
+            Stat("Acceleration", a.acceleration, b.acceleration, hasNext);
+            Stat("Turn speed", a.turnSpeed, b.turnSpeed, hasNext);
+        }
+        else if (item is TurretStats turret)
+        {
+            TurretStats.Resolved a = turret.AtLevel(now), b = turret.AtLevel(now + 1);
+            bool overTime = a.fireMode != FireMode.Projectile;   // beam and flame deal damage per second
+            Stat(overTime ? "Damage/s" : "Damage", a.damage, b.damage, hasNext);
+            if (!overTime) Stat("Fire rate /s", a.fireRate, b.fireRate, hasNext);
+            Stat("Range", a.range, b.range, hasNext);
+            Stat("Cone °", a.coneAngle, b.coneAngle, hasNext);
+            if (a.pelletsPerShot > 1 || b.pelletsPerShot > 1) Stat("Pellets", a.pelletsPerShot, b.pelletsPerShot, hasNext);
+        }
+        else if (item is BaseStats baseStats)
+        {
+            // The tier's own numbers; installed attributes come on top in the game.
+            BaseStats.Resolved a = baseStats.AtTier(now), b = baseStats.AtTier(now + 1);
+            Stat("HP", a.maxHealth, b.maxHealth, hasNext);
+            Stat("Armor %", a.armorPercent, b.armorPercent, hasNext);
+            Stat("Repair %/s", a.breakRegenPercentPerSecond, b.breakRegenPercentPerSecond, hasNext);
+            Stat("Vehicle repair %/s", a.vehicleRepairPercentPerSecond, b.vehicleRepairPercentPerSecond, hasNext);
+            Stat("Repair range", a.repairRange, b.repairRange, hasNext);
+        }
+        else if (item is BaseAttribute attribute)
+        {
+            if (attribute.armorBonus != 0f) sb.Append("Armor +").Append(attribute.armorBonus.ToString("0.#")).Append("%\n");
+            if (!Mathf.Approximately(attribute.maxHealthMultiplier, 1f)) sb.Append("Max HP x").Append(attribute.maxHealthMultiplier.ToString("0.##")).Append('\n');
+            if (attribute.breakRegenBonus != 0f) sb.Append("Repair +").Append(attribute.breakRegenBonus.ToString("0.#")).Append("%/s\n");
+            if (attribute.vehicleRepairBonus != 0f) sb.Append("Vehicle repair +").Append(attribute.vehicleRepairBonus.ToString("0.#")).Append("%/s\n");
+            if (attribute.repairRangeBonus != 0f) sb.Append("Repair range +").Append(attribute.repairRangeBonus.ToString("0.#")).Append('\n');
+            sb.Append(attribute.description);
+        }
+    }
+
+    // One stat line. The arrow is left out when the next level does not change it.
+    void Stat(string label, float now, float after, bool hasNext)
+    {
+        sb.Append(label).Append(' ').Append(now.ToString("0.#"));
+        if (hasNext && !Mathf.Approximately(now, after)) sb.Append(" → ").Append(after.ToString("0.#"));
+        sb.Append('\n');
     }
 
     // ---- Craft popup -------------------------------------------------------------

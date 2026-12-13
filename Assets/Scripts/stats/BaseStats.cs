@@ -24,6 +24,9 @@ public class BaseStats : ScriptableObject
         public float repairRange = 8f;
     }
 
+    [Tooltip("Hangar icon. Baked by Planetio/Bake Hangar Icons")]
+    public Sprite icon;
+
     [Header("Placement (at level start)")]
     [Min(0), Tooltip("Free space kept between the base and any wall so the vehicle and enemies can pass")]
     public float placementWallGap = 1.5f;

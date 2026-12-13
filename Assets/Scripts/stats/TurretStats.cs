@@ -15,6 +15,9 @@ public class TurretStats : ScriptableObject
 {
     public const int MaxLevel = 30;
 
+    [Tooltip("Hangar icon. Baked by Planetio/Bake Hangar Icons")]
+    public Sprite icon;
+
     [Header("Base stats (level 1)")]
     [Min(0), Tooltip("Damage per bullet (for a shotgun: per pellet). For Beam and Flame turrets: damage per SECOND")]
     public float baseDamage = 25f;

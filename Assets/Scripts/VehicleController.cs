@@ -23,6 +23,9 @@ public class VehicleController : MonoBehaviour
     // Final input used by the physics (length 0..1): the stick, or WASD as an editor fallback.
     public Vector2 MoveInput { get; set; }
 
+    // Set by the hangar preview, which feeds MoveInput itself: the stick and the keyboard are then ignored.
+    [System.NonSerialized] public bool externalInput;
+
     Rigidbody rb;
     Health health;
     HullStats.Resolved h;   // this frame's stats (level applied)
@@ -72,6 +75,7 @@ public class VehicleController : MonoBehaviour
     // The move stick wins when touched; WASD / arrow keys stay as an editor fallback.
     void ReadInput()
     {
+        if (externalInput) return;
         Vector2 stick = moveStick != null ? moveStick.Value : Vector2.zero;
         Vector2 keys = ReadKeyboard();
         MoveInput = stick.sqrMagnitude > 0.0001f ? stick : keys;
