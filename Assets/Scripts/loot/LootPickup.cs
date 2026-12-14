@@ -183,8 +183,19 @@ public class LootPickup : MonoBehaviour
 
     void Collect()
     {
-        if (blueprint != null) RoundLoot.Add(blueprint);
-        else RoundLoot.Add(material, amount);
+        SoundBank bank = SoundBank.Instance;
+        Vector3 at = transform.position;
+        if (blueprint != null)
+        {
+            RoundLoot.Add(blueprint);
+            Audio.Play(bank.pickupBlueprint, at);
+            Haptics.Pulse(30);
+        }
+        else
+        {
+            RoundLoot.Add(material, amount);
+            Audio.Play(bank.pickupMaterial, at);
+        }
         Release();
     }
 

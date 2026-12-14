@@ -64,6 +64,8 @@ public class TurretWeapon : MonoBehaviour
     const int MaxSegments = 180;
     readonly RaycastHit[] hitBuffer = new RaycastHit[16];
     Health wallHealth;                     // see WallDistance
+    AudioSource loopSource;                // the looping fire sound (see SetLoop), made on first use
+    float loopStopAt;                      // Projectile turrets: the loop stops when no shot came by this time
 
     // Beam / flame state
     float tickTimer;
@@ -110,8 +112,39 @@ public class TurretWeapon : MonoBehaviour
     {
         if (firing == IsFiring) return;
         IsFiring = firing;
+        SetLoop(firing);
         if (firing) FiringStarted?.Invoke();
         else FiringStopped?.Invoke();
+    }
+
+    void OnDisable()
+    {
+        if (loopSource != null) loopSource.Stop();
+    }
+
+    // Continuous weapons (minigun, laser, flamethrower) play one looping clip while they fire, instead of a sound per
+    // shot. The source lives on this object, so it is paused with the game and goes away with the turret.
+    void SetLoop(bool on)
+    {
+        AudioClip clip = controller != null && controller.stats != null ? controller.stats.fireLoop : null;
+        if (clip == null) return;
+
+        if (!on)
+        {
+            if (loopSource != null) loopSource.Stop();
+            return;
+        }
+
+        if (loopSource == null)
+        {
+            loopSource = gameObject.AddComponent<AudioSource>();
+            loopSource.playOnAwake = false;
+            loopSource.loop = true;
+            loopSource.spatialBlend = 0f;
+        }
+        loopSource.volume = controller.stats.fireVolume * Audio.SfxVolume;
+        if (loopSource.clip != clip) loopSource.clip = clip;
+        if (!loopSource.isPlaying) loopSource.Play();
     }
 
     void UpdateConeAngle()
@@ -241,6 +274,9 @@ public class TurretWeapon : MonoBehaviour
     {
         SetFiring(false);
         cooldown = Mathf.Max(0f, cooldown - Time.deltaTime);
+
+        // A fast turret with a fire loop (minigun) keeps it going between shots and stops it when the shooting stops.
+        if (loopSource != null && loopSource.isPlaying && Time.time >= loopStopAt) SetLoop(false);
 
         if (cooldown <= 0f && (manual || HasTargetInCone()))
         {
@@ -377,6 +413,16 @@ public class TurretWeapon : MonoBehaviour
         int pellets = Mathf.Max(1, s.pelletsPerShot);
         for (int i = 0; i < pellets; i++) FireOne();
         Fired?.Invoke();
+
+        // One sound and one flash per trigger pull, not per pellet.
+        TurretStats ts = controller.stats;
+        if (ts.fireLoop != null)
+        {
+            SetLoop(true);
+            loopStopAt = Time.time + Mathf.Max(0.15f, 1.5f / s.fireRate);
+        }
+        else Audio.Play(ts.fireSound, muzzle.position, ts.fireVolume);
+        Vfx.Play(Vfx.Kind.MuzzleFlash, muzzle.position);
     }
 
     void FireOne()

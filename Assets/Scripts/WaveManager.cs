@@ -156,6 +156,7 @@ public class WaveManager : MonoBehaviour
     void StartWave()
     {
         Wave w = waves[waveIndex];
+        Audio.PlayUI(SoundBank.Instance.waveStart);
 
         // The chosen level makes every wave harder (no session = x1).
         LevelDef level = GameSession.Level;

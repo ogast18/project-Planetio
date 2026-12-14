@@ -36,6 +36,7 @@ public class VehicleController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         health = GetComponent<Health>();
+        if (health != null) health.Damaged += OnDamaged;
 
         // Set here so you don't have to configure the Rigidbody by hand.
         rb.useGravity = false;
@@ -56,6 +57,17 @@ public class VehicleController : MonoBehaviour
         if (stats == null)
             Debug.LogError("VehicleController has no HullStats assigned, so the vehicle cannot move.", this);
         RefreshStats();
+    }
+
+    void OnDestroy()
+    {
+        if (health != null) health.Damaged -= OnDamaged;
+    }
+
+    void OnDamaged(float amount)
+    {
+        Audio.Play(SoundBank.Instance.vehicleHit, transform.position);
+        Haptics.Pulse(25);
     }
 
     void Update()

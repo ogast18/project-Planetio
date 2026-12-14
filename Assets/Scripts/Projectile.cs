@@ -125,6 +125,7 @@ public class Projectile : MonoBehaviour
                         health.TakeDamage(dealt, direction, knockback, armorPenetration);
                         onDamageDealt?.Invoke(dealt, launchPosition);
                     }
+                    Impact(health, transform.position + direction * hit.distance);
                     Despawn();
                     return;
                 }
@@ -134,6 +135,15 @@ public class Projectile : MonoBehaviour
         transform.position += direction * step;
         remainingDistance -= step;
         if (remainingDistance <= 0f) Despawn();
+    }
+
+    // Hit sound and sparks. Aliens (Enemy team) squelch, everything else (armour, vehicles, walls, the base) clanks.
+    // A hit on a friendly solid thing or a plain wall passes null or a friendly Health, so it clanks too.
+    static void Impact(Health target, Vector3 point)
+    {
+        SoundBank bank = SoundBank.Instance;
+        Audio.Play(target != null && target.team == Team.Enemy ? bank.bulletHitFlesh : bank.bulletHitMetal, point, bank.hitVolume);
+        Vfx.Play(Vfx.Kind.HitSpark, point);
     }
 
     // True if the bullet was already touching something when it appeared (and was used up by it).
@@ -165,6 +175,7 @@ public class Projectile : MonoBehaviour
         }
         if (target != null || blocked)
         {
+            Impact(target, transform.position);
             Despawn();
             return true;
         }

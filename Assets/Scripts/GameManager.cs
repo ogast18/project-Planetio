@@ -64,6 +64,8 @@ public class GameManager : MonoBehaviour
         vehicleHealth = vehicle != null ? vehicle.GetComponent<Health>() : null;
         hadVehicle = vehicleHealth != null;
 
+        Audio.PlayMusic(SoundBank.Instance.musicBattle);
+
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         BuildUI();
 
@@ -145,6 +147,8 @@ public class GameManager : MonoBehaviour
     void End(State result, string title, string subtitle)
     {
         Current = result;
+        SoundBank bank = SoundBank.Instance;
+        Audio.PlayUI(result == State.Won ? bank.victory : result == State.Lost ? bank.defeat : bank.uiClick);
         // The loot becomes real now, once: a win or a retreat keeps it all, a loss keeps half the materials and no blueprints.
         bool won = result == State.Won;
         bool keepAll = won || result == State.Retreated;
@@ -184,6 +188,7 @@ public class GameManager : MonoBehaviour
 
     void Continue()
     {
+        Audio.PlayUI(SoundBank.Instance.uiClick);
         string menu = LootSettings.Instance.menuScene;
         if (!string.IsNullOrEmpty(menu) && Application.CanStreamedLevelBeLoaded(menu))
         {

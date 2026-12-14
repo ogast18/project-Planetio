@@ -91,6 +91,8 @@ public class Boss : MonoBehaviour
         windup = 0f;
         summons.Clear();
 
+        Audio.PlayUI(SoundBank.Instance.bossRoar);   // heard wherever the camera is: the boss arrival is an event
+
         if (health != null)
         {
             health.Damaged += OnDamaged;
@@ -204,6 +206,9 @@ public class Boss : MonoBehaviour
         controller.holdStill = false;
         slamTimer = health.Current <= health.maxHealth * fastSlamBelow ? enragedSlamInterval : slamInterval;
 
+        Audio.Play(SoundBank.Instance.bossSlam, slamCenter);
+        Vfx.Play(Vfx.Kind.BossSlamRing, new Vector3(slamCenter.x, TelegraphY, slamCenter.z), slamRadius);
+
         for (int i = Health.All.Count - 1; i >= 0; i--)
         {
             Health h = Health.All[i];
@@ -220,6 +225,9 @@ public class Boss : MonoBehaviour
             if (dist > 0.001f && h.TryGetComponent(out Rigidbody rb) && !rb.isKinematic)
                 rb.AddForce(d / dist * slamKnockback, ForceMode.VelocityChange);
 
+            // Before the damage, so it wins over the vehicle's own short hit pulse.
+            if (h.TryGetComponent<VehicleController>(out _)) Haptics.Pulse(90);
+
             h.TakeDamage(slamDamage, d, slamKnockback);
         }
     }
@@ -229,6 +237,8 @@ public class Boss : MonoBehaviour
     void Summon()
     {
         if (summonPrefabs == null || summonPrefabs.Length == 0) return;
+
+        Audio.Play(SoundBank.Instance.summon, transform.position);
 
         for (int n = 0; n < summonCount && summons.Count < maxSummons; n++)
         {

@@ -86,12 +86,15 @@ public static class UIKit
         image.color = color;
         var button = go.GetComponent<Button>();
         button.targetGraphic = image;
+        button.onClick.AddListener(PlayClick);
 
         Text t = NewText(go.transform, label, fontSize, TextAnchor.MiddleCenter);
         Anchor(t.rectTransform, 0f, 0f, 1f, 1f);
         Size(go.transform, width, height, width < 0f ? 1f : 0f);
         return button;
     }
+
+    static void PlayClick() { Audio.PlayUI(SoundBank.Instance.uiClick); }
 
     public static void SetLabel(Button b, string text) => b.GetComponentInChildren<Text>().text = text;
     public static void SetColor(Button b, Color c) => ((Image)b.targetGraphic).color = c;
@@ -227,6 +230,34 @@ public static class UIKit
         bool showFps = PerformanceSettings.ShowFps;
         Button fpsToggle = NewButton(body, "FPS COUNTER: " + (showFps ? "ON" : "OFF"), showFps ? Blue : Grey, -1f, 90f);
         fpsToggle.onClick.AddListener(() => { PerformanceSettings.ShowFps = !showFps; refresh(); });
+
+        AddVolumeRow(body, "Sound", Audio.SfxVolume, v => Audio.SfxVolume = v, refresh);
+        AddVolumeRow(body, "Music", Audio.MusicVolume, v => Audio.MusicVolume = v, refresh);
+
+        bool vibration = Haptics.Enabled;
+        Button vibrationToggle = NewButton(body, "VIBRATION: " + (vibration ? "ON" : "OFF"), vibration ? Blue : Grey, -1f, 64f);
+        vibrationToggle.onClick.AddListener(() => { Haptics.Enabled = !vibration; refresh(); });
+    }
+
+    // One compact line: a label and OFF / 50% / 100%. The button closest to the saved volume is blue.
+    static void AddVolumeRow(Transform body, string title, float current, System.Action<float> set, System.Action refresh)
+    {
+        RectTransform row = NewHRow(body, 64f);
+        Text label = NewText(row, title, 36, TextAnchor.MiddleLeft);
+        Size(label.transform, 260f, 64f);
+
+        string[] names = { "OFF", "50%", "100%" };
+        float[] values = { 0f, 0.5f, 1f };
+        int nearest = 0;
+        for (int i = 1; i < values.Length; i++)
+            if (Mathf.Abs(values[i] - current) < Mathf.Abs(values[nearest] - current)) nearest = i;
+
+        for (int i = 0; i < values.Length; i++)
+        {
+            float v = values[i];
+            Button b = NewButton(row, names[i], i == nearest ? Blue : Grey, -1f, 64f, 30);
+            b.onClick.AddListener(() => { set(v); refresh(); });
+        }
     }
 
     static RectTransform NewRect(string name, Transform parent)

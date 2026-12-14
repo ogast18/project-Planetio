@@ -13,6 +13,7 @@ using UnityEngine;
 public class EnemyController : MonoBehaviour
 {
     static readonly List<EnemyController> All = new List<EnemyController>();
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { All.Clear(); }
@@ -36,8 +37,6 @@ public class EnemyController : MonoBehaviour
 
     [Header("Effects and setup")]
     public float projectileHeight = 0.6f;   // height bullets fly at (Ranged enemies)
-    public GameObject explosionEffect;      // optional, e.g. a sphere prefab (Kamikaze enemies)
-    public bool scaleEffectToRadius = true; // scale the effect to the explosion size (right for a unit sphere)
 
     Rigidbody rb;
 
@@ -46,6 +45,7 @@ public class EnemyController : MonoBehaviour
     // Set by abilities (the boss below 25% health): multiplies the walking speed.
     [System.NonSerialized] public float speedMultiplier = 1f;
     Health health;
+    Color deathColor = Color.gray;          // the colour of its death puff: the first renderer's material colour, read once
     EnemyStats.Resolved s;                  // this step's stats (multipliers applied)
     Vector3 pushVelocity;
     float yaw;
@@ -83,6 +83,10 @@ public class EnemyController : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         health = GetComponent<Health>();
         reportHit = CreditDamage;
+
+        Renderer look = GetComponentInChildren<Renderer>();
+        if (look != null && look.sharedMaterial != null && look.sharedMaterial.HasProperty(BaseColorId))
+            deathColor = look.sharedMaterial.GetColor(BaseColorId);
 
         // Set here so you don't have to configure the Rigidbody by hand.
         rb.useGravity = false;
@@ -152,6 +156,12 @@ public class EnemyController : MonoBehaviour
         if (stats == null) return;
         NavGrid.Instance.RecordDeath(transform.position, damageDealt, s.damage);
         LootPickup.Drop(stats, transform.position);   // also when a kamikaze blew itself up: it still died
+
+        // A kamikaze that blew itself up already played its explosion.
+        if (exploded) return;
+        Vector3 pos = transform.position;
+        Audio.Play(stats.deathSound != null && stats.deathSound.Length > 0 ? stats.deathSound : SoundBank.Instance.enemyDeathAlien, pos);
+        Vfx.Play(Vfx.Kind.Death, pos, deathColor, health.radius);
     }
 
     // Kamikaze: touching the vehicle or the base sets it off, whatever the distance check says. Without this, a big
@@ -278,6 +288,7 @@ public class EnemyController : MonoBehaviour
                 }
                 else
                 {
+                    Audio.Play(stats.attackSound, pos);
                     target.TakeDamage(s.damage);
                     CreditDamage(s.damage, pos);
                 }
@@ -317,6 +328,17 @@ public class EnemyController : MonoBehaviour
                                            lineEndIgnore, s.riskAversion, 1f / s.mudSpeedMultiplier))
                 path.Clear();
             pathIndex = 0;
+        }
+
+        // A detonator beeps every attack interval while it chases the vehicle, as a warning.
+        if (chasing && s.attackType == EnemyStats.AttackType.Kamikaze)
+        {
+            attackTimer -= dt;
+            if (attackTimer <= 0f)
+            {
+                attackTimer = s.attackInterval;
+                Audio.Play(stats.attackSound, pos);
+            }
         }
 
         Vector3 desired = FollowPath(pos, to);
@@ -362,6 +384,7 @@ public class EnemyController : MonoBehaviour
 
         Projectile p = ProjectilePool.Get(stats.projectilePrefab, spawn, Quaternion.LookRotation(dir));
         p.Launch(dir, s.projectileSpeed, s.damage, distance + 4f, MyTeam, rb, 0f, reportHit, 0f, null, s.projectileSize);
+        Audio.Play(stats.attackSound, spawn);
     }
 
     // Kamikaze: damages everything of the other team inside the blast, then dies.
@@ -382,6 +405,7 @@ public class EnemyController : MonoBehaviour
             d.y = 0f;
             if (d.magnitude - h.radius <= s.explosionRadius)
             {
+                if (h == vehicleHealth) Haptics.Pulse(60);   // before the damage, so it wins over the vehicle's own short pulse
                 h.TakeDamage(s.damage);
                 dealt += s.damage;
             }
@@ -390,12 +414,8 @@ public class EnemyController : MonoBehaviour
         // Counted before dying, so a detonator that blew up on its target is not treated as wasted.
         if (dealt > 0f) CreditDamage(dealt, center);
 
-        if (explosionEffect != null)
-        {
-            GameObject fx = Instantiate(explosionEffect, center, Quaternion.identity);
-            if (scaleEffectToRadius) fx.transform.localScale = Vector3.one * s.explosionRadius * 2f;
-            Destroy(fx, 0.5f);
-        }
+        Audio.Play(SoundBank.Instance.explosion, center);
+        Vfx.Play(Vfx.Kind.Explosion, center, s.explosionRadius);
 
         if (health != null) health.Kill();
         else Destroy(gameObject);

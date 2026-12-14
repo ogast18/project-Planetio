@@ -27,6 +27,7 @@ public partial class MainMenu : MonoBehaviour
     {
         Time.timeScale = 1f;
         UIKit.EnsureEventSystem();
+        Audio.PlayMusic(SoundBank.Instance.musicMenu);
 
         preview = GetComponent<HangarPreview>();
         if (preview == null) preview = gameObject.AddComponent<HangarPreview>();   // without its assets it only logs an error

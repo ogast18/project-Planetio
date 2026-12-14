@@ -78,6 +78,13 @@ public class TurretStats : ScriptableObject
     [Min(0f), Tooltip("Seconds the burn keeps going after the last flame hit")]
     public float burnDuration = 3f;
 
+    [Header("Sound (empty = silent)")]
+    [Tooltip("Played once per shot (random variation). Not used when Fire Loop is set")]
+    public AudioClip[] fireSound;
+    [Tooltip("Continuous weapons (minigun, laser, flamethrower): loops while firing, instead of a sound per shot")]
+    public AudioClip fireLoop;
+    [Range(0f, 1f)] public float fireVolume = 0.6f;
+
     [Header("Look")]
     [Tooltip("One entry per turret design. The entry with the highest From Level that is still <= the turret level is used (e.g. 1, 10, 20, 30)")]
     public HullVisualStage[] visualStages;

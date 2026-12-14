@@ -66,6 +66,12 @@ public class EnemyStats : ScriptableObject
     [Header("Kamikaze only")]
     [Min(0.1f)] public float explosionRadius = 2.5f;   // everything of the other team inside this takes 'damage'
 
+    [Header("Sound (empty = silent)")]
+    [Tooltip("Melee swing, Thrower shot, or the Detonator's warning beep while it chases the vehicle")]
+    public AudioClip[] attackSound;
+    [Tooltip("Played when it is killed. Empty = the Sound Bank's alien death. Not used for a kamikaze that blows itself up (that plays the explosion)")]
+    public AudioClip[] deathSound;
+
     [Header("Drops")]
     [Tooltip("Each entry is rolled on its own when the enemy dies. The amount is random between Min and Max")]
     public MaterialDrop[] materialDrops;

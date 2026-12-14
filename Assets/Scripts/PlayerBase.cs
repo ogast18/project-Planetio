@@ -29,6 +29,7 @@ public class PlayerBase : MonoBehaviour
 
     Health vehicleHealth;
     float nextVehicleSearch;
+    float nextHitHaptic;                    // the base is hit all the time in a fight: buzz at most twice a second
     readonly Dictionary<BaseAttribute, GameObject> visuals = new Dictionary<BaseAttribute, GameObject>();
     readonly List<BaseAttribute> removeTemp = new List<BaseAttribute>();
 
@@ -36,6 +37,7 @@ public class PlayerBase : MonoBehaviour
     {
         Instance = this;
         Health = GetComponent<Health>();
+        Health.Damaged += OnDamaged;
 
         // The base is always on the player's side: green bar, and the turret never targets it.
         Health.team = Team.Player;
@@ -74,6 +76,15 @@ public class PlayerBase : MonoBehaviour
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        if (Health != null) Health.Damaged -= OnDamaged;
+    }
+
+    void OnDamaged(float amount)
+    {
+        Audio.Play(SoundBank.Instance.baseHit, transform.position, 1f, 0.3f);
+        if (Time.unscaledTime < nextHitHaptic) return;
+        nextHitHaptic = Time.unscaledTime + 0.5f;
+        Haptics.Pulse(40);
     }
 
     void Update()

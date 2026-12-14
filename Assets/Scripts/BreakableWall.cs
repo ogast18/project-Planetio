@@ -33,5 +33,10 @@ public class BreakableWall : MonoBehaviour
         for (int i = 0; i < colliders.Length; i++) colliders[i].enabled = false;
 
         NavGrid.Instance.RebuildArea(bounds);
+
+        Audio.Play(SoundBank.Instance.wallBreak, bounds.center);
+        float size = Mathf.Max(bounds.extents.x, bounds.extents.z);
+        Vfx.Play(Vfx.Kind.Explosion, bounds.center, size * 0.5f);
+        Vfx.Play(Vfx.Kind.Death, bounds.center, Color.gray, size);
     }
 }

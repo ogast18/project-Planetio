@@ -151,7 +151,7 @@ public partial class MainMenu
 
     void OpenSettings()
     {
-        RectTransform body = OpenPopup("Settings", false, out RectTransform footer);
+        RectTransform body = OpenPopup("Settings", true, out RectTransform footer);
 
         UIKit.AddSettingsRows(body, OpenSettings);
 
