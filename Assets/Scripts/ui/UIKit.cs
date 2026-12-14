@@ -14,9 +14,10 @@ public static class UIKit
     public static readonly Color Dark = new Color(0.12f, 0.14f, 0.18f, 1f);
 
     static Font font;
+    static Sprite gear;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { font = null; }
+    static void ResetStatics() { font = null; gear = null; }
 
     static Font DefaultFont => font != null ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
 
@@ -172,6 +173,60 @@ public static class UIKit
         if (Object.FindFirstObjectByType<EventSystem>() != null) return;
         var go = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         go.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
+    }
+
+    // A white gear (teeth + hole) drawn once in code, so the settings buttons need no asset. Tinted by the button.
+    // Shared by the menu and the pause menu; it lives as long as the app, so it is never destroyed.
+    public static Sprite GearSprite()
+    {
+        if (gear != null) return gear;
+        const int size = 128;
+        const float center = (size - 1) * 0.5f, hole = 18f, body = 44f, tooth = 58f;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x - center, dy = y - center;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float outer = Mathf.Lerp(body, tooth, Mathf.Clamp01(Mathf.Cos(8f * Mathf.Atan2(dy, dx)) * 3f + 0.5f));   // 8 teeth with sloped sides
+                float alpha = Mathf.Clamp01(Mathf.Min(outer - r, r - hole) + 0.5f);   // one pixel of smoothing on both edges
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+            }
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);   // no readable copy kept in memory
+        gear = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
+        return gear;
+    }
+
+    // The settings rows shared by the menu and the pause menu: Target FPS, Graphics, FPS counter.
+    // refresh runs after a change, so the caller can rebuild its list with the new highlights.
+    public static void AddSettingsRows(Transform body, System.Action refresh)
+    {
+        Text fps = NewText(body, "Target FPS", 40, TextAnchor.MiddleCenter);
+        Size(fps.transform, -1f, 60f);
+        RectTransform row = NewHRow(body, 90f);
+        foreach (int value in new[] { 60, 120 })
+        {
+            int v = value;
+            Button b = NewButton(row, v + " FPS", PerformanceSettings.TargetFps == v ? Blue : Grey, -1f, 90f);
+            b.onClick.AddListener(() => { PerformanceSettings.TargetFps = v; refresh(); });
+        }
+
+        Text graphics = NewText(body, "Graphics", 40, TextAnchor.MiddleCenter);
+        Size(graphics.transform, -1f, 60f);
+        RectTransform gRow = NewHRow(body, 90f);
+        string[] levels = { "LOW", "MEDIUM", "HIGH" };
+        for (int i = 0; i < levels.Length; i++)
+        {
+            int v = i;
+            Button b = NewButton(gRow, levels[i], PerformanceSettings.Graphics == v ? Blue : Grey, -1f, 90f);
+            b.onClick.AddListener(() => { PerformanceSettings.Graphics = v; refresh(); });
+        }
+
+        bool showFps = PerformanceSettings.ShowFps;
+        Button fpsToggle = NewButton(body, "FPS COUNTER: " + (showFps ? "ON" : "OFF"), showFps ? Blue : Grey, -1f, 90f);
+        fpsToggle.onClick.AddListener(() => { PerformanceSettings.ShowFps = !showFps; refresh(); });
     }
 
     static RectTransform NewRect(string name, Transform parent)

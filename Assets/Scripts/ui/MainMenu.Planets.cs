@@ -7,7 +7,6 @@ using UnityEngine.UI;
 public partial class MainMenu
 {
     PlanetDef planet;   // the zoomed planet (set while the side panel is built)
-    Sprite gearIcon;
 
     void BuildPlanets()
     {
@@ -28,7 +27,7 @@ public partial class MainMenu
         Button settings = UIKit.NewButton(pageRoot, "", Color.white, -1f, 0f);
         UIKit.Anchor((RectTransform)settings.transform, 0.925f, 0.89f, 0.985f, 0.99f);
         var gear = (Image)settings.targetGraphic;
-        gear.sprite = GearIcon();
+        gear.sprite = UIKit.GearSprite();
         gear.preserveAspect = true;
         settings.onClick.AddListener(OpenSettings);
 
@@ -103,36 +102,6 @@ public partial class MainMenu
         attack.onClick.AddListener(() => OpenLoadoutPicker(Inventory.SelectedLoadout));
     }
 
-    // A white gear (teeth + hole) drawn once in code, so the settings button needs no asset. Tinted by the button.
-    Sprite GearIcon()
-    {
-        if (gearIcon != null) return gearIcon;
-        const int size = 128;
-        const float center = (size - 1) * 0.5f, hole = 18f, body = 44f, tooth = 58f;
-        var pixels = new Color32[size * size];
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float dx = x - center, dy = y - center;
-                float r = Mathf.Sqrt(dx * dx + dy * dy);
-                float outer = Mathf.Lerp(body, tooth, Mathf.Clamp01(Mathf.Cos(8f * Mathf.Atan2(dy, dx)) * 3f + 0.5f));   // 8 teeth with sloped sides
-                float alpha = Mathf.Clamp01(Mathf.Min(outer - r, r - hole) + 0.5f);   // one pixel of smoothing on both edges
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
-            }
-        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
-        tex.SetPixels32(pixels);
-        tex.Apply(false, true);   // no readable copy kept in memory
-        gearIcon = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
-        return gearIcon;
-    }
-
-    void OnDestroy()
-    {
-        if (gearIcon == null) return;
-        Destroy(gearIcon.texture);
-        Destroy(gearIcon);
-    }
-
     // The first level that is open and not won yet, else the last one.
     int DefaultLevel()
     {
@@ -184,30 +153,7 @@ public partial class MainMenu
     {
         RectTransform body = OpenPopup("Settings", false, out RectTransform footer);
 
-        Text fps = UIKit.NewText(body, "Target FPS", 40, TextAnchor.MiddleCenter);
-        UIKit.Size(fps.transform, -1f, 60f);
-        RectTransform row = UIKit.NewHRow(body, 90f);
-        foreach (int value in new[] { 60, 120 })
-        {
-            int v = value;
-            Button b = UIKit.NewButton(row, v + " FPS", PerformanceSettings.TargetFps == v ? UIKit.Blue : UIKit.Grey, -1f, 90f);
-            b.onClick.AddListener(() => { PerformanceSettings.TargetFps = v; OpenSettings(); });
-        }
-
-        Text graphics = UIKit.NewText(body, "Graphics", 40, TextAnchor.MiddleCenter);
-        UIKit.Size(graphics.transform, -1f, 60f);
-        RectTransform gRow = UIKit.NewHRow(body, 90f);
-        string[] levels = { "LOW", "MEDIUM", "HIGH" };
-        for (int i = 0; i < levels.Length; i++)
-        {
-            int v = i;
-            Button b = UIKit.NewButton(gRow, levels[i], PerformanceSettings.Graphics == v ? UIKit.Blue : UIKit.Grey, -1f, 90f);
-            b.onClick.AddListener(() => { PerformanceSettings.Graphics = v; OpenSettings(); });
-        }
-
-        bool showFps = PerformanceSettings.ShowFps;
-        Button fpsToggle = UIKit.NewButton(body, "FPS COUNTER: " + (showFps ? "ON" : "OFF"), showFps ? UIKit.Blue : UIKit.Grey, -1f, 90f);
-        fpsToggle.onClick.AddListener(() => { PerformanceSettings.ShowFps = !showFps; OpenSettings(); });
+        UIKit.AddSettingsRows(body, OpenSettings);
 
         Button reset = UIKit.NewButton(body, "RESET PROGRESS", UIKit.Red, -1f, 90f);
         reset.onClick.AddListener(OpenResetConfirm);

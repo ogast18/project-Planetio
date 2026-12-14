@@ -71,6 +71,7 @@ public class GameManager : MonoBehaviour
         RoundLoot.Clear();
         new GameObject("LootHud").AddComponent<LootHud>();
         new GameObject("BaseAlertHud").AddComponent<BaseAlertHud>();
+        new GameObject("PauseMenu").AddComponent<PauseMenu>();
     }
 
     void Update()
