@@ -40,6 +40,11 @@ public class EnemyController : MonoBehaviour
     public bool scaleEffectToRadius = true; // scale the effect to the explosion size (right for a unit sphere)
 
     Rigidbody rb;
+
+    // Set by abilities (the boss winding up its slam): stands still and does not attack meanwhile.
+    [System.NonSerialized] public bool holdStill;
+    // Set by abilities (the boss below 25% health): multiplies the walking speed.
+    [System.NonSerialized] public float speedMultiplier = 1f;
     Health health;
     EnemyStats.Resolved s;                  // this step's stats (multipliers applied)
     Vector3 pushVelocity;
@@ -97,6 +102,8 @@ public class EnemyController : MonoBehaviour
     void ResetState()
     {
         yaw = transform.eulerAngles.y;
+        holdStill = false;
+        speedMultiplier = 1f;
         attackTimer = stats != null ? s.attackInterval : 1f;
         repathTimer = Random.value * baseRepathInterval;   // so enemies don't all plan on the same frame
         lastProgressPos = transform.position;
@@ -193,6 +200,13 @@ public class EnemyController : MonoBehaviour
 
         float dt = Time.fixedDeltaTime;
 
+        if (holdStill)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            return;
+        }
+
         // The current shove (fades out over time). Added on top of normal movement below.
         Vector3 push = pushVelocity;
         pushVelocity = Vector3.MoveTowards(pushVelocity, Vector3.zero, pushDeceleration * dt);
@@ -229,7 +243,7 @@ public class EnemyController : MonoBehaviour
 
         // Walking speed right now: mud slows it. The "am I stuck" checks use the same number, so a slow walk
         // through mud is not mistaken for being stuck.
-        float speed = MudZone.IsMud(pos) ? s.speed * s.mudSpeedMultiplier : s.speed;
+        float speed = (MudZone.IsMud(pos) ? s.speed * s.mudSpeedMultiplier : s.speed) * speedMultiplier;
 
         // Shooters need a clear line even to the base; everyone needs one to reach the vehicle.
         bool needsLineOfSight = targetIsVehicle || s.attackType == EnemyStats.AttackType.Ranged;

@@ -39,6 +39,8 @@ public class PlayerBase : MonoBehaviour
 
         // The base is always on the player's side: green bar, and the turret never targets it.
         Health.team = Team.Player;
+        // ...but it is still a solid building: the vehicle can't shoot or aim through it.
+        Health.blocksFriendlyShots = true;
 
         // The tier built in the hangar replaces the scene's one.
         if (stats != null && Progression.Level(stats) >= 1) tier = Mathf.Clamp(Progression.Level(stats), 1, BaseStats.MaxTier);

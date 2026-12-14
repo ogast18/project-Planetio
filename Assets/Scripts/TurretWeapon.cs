@@ -161,10 +161,12 @@ public class TurretWeapon : MonoBehaviour
             Collider c = hitBuffer[i].collider;
             if (body != null && c.attachedRigidbody == body) continue;
             Health owner = c.GetComponentInParent<Health>();
-            if (owner != null && (owner.team != Team.Neutral || owner == ignore)) continue;
+            // Our own solid things (the base) cut the cone like a plain wall, but are never hit.
+            bool ownSolid = owner != null && owner.team == team && owner.blocksFriendlyShots;
+            if (owner != null && !ownSolid && (owner.team != Team.Neutral || owner == ignore)) continue;
 
             best = hitBuffer[i].distance;
-            wallHealth = owner;
+            wallHealth = ownSolid ? null : owner;
         }
         return best;
     }
@@ -188,7 +190,7 @@ public class TurretWeapon : MonoBehaviour
             if (body != null && c.attachedRigidbody == body) continue;
 
             Health h = c.GetComponentInParent<Health>();
-            if (h != null && h.team == team) continue;
+            if (h != null && h.team == team && !h.blocksFriendlyShots) continue;
 
             return true;
         }

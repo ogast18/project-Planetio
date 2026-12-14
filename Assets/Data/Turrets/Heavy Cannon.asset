@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8900ef13784424243b8a7fa1125315f8, type: 3}
   m_Name: Heavy Cannon
   m_EditorClassIdentifier: Assembly-CSharp::TurretStats
-  icon: {fileID: 21300000, guid: f9c209be1364bb64ebf7b7261ea9bbb3, type: 3}
+  icon: {fileID: 21300000, guid: 5bdb3707415d9014eb6dfdff8a89e61e, type: 3}
   baseDamage: 75
   fireRate: 0.5
   projectileSpeed: 30
@@ -45,7 +45,7 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   projectilePrefab: {fileID: 0}
-  projectileSize: 1
+  projectileSize: 1.7
   turnSpeed: 150
   knockback: 8
   spreadAmount: 0.5
@@ -87,11 +87,7 @@ MonoBehaviour:
   burnDuration: 3
   visualStages:
   - fromLevel: 1
-    visualPrefab: {fileID: 1512890307097426943, guid: abd628e21a12e6b4f879897a59015261, type: 3}
-  - fromLevel: 0
-    visualPrefab: {fileID: 0}
-  - fromLevel: 0
-    visualPrefab: {fileID: 0}
+    visualPrefab: {fileID: 8558356194720732410, guid: 5b1a5b59b3d92324cb9adc79d8272794, type: 3}
   milestones:
   - level: 10
     rangeBonus: 0

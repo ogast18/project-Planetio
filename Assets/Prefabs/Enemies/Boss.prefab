@@ -245,6 +245,7 @@ MonoBehaviour:
   maxHealth: 100
   armorPercent: 0
   radius: 1.4
+  blocksFriendlyShots: 0
   showBar: 0
   barOffset: 55
   barWidth: 90
@@ -321,7 +322,7 @@ MonoBehaviour:
   slamRadius: 4
   slamDamage: 40
   slamKnockback: 8
-  slamWindup: 0.8
+  slamWindup: 1.4
   slamTriggerRange: 4.5
   summonInterval: 12
   summonCount: 2
@@ -329,4 +330,12 @@ MonoBehaviour:
   - {fileID: 6848960436077837666, guid: 87e3ba04c69de7b48a2eca1856f8e6a7, type: 3}
   - {fileID: 3588966683746945387, guid: a15a98ec8f374484686ad015aa17db8f, type: 3}
   summonRadius: 3
+  maxSummons: 4
+  summonRange: 12
+  summonHealthFactor: 0.5
+  summonBelow: 0.75
+  fastSlamBelow: 0.5
+  enragedSlamInterval: 3.5
+  fastWalkBelow: 0.25
+  enragedSpeedMultiplier: 2
   displayName: WARLORD

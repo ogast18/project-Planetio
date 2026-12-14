@@ -42,18 +42,19 @@ public static class RoundLoot
     }
 
     // Moves the round's loot into the Inventory and saves. Only the first call per round does anything.
-    public static void Commit(bool won)
+    // keepAll = a win or a retreat. Otherwise (a loss) half the materials and no blueprints.
+    public static void Commit(bool keepAll)
     {
         if (committed) return;
         committed = true;
 
         foreach (var kv in Materials)
         {
-            int amount = won ? kv.Value : kv.Value / 2;   // half, rounded down
+            int amount = keepAll ? kv.Value : kv.Value / 2;   // half, rounded down
             if (amount > 0) Inventory.Add(kv.Key, amount);
         }
 
-        if (won)
+        if (keepAll)
             foreach (Blueprint b in Blueprints)
             {
                 // Owned already, or an earlier copy this round just unlocked it: a duplicate turns into materials.
@@ -70,14 +71,14 @@ public static class RoundLoot
     }
 
     // The end-screen line. Call it before Commit (Commit does not change the round's loot, but keep the order clear).
-    public static string Summary(bool won)
+    public static string Summary(bool keepAll)
     {
         sb.Clear();
-        sb.Append(won ? "Loot: " : "Kept half the materials: ");
+        sb.Append(keepAll ? "Loot: " : "Kept half the materials: ");
         bool any = false;
         foreach (var kv in Materials)
         {
-            int amount = won ? kv.Value : kv.Value / 2;
+            int amount = keepAll ? kv.Value : kv.Value / 2;
             if (amount <= 0) continue;
             if (any) sb.Append(", ");
             sb.Append(kv.Key.displayName).Append(' ').Append(amount);
@@ -87,7 +88,7 @@ public static class RoundLoot
 
         if (Blueprints.Count > 0)
         {
-            if (won)
+            if (keepAll)
             {
                 sb.Append(" · Blueprints: ");
                 for (int i = 0; i < Blueprints.Count; i++)

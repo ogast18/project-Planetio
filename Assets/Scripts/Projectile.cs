@@ -115,10 +115,11 @@ public class Projectile : MonoBehaviour
             {
                 Health health = hit.collider.GetComponentInParent<Health>();
 
-                // Same team: fly through. Anything else (enemy, wall, obstacle) stops the bullet.
-                if (health == null || health.team != ownerTeam)
+                // Same team: fly through, unless it is solid for friends (the base). Anything else stops the bullet.
+                bool friendly = health != null && health.team == ownerTeam;
+                if (!friendly || health.blocksFriendlyShots)
                 {
-                    if (health != null)
+                    if (!friendly && health != null)
                     {
                         float dealt = DamageNow();
                         health.TakeDamage(dealt, direction, knockback, armorPenetration);
@@ -149,7 +150,8 @@ public class Projectile : MonoBehaviour
             if (ignoreBody != null && c.attachedRigidbody == ignoreBody) continue;
 
             Health h = c.GetComponentInParent<Health>();
-            if (h != null && h.team == ownerTeam) continue;     // friendly: ignore
+            if (h != null && h.team == ownerTeam && !h.blocksFriendlyShots) continue;     // friendly: ignore
+            if (h != null && h.team == ownerTeam) { blocked = true; continue; }          // friendly but solid (the base)
 
             if (h != null) target = h;     // an enemy wins over a wall it is standing against
             else blocked = true;

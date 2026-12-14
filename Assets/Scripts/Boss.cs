@@ -4,7 +4,8 @@ using UnityEngine.UI;
 
 // The abilities of the final boss. It walks and hits like any enemy (EnemyController does that); this adds:
 //  - Slam: a red circle shows on the ground, and a moment later everything inside it takes damage and is shoved away.
-//  - Summon: now and then it calls a few enemies around itself. They die with the boss, so the level can end.
+//  - Summon: now and then, when the vehicle or the base is near, it calls a few weaker enemies around itself
+//    (at most maxSummons alive). They die with the boss, so the level can end.
 // It also shows a health bar at the top of the screen while it lives.
 // Put this on the boss prefab (a scaled-up copy of an enemy prefab with its own EnemyStats asset).
 [RequireComponent(typeof(EnemyController))]
@@ -19,7 +20,7 @@ public class Boss : MonoBehaviour
     [Min(0.1f), Tooltip("Radius of the slam, measured to the edge of what it hits")] public float slamRadius = 4f;
     [Min(0f), Tooltip("Damage to everything of the other team (walls too) inside the radius")] public float slamDamage = 40f;
     [Min(0f), Tooltip("How hard it shoves what it hits")] public float slamKnockback = 8f;
-    [Min(0.1f), Tooltip("Seconds the red circle shows before the hit")] public float slamWindup = 0.8f;
+    [Min(0.1f), Tooltip("Seconds the red circle shows before the hit. The boss stands still meanwhile")] public float slamWindup = 1.4f;
     [Min(0f), Tooltip("A slam only starts when the vehicle or the base edge is this close")] public float slamTriggerRange = 4.5f;
 
     [Header("Summon")]
@@ -27,6 +28,16 @@ public class Boss : MonoBehaviour
     [Min(1), Tooltip("Enemies per summon")] public int summonCount = 2;
     [Tooltip("Enemy prefabs to pick from at random (e.g. Warrior, Detonator)")] public GameObject[] summonPrefabs;
     [Min(0f), Tooltip("Summoned enemies appear this far around the boss")] public float summonRadius = 3f;
+    [Min(1), Tooltip("No new summons while this many of its summons are alive")] public int maxSummons = 4;
+    [Min(0f), Tooltip("Only summons when the vehicle or the base edge is this close")] public float summonRange = 12f;
+    [Range(0.1f, 1f), Tooltip("Summons get this share of the health a normal enemy has in this level")] public float summonHealthFactor = 0.5f;
+
+    [Header("Phases (share of health left)")]
+    [Range(0f, 1f), Tooltip("Summons start only once health is at or below this")] public float summonBelow = 0.75f;
+    [Range(0f, 1f), Tooltip("At or below this the slam comes faster (Enraged Slam Interval)")] public float fastSlamBelow = 0.5f;
+    [Min(0.1f), Tooltip("Seconds between slams once below Fast Slam Below")] public float enragedSlamInterval = 3.5f;
+    [Range(0f, 1f), Tooltip("At or below this the boss walks faster")] public float fastWalkBelow = 0.25f;
+    [Min(1f), Tooltip("Walking speed multiplier once below Fast Walk Below")] public float enragedSpeedMultiplier = 2f;
 
     [Header("Health bar")]
     public string displayName = "Boss";
@@ -75,7 +86,7 @@ public class Boss : MonoBehaviour
     void OnEnable()
     {
         slamTimer = slamInterval;
-        summonTimer = summonInterval;
+        summonTimer = 0f;   // the first summon comes as soon as health drops to Summon Below
         checkTimer = 0f;
         windup = 0f;
         summons.Clear();
@@ -139,23 +150,29 @@ public class Boss : MonoBehaviour
                 if (checkTimer <= 0f)
                 {
                     checkTimer = TargetCheckInterval;
-                    if (TargetInRange()) StartSlam();
+                    if (TargetInRange(slamTriggerRange)) StartSlam();
                 }
             }
         }
 
+        // Phases: checked every frame, they are only a division and two compares.
+        float left = health.maxHealth > 0f ? health.Current / health.maxHealth : 1f;
+        controller.speedMultiplier = left <= fastWalkBelow ? enragedSpeedMultiplier : 1f;
+        if (left > summonBelow) return;
+
         summonTimer -= dt;
         if (summonTimer <= 0f)
         {
-            summonTimer = summonInterval;
-            Summon();
+            // Not near anything, or enough summons alive: look again shortly instead of every frame.
+            if (summons.Count < maxSummons && TargetInRange(summonRange)) { summonTimer = summonInterval; Summon(); }
+            else summonTimer = TargetCheckInterval;
         }
     }
 
     // ---- Slam ----------------------------------------------------------------------
 
     // The vehicle or the base (anything of the other team that is not neutral) close enough, edge to edge.
-    bool TargetInRange()
+    bool TargetInRange(float range)
     {
         Vector3 center = transform.position;
         for (int i = 0; i < Health.All.Count; i++)
@@ -165,7 +182,7 @@ public class Boss : MonoBehaviour
 
             Vector3 d = h.transform.position - center;
             d.y = 0f;
-            if (d.magnitude - h.radius <= slamTriggerRange) return true;
+            if (d.magnitude - h.radius <= range) return true;
         }
         return false;
     }
@@ -173,6 +190,7 @@ public class Boss : MonoBehaviour
     void StartSlam()
     {
         windup = slamWindup;
+        controller.holdStill = true;
         slamCenter = transform.position;
         telegraph.SetPositionAndRotation(new Vector3(slamCenter.x, TelegraphY, slamCenter.z), Quaternion.identity);
         telegraph.localScale = new Vector3(0f, 0.01f, 0f);
@@ -183,7 +201,8 @@ public class Boss : MonoBehaviour
     void Slam()
     {
         telegraph.gameObject.SetActive(false);
-        slamTimer = slamInterval;
+        controller.holdStill = false;
+        slamTimer = health.Current <= health.maxHealth * fastSlamBelow ? enragedSlamInterval : slamInterval;
 
         for (int i = Health.All.Count - 1; i >= 0; i--)
         {
@@ -211,7 +230,7 @@ public class Boss : MonoBehaviour
     {
         if (summonPrefabs == null || summonPrefabs.Length == 0) return;
 
-        for (int n = 0; n < summonCount; n++)
+        for (int n = 0; n < summonCount && summons.Count < maxSummons; n++)
         {
             GameObject prefab = summonPrefabs[Random.Range(0, summonPrefabs.Length)];
             if (prefab == null) continue;
@@ -220,7 +239,7 @@ public class Boss : MonoBehaviour
             Vector3 pos = new Vector3(transform.position.x + o.x, prefab.transform.position.y, transform.position.z + o.y);
             GameObject go = GameObjectPool.Get(prefab, pos, Quaternion.identity);
 
-            if (go.TryGetComponent(out EnemyController ec)) ec.SetScaling(controller.healthMultiplier, controller.damageMultiplier);
+            if (go.TryGetComponent(out EnemyController ec)) ec.SetScaling(controller.healthMultiplier * summonHealthFactor, controller.damageMultiplier);
 
             if (go.TryGetComponent(out Health h))
             {

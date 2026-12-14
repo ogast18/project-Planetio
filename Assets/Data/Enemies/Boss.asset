@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Boss
   m_EditorClassIdentifier: Assembly-CSharp::EnemyStats
   attackType: 0
-  baseHealth: 2500
+  baseHealth: 1500
   armorPercent: 40
   knockbackResistance: 1
-  speed: 1.4
+  speed: 1
   turnSpeed: 120
   mudSpeedMultiplier: 0.5
   riskAversion: 0

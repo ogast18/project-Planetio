@@ -18,6 +18,8 @@ public class Health : MonoBehaviour
     public float maxHealth = 100f;
     [Range(0f, 90f)] public float armorPercent = 0f;  // percentage of damage that is ignored
     public float radius = 0.6f;                       // rough size, used by turrets to judge "is it in my cone"
+    [Tooltip("Solid for its own team's bullets and aim cone too (the base): they stop at it without hurting it")]
+    public bool blocksFriendlyShots;
 
     [Header("Display")]
     public bool showBar = true;

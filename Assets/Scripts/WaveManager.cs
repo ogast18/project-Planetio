@@ -29,8 +29,10 @@ public class WaveManager : MonoBehaviour
         public float damageMultiplier = 1f;
         [Tooltip("Optional: this wave's own enemy mix. Empty = each spawner's own Enemy Types")]
         public EnemySpawner.EnemyType[] enemyTypes;
-        [Tooltip("Optional: a boss spawned once at the start of this wave, at the first spawner. The wave ends only when it is dead too")]
+        [Tooltip("Optional: a boss spawned once during this wave, at the first spawner. The wave ends only when it is dead too")]
         public GameObject boss;
+        [Range(0f, 1f), Tooltip("The boss appears when this share of the wave's other enemies is defeated (0 = at the start)")]
+        public float bossAtDefeated = 0.75f;
         [Min(0), Tooltip("Break after this wave, in seconds (not used after the last wave)")]
         public float breakSeconds = 10f;
     }
@@ -61,6 +63,9 @@ public class WaveManager : MonoBehaviour
     float timer;
     GUIStyle labelStyle;
     Health bossHealth;                      // the boss of the current wave while it is alive, else null
+    GameObject pendingBoss;                 // the boss waiting for the wave to reach bossAtDefeated, else null
+    float pendingBossAt, pendingHealth, pendingDamage;
+    float retreatConfirmUntil;              // the RETREAT button asks for a second tap until this time
 
     void Awake() { Instance = this; }
 
@@ -89,6 +94,7 @@ public class WaveManager : MonoBehaviour
 
         waveIndex = 0;
         bossHealth = null;
+        pendingBoss = null;
         CurrentState = State.Waiting;
         timer = firstWaveDelay;
     }
@@ -105,7 +111,12 @@ public class WaveManager : MonoBehaviour
                 break;
 
             case State.Fighting:
-                if (bossHealth == null && AllSpawnersDone()) EndWave();
+                if (pendingBoss != null && BossDue())
+                {
+                    SpawnBoss(pendingBoss, pendingHealth, pendingDamage);
+                    pendingBoss = null;
+                }
+                if (pendingBoss == null && bossHealth == null && AllSpawnersDone()) EndWave();
                 break;
 
             case State.Break:
@@ -151,9 +162,33 @@ public class WaveManager : MonoBehaviour
             s.BeginWave(count, w.interval, w.maxAlive, health, damage, w.enemyTypes);
         }
 
-        if (w.boss != null) SpawnBoss(w.boss, health, damage);
+        pendingBoss = null;
+        if (w.boss != null)
+        {
+            if (w.bossAtDefeated <= 0f) SpawnBoss(w.boss, health, damage);
+            else
+            {
+                pendingBoss = w.boss;
+                pendingBossAt = w.bossAtDefeated;
+                pendingHealth = health;
+                pendingDamage = damage;
+            }
+        }
 
         CurrentState = State.Fighting;
+    }
+
+    // True once enough of the wave's other enemies are defeated. Plain loop, no allocations.
+    bool BossDue()
+    {
+        int total = 0, defeated = 0;
+        foreach (EnemySpawner s in spawners)
+        {
+            if (s == null) continue;
+            total += s.totalEnemies;
+            defeated += s.totalEnemies - s.Remaining;
+        }
+        return total > 0 && defeated >= total * pendingBossAt;
     }
 
     // The boss appears at the first spawner. The wave cannot end while bossHealth is set.
@@ -215,6 +250,7 @@ public class WaveManager : MonoBehaviour
     void OnGUI()
     {
         if (!showHud || CurrentState == State.Done) return;
+        if (GameManager.Instance != null && GameManager.Instance.Current != GameManager.State.Playing) return;   // the end screen is up
         if (CurrentState == State.Waiting && BasePlacement.Instance != null && BasePlacement.Instance.IsPlacing) return;
 
         float scale = Screen.height / 540f;
@@ -239,7 +275,15 @@ public class WaveManager : MonoBehaviour
 
         GUI.Label(new Rect(0f, hudTopOffset, width, 30f), text, labelStyle);
 
-        if (IsBreak && GUI.Button(new Rect(width * 0.5f - 70f, hudTopOffset + 32f, 140f, 36f), "Skip break"))
+        if (IsBreak && GUI.Button(new Rect(width * 0.5f - 145f, hudTopOffset + 32f, 140f, 36f), "Skip break"))
             SkipBreak();
+
+        // Two taps so a slip of the finger does not end the level.
+        bool confirming = Time.time < retreatConfirmUntil;
+        if (IsBreak && GUI.Button(new Rect(width * 0.5f + 5f, hudTopOffset + 32f, 140f, 36f), confirming ? "CONFIRM RETREAT" : "RETREAT"))
+        {
+            if (confirming && GameManager.Instance != null) GameManager.Instance.Retreat();
+            else retreatConfirmUntil = Time.time + 3f;
+        }
     }
 }

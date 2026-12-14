@@ -12,13 +12,15 @@ using UnityEngine.UI;
 // Put this on an empty object called "GameManager". It builds its own UI.
 public class GameManager : MonoBehaviour
 {
-    public enum State { Playing, Won, Lost }
+    public enum State { Playing, Won, Lost, Retreated }
+
+    public static GameManager Instance { get; private set; }
 
     // True from the moment every enemy is defeated until the round ends. Loot pickups stop expiring while it is true.
     public static bool AreaClear { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { AreaClear = false; }
+    static void ResetStatics() { AreaClear = false; Instance = null; }
 
     [Header("Rules (tune these)")]
     public bool vehicleDeathLoses = true;
@@ -33,6 +35,8 @@ public class GameManager : MonoBehaviour
     public string loseTitle = "DEFEAT";
     public string loseBaseText = "The base was destroyed";
     public string loseVehicleText = "Your tank was destroyed";
+    public string retreatTitle = "RETREAT";
+    public string retreatText = "You left with all your loot. The level starts again from wave 1.";
 
     public State Current { get; private set; } = State.Playing;
 
@@ -45,6 +49,8 @@ public class GameManager : MonoBehaviour
     string endLootText;
     int lastRemaining = -2;
     Font font;
+
+    void Awake() { Instance = this; }
 
     void Start()
     {
@@ -129,12 +135,19 @@ public class GameManager : MonoBehaviour
         return d.sqrMagnitude <= r * r;
     }
 
+    // Leave the level between waves: all loot is kept, but the level is not completed.
+    public void Retreat()
+    {
+        if (Current == State.Playing) End(State.Retreated, retreatTitle, retreatText);
+    }
+
     void End(State result, string title, string subtitle)
     {
         Current = result;
-        // The loot becomes real now, once: a win keeps it all, a loss keeps half the materials and no blueprints.
+        // The loot becomes real now, once: a win or a retreat keeps it all, a loss keeps half the materials and no blueprints.
         bool won = result == State.Won;
-        endLootText = RoundLoot.Summary(won);
+        bool keepAll = won || result == State.Retreated;
+        endLootText = RoundLoot.Summary(keepAll);
         // Level progress goes in before Commit, because Commit saves.
         LevelDef level = GameSession.Level;
         if (won && level != null)
@@ -143,7 +156,7 @@ public class GameManager : MonoBehaviour
             PlanetDef planet = GameSession.Planet;
             if (planet != null && planet.levels.Length > 0 && planet.levels[planet.levels.Length - 1] == level) Inventory.Capture(planet);
         }
-        RoundLoot.Commit(won);
+        RoundLoot.Commit(keepAll);
         StartCoroutine(ShowEndScreen(title, subtitle));
     }
 
@@ -155,7 +168,9 @@ public class GameManager : MonoBehaviour
         endTitle.text = title;
         endSubtitle.text = subtitle;
         endLoot.text = endLootText;
-        endTitle.color = Current == State.Won ? new Color(0.45f, 1f, 0.55f) : new Color(1f, 0.4f, 0.35f);
+        endTitle.color = Current == State.Won ? new Color(0.45f, 1f, 0.55f)
+                       : Current == State.Retreated ? new Color(1f, 0.8f, 0.3f)
+                       : new Color(1f, 0.4f, 0.35f);
         endScreen.SetActive(true);
         Time.timeScale = 0f;     // freeze the game behind the screen
     }
@@ -182,6 +197,7 @@ public class GameManager : MonoBehaviour
         // Never leave the game frozen behind us.
         Time.timeScale = 1f;
         AreaClear = false;
+        if (Instance == this) Instance = null;
     }
 
     // ---- UI (built in code, nothing to set up) --------------------------------------

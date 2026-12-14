@@ -45,7 +45,7 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   projectilePrefab: {fileID: 0}
-  projectileSize: 1
+  projectileSize: 0.6
   turnSpeed: 230
   knockback: 0
   spreadAmount: 0.5
