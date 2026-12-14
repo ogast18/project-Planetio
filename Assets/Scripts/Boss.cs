@@ -256,12 +256,13 @@ public class Boss : MonoBehaviour
         // No clicks anywhere: NewPanel and NewText leave raycastTarget off.
         barRoot = UIKit.NewCanvas("Boss Bar", null, 80);
 
-        RectTransform back = UIKit.NewPanel(barRoot, "Back", new Color(0.1f, 0.1f, 0.12f, 0.9f));
+        RectTransform safe = UIKit.NewSafeArea(barRoot);   // the bar is centered, but keep it off notches on narrow screens
+        RectTransform back = UIKit.NewPanel(safe, "Back", new Color(0.1f, 0.1f, 0.12f, 0.9f));
         UIKit.Anchor(back, 0.25f, 0.92f, 0.75f, 0.95f);
 
         barFill = UIKit.NewPanel(back, "Fill", new Color(0.8f, 0.1f, 0.1f));
 
-        Text label = UIKit.NewText(barRoot, displayName, 36, TextAnchor.LowerCenter);
+        Text label = UIKit.NewText(safe, displayName, 36, TextAnchor.LowerCenter);
         UIKit.Anchor(label.rectTransform, 0.25f, 0.95f, 0.75f, 0.99f);
 
         UpdateBar();

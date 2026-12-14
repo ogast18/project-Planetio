@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 // Sets the frame rate and shows a small FPS counter. It starts by itself, so you don't need
 // to add it to any scene. Phones default to 30 FPS, which makes sticks feel laggy on their own.
@@ -18,6 +20,69 @@ public class PerformanceSettings : MonoBehaviour
         set { PlayerPrefs.SetInt("TargetFps", value); Application.targetFrameRate = value; }
     }
 
+    // The player's graphics choice, kept between runs: 0 = LOW, 1 = MEDIUM, 2 = HIGH. MEDIUM until chosen.
+    public static int Graphics
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetInt("Graphics", 1), 0, 2);
+        set { PlayerPrefs.SetInt("Graphics", value); ApplyGraphics(); }
+    }
+
+    // Per level (LOW, MEDIUM, HIGH). All quality levels share one URP asset, so the asset itself is changed.
+    static readonly float[] RenderScales = { 0.7f, 0.85f, 1f };
+    static readonly int[] MsaaSamples = { 1, 1, 2 };
+    static readonly float[] ShadowDistances = { 0f, 25f, 50f };   // 0 = no shadows
+
+    static UniversalRenderPipelineAsset urp;       // our own copy of the asset; the project asset is never touched
+#if UNITY_EDITOR
+    static RenderPipelineAsset original;           // put back when play mode ends, so the project settings stay clean
+    static bool inQuality;
+#endif
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        urp = null;
+#if UNITY_EDITOR
+        original = null;
+#endif
+    }
+
+    // Clones the active URP asset once, makes the clone the active one, then applies the chosen level to it.
+    static void ApplyGraphics()
+    {
+        if (urp == null)
+        {
+            var source = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (source == null) return;     // not running URP: nothing to change
+            urp = Instantiate(source);
+
+            // The quality level's own asset wins over the default one, so replace whichever is in use.
+            bool inQ = QualitySettings.renderPipeline != null;
+            if (inQ) QualitySettings.renderPipeline = urp;
+            else GraphicsSettings.defaultRenderPipeline = urp;
+#if UNITY_EDITOR
+            original = source;
+            inQuality = inQ;
+            Application.quitting += RestoreAsset;
+#endif
+        }
+
+        int g = Graphics;
+        urp.renderScale = RenderScales[g];
+        urp.msaaSampleCount = MsaaSamples[g];
+        urp.shadowDistance = ShadowDistances[g];
+    }
+
+#if UNITY_EDITOR
+    static void RestoreAsset()
+    {
+        Application.quitting -= RestoreAsset;
+        if (inQuality) QualitySettings.renderPipeline = original;
+        else GraphicsSettings.defaultRenderPipeline = original;
+        if (urp != null) Destroy(urp);
+    }
+#endif
+
     float smoothDelta = 1f / 60f;
     float labelTimer;
     string label = "";
@@ -28,6 +93,7 @@ public class PerformanceSettings : MonoBehaviour
     {
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = TargetFps;
+        ApplyGraphics();
 
         var go = new GameObject("PerformanceSettings");
         DontDestroyOnLoad(go);

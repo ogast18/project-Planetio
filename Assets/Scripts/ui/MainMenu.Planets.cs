@@ -194,6 +194,17 @@ public partial class MainMenu
             b.onClick.AddListener(() => { PerformanceSettings.TargetFps = v; OpenSettings(); });
         }
 
+        Text graphics = UIKit.NewText(body, "Graphics", 40, TextAnchor.MiddleCenter);
+        UIKit.Size(graphics.transform, -1f, 60f);
+        RectTransform gRow = UIKit.NewHRow(body, 90f);
+        string[] levels = { "LOW", "MEDIUM", "HIGH" };
+        for (int i = 0; i < levels.Length; i++)
+        {
+            int v = i;
+            Button b = UIKit.NewButton(gRow, levels[i], PerformanceSettings.Graphics == v ? UIKit.Blue : UIKit.Grey, -1f, 90f);
+            b.onClick.AddListener(() => { PerformanceSettings.Graphics = v; OpenSettings(); });
+        }
+
         bool showFps = PerformanceSettings.ShowFps;
         Button fpsToggle = UIKit.NewButton(body, "FPS COUNTER: " + (showFps ? "ON" : "OFF"), showFps ? UIKit.Blue : UIKit.Grey, -1f, 90f);
         fpsToggle.onClick.AddListener(() => { PerformanceSettings.ShowFps = !showFps; OpenSettings(); });

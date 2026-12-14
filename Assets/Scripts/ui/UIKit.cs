@@ -38,14 +38,11 @@ public static class UIKit
     }
 
     // A rect that fits the part of the screen not covered by notches or rounded corners.
-    // shortcut: measured once when created, so it does not follow a rotation or a window resize.
+    // The math lives in the SafeArea component (it fits itself in Awake, which runs right here).
     public static RectTransform NewSafeArea(Transform parent)
     {
         var rt = NewRect("SafeArea", parent);
-        Rect safe = Screen.safeArea;
-        rt.anchorMin = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
-        rt.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
-        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        rt.gameObject.AddComponent<SafeArea>();
         return rt;
     }
 

@@ -150,11 +150,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   vehicleDeathLoses: 1
   endScreenDelay: 1
+  minReturnRadius: 4
+  clearText: AREA CLEAR - return to base to finish
   winTitle: VICTORY
   winText: All enemies defeated
   loseTitle: DEFEAT
   loseBaseText: The base was destroyed
   loseVehicleText: Your tank was destroyed
+  retreatTitle: RETREAT
+  retreatText: You left with all your loot. The level starts again from wave 1.
 --- !u!4 &117528730
 Transform:
   m_ObjectHideFlags: 0
@@ -1250,6 +1254,8 @@ MonoBehaviour:
       weight: 0
     - prefab: {fileID: 2340276476886438891, guid: 6a54808ec5d681c439d989647cfd3300, type: 3}
       weight: 0
+    boss: {fileID: 0}
+    bossAtDefeated: 0.75
     breakSeconds: 10
   - enemiesPerSpawner: 12
     interval: 3
@@ -1263,6 +1269,8 @@ MonoBehaviour:
       weight: 2
     - prefab: {fileID: 3588966683746945387, guid: a15a98ec8f374484686ad015aa17db8f, type: 3}
       weight: 2
+    boss: {fileID: 0}
+    bossAtDefeated: 0.75
     breakSeconds: 10
   - enemiesPerSpawner: 16
     interval: 2
@@ -1276,9 +1284,10 @@ MonoBehaviour:
       weight: 1
     - prefab: {fileID: 3588966683746945387, guid: a15a98ec8f374484686ad015aa17db8f, type: 3}
       weight: 2
+    boss: {fileID: 0}
+    bossAtDefeated: 0.75
     breakSeconds: 10
   showHud: 1
-  hudTopOffset: 70
 --- !u!4 &1265690997
 Transform:
   m_ObjectHideFlags: 0
@@ -1364,6 +1373,55 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6769545986139849433, guid: f5491cdbd9c553e4ca9875f8f2a405e9, type: 3}
   m_PrefabInstance: {fileID: 1317258423}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1496682056
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1496682057}
+  - component: {fileID: 1496682058}
+  m_Layer: 0
+  m_Name: SafeArea
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1496682057
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1496682056}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2028912234}
+  m_Father: {fileID: 1953952575}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1496682058
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1496682056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a1003a7816458545909c9ef7acc3d6e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SafeArea
 --- !u!1001 &1509316616
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2135,7 +2193,7 @@ RectTransform:
   m_Children:
   - {fileID: 1871496785}
   - {fileID: 2023063011}
-  - {fileID: 2028912234}
+  - {fileID: 1496682057}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -2268,7 +2326,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1953952575}
+  m_Father: {fileID: 1496682057}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
   m_AnchorMax: {x: 1, y: 0}

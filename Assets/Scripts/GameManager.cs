@@ -217,8 +217,8 @@ public class GameManager : MonoBehaviour
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
 
-        // Enemies-left counter at the top centre.
-        hudText = NewText("Hud", canvasGo.transform, "", 44, TextAnchor.UpperCenter);
+        // Enemies-left counter at the top centre, inside the safe area (notches).
+        hudText = NewText("Hud", UIKit.NewSafeArea(canvasGo.transform), "", 44, TextAnchor.UpperCenter);
         var hudRt = hudText.rectTransform;
         hudRt.anchorMin = hudRt.anchorMax = hudRt.pivot = new Vector2(0.5f, 1f);
         hudRt.anchoredPosition = new Vector2(0f, -28f);
@@ -233,18 +233,21 @@ public class GameManager : MonoBehaviour
         panelRt.offsetMin = panelRt.offsetMax = Vector2.zero;
         endScreen.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.7f);
 
-        endTitle = NewText("Title", endScreen.transform, "", 120, TextAnchor.MiddleCenter);
+        // The dim panel stays full-screen; its texts and button go inside the safe area.
+        RectTransform endSafe = UIKit.NewSafeArea(endScreen.transform);
+
+        endTitle = NewText("Title", endSafe, "", 120, TextAnchor.MiddleCenter);
         SetCentered(endTitle.rectTransform, new Vector2(0f, 140f), new Vector2(1400f, 170f));
 
-        endSubtitle = NewText("Subtitle", endScreen.transform, "", 52, TextAnchor.MiddleCenter);
+        endSubtitle = NewText("Subtitle", endSafe, "", 52, TextAnchor.MiddleCenter);
         SetCentered(endSubtitle.rectTransform, new Vector2(0f, 20f), new Vector2(1400f, 90f));
 
-        endLoot = NewText("Loot", endScreen.transform, "", 40, TextAnchor.MiddleCenter);
+        endLoot = NewText("Loot", endSafe, "", 40, TextAnchor.MiddleCenter);
         SetCentered(endLoot.rectTransform, new Vector2(0f, -45f), new Vector2(1600f, 70f));
 
         // Continue button.
         var btnGo = new GameObject("ContinueButton", typeof(RectTransform), typeof(Image), typeof(Button));
-        btnGo.transform.SetParent(endScreen.transform, false);
+        btnGo.transform.SetParent(endSafe, false);
         SetCentered((RectTransform)btnGo.transform, new Vector2(0f, -140f), new Vector2(420f, 120f));
         var btnImage = btnGo.GetComponent<Image>();
         btnImage.color = new Color(0.2f, 0.65f, 0.35f);

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 // Runs the waves of a level: wave 1, a break, wave 2, a break, wave 3...
 // It starts every wave on every EnemySpawner in the scene (each spawner spawns the wave's count),
@@ -46,9 +47,11 @@ public class WaveManager : MonoBehaviour
         new Wave { enemiesPerSpawner = 16, healthMultiplier = 1.6f, damageMultiplier = 1.4f },
     };
 
-    [Header("Temporary on-screen text and skip button")]
-    public bool showHud = true;             // turn off once you have a real wave display
-    public float hudTopOffset = 70f;        // how far down the text starts (bigger = lower, clear of the enemies-left message)
+    [Header("On-screen wave text and skip / retreat buttons")]
+    public bool showHud = true;             // read once in Start; turn off once you have a real wave display
+
+    const float HudTop = 140f;              // wave text distance from the top, in reference pixels (clear of the enemies-left message)
+    const float ButtonsTop = 204f;          // the break buttons sit right under the text (BaseAlertHud's arrow starts below them)
 
     public enum State { Waiting, Fighting, Break, Done }
     public State CurrentState { get; private set; } = State.Waiting;
@@ -61,8 +64,13 @@ public class WaveManager : MonoBehaviour
     readonly List<EnemySpawner> spawners = new List<EnemySpawner>();
     int waveIndex;
     float timer;
-    GUIStyle labelStyle;
-    Health bossHealth;                      // the boss of the current wave while it is alive, else null
+    GameObject hudRoot, buttonsRoot;
+    Text hudText;
+    Button retreatButton;
+    State shownState;                       // what the text shows now, so it is rebuilt only when one of these changes
+    int shownWave = -1, shownSeconds;
+    bool shownBoss, shownConfirm;
+    Health bossHealth;                     // the boss of the current wave while it is alive, else null
     GameObject pendingBoss;                 // the boss waiting for the wave to reach bossAtDefeated, else null
     float pendingBossAt, pendingHealth, pendingDamage;
     float retreatConfirmUntil;              // the RETREAT button asks for a second tap until this time
@@ -97,10 +105,14 @@ public class WaveManager : MonoBehaviour
         pendingBoss = null;
         CurrentState = State.Waiting;
         timer = firstWaveDelay;
+
+        if (showHud) BuildHud();
     }
 
     void Update()
     {
+        UpdateHud();
+
         switch (CurrentState)
         {
             case State.Waiting:
@@ -245,45 +257,77 @@ public class WaveManager : MonoBehaviour
         return true;
     }
 
-    // ---- Temporary display ----------------------------------------------------
+    // ---- Wave display (uGUI, built in code) -------------------------------------
 
-    void OnGUI()
+    void BuildHud()
     {
-        if (!showHud || CurrentState == State.Done) return;
-        if (GameManager.Instance != null && GameManager.Instance.Current != GameManager.State.Playing) return;   // the end screen is up
-        if (CurrentState == State.Waiting && BasePlacement.Instance != null && BasePlacement.Instance.IsPlacing) return;
+        UIKit.EnsureEventSystem();
+        RectTransform canvas = UIKit.NewCanvas("Wave HUD", transform, 85);   // under GameManager's canvas (100), so the end screen covers it
+        hudRoot = canvas.gameObject;
+        RectTransform safe = UIKit.NewSafeArea(canvas);
 
-        float scale = Screen.height / 540f;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-        float width = Screen.width / scale;
+        hudText = UIKit.NewText(safe, "", 36, TextAnchor.UpperCenter);
+        RectTransform rt = hudText.rectTransform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(0f, -HudTop);
+        rt.sizeDelta = new Vector2(1200f, 60f);
 
-        if (labelStyle == null)
-        {
-            labelStyle = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.UpperCenter,
-                fontSize = 18,
-                fontStyle = FontStyle.Bold
-            };
-            labelStyle.normal.textColor = Color.white;
-        }
+        // Two buttons side by side, only shown during the break.
+        RectTransform row = UIKit.NewHRow(safe, 70f);
+        buttonsRoot = row.gameObject;
+        rt = row;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(0f, -ButtonsTop);
+        rt.sizeDelta = new Vector2(700f, 70f);
 
-        string text;
-        if (CurrentState == State.Waiting) text = "Get ready...";
-        else if (CurrentState == State.Fighting) text = "Wave " + WaveNumber + " / " + WaveCount + (bossHealth != null ? " - BOSS" : "");
-        else text = "Wave " + WaveNumber + " cleared. Next wave in " + Mathf.CeilToInt(BreakTimeLeft) + " s";
-
-        GUI.Label(new Rect(0f, hudTopOffset, width, 30f), text, labelStyle);
-
-        if (IsBreak && GUI.Button(new Rect(width * 0.5f - 145f, hudTopOffset + 32f, 140f, 36f), "Skip break"))
-            SkipBreak();
+        Button skip = UIKit.NewButton(row, "SKIP BREAK", UIKit.Blue, -1f, 70f, 30);
+        skip.onClick.AddListener(SkipBreak);
 
         // Two taps so a slip of the finger does not end the level.
-        bool confirming = Time.time < retreatConfirmUntil;
-        if (IsBreak && GUI.Button(new Rect(width * 0.5f + 5f, hudTopOffset + 32f, 140f, 36f), confirming ? "CONFIRM RETREAT" : "RETREAT"))
+        retreatButton = UIKit.NewButton(row, "RETREAT", UIKit.Red, -1f, 70f, 30);
+        retreatButton.onClick.AddListener(OnRetreatTapped);
+        buttonsRoot.SetActive(false);
+    }
+
+    void OnRetreatTapped()
+    {
+        if (Time.time < retreatConfirmUntil && GameManager.Instance != null) GameManager.Instance.Retreat();
+        else retreatConfirmUntil = Time.time + 3f;
+    }
+
+    // Runs every frame, but only compares a few cached values; text is built only when one of them changes.
+    void UpdateHud()
+    {
+        if (hudRoot == null) return;
+
+        bool show = CurrentState != State.Done
+                    && (GameManager.Instance == null || GameManager.Instance.Current == GameManager.State.Playing)   // else the end screen is up
+                    && !(CurrentState == State.Waiting && BasePlacement.Instance != null && BasePlacement.Instance.IsPlacing);
+        if (hudRoot.activeSelf != show) hudRoot.SetActive(show);
+        if (!show) return;
+
+        int wave = WaveNumber;
+        int seconds = CurrentState == State.Break ? Mathf.CeilToInt(BreakTimeLeft) : 0;
+        bool boss = bossHealth != null;
+        if (CurrentState != shownState || wave != shownWave || seconds != shownSeconds || boss != shownBoss)
         {
-            if (confirming && GameManager.Instance != null) GameManager.Instance.Retreat();
-            else retreatConfirmUntil = Time.time + 3f;
+            shownState = CurrentState;
+            shownWave = wave;
+            shownSeconds = seconds;
+            shownBoss = boss;
+            if (CurrentState == State.Waiting) hudText.text = "Get ready...";
+            else if (CurrentState == State.Fighting) hudText.text = "Wave " + wave + " / " + WaveCount + (boss ? " - BOSS" : "");
+            else hudText.text = "Wave " + wave + " cleared. Next wave in " + seconds + " s";
+        }
+
+        bool isBreak = IsBreak;
+        if (buttonsRoot.activeSelf != isBreak) buttonsRoot.SetActive(isBreak);
+
+        bool confirming = Time.time < retreatConfirmUntil;
+        if (confirming != shownConfirm)
+        {
+            shownConfirm = confirming;
+            UIKit.SetLabel(retreatButton, confirming ? "CONFIRM RETREAT" : "RETREAT");
         }
     }
 }

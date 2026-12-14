@@ -28,14 +28,16 @@ public class LootHud : MonoBehaviour
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
 
-        counter = NewText("Counter", canvasGo.transform, 38, TextAnchor.UpperRight);
+        RectTransform safe = UIKit.NewSafeArea(canvasGo.transform);   // keeps the texts off notches and rounded corners
+
+        counter = NewText("Counter", safe, 38, TextAnchor.UpperRight);
         var rt = counter.rectTransform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
         rt.anchoredPosition = new Vector2(-28f, -28f);
         rt.sizeDelta = new Vector2(500f, 400f);
         counter.supportRichText = true;
 
-        toast = NewText("Toast", canvasGo.transform, 56, TextAnchor.MiddleCenter);
+        toast = NewText("Toast", safe, 56, TextAnchor.MiddleCenter);
         rt = toast.rectTransform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
         rt.anchoredPosition = new Vector2(0f, -120f);

@@ -16,10 +16,16 @@ public partial class MainMenu
     readonly List<ScriptableObject> tabItems = new List<ScriptableObject>();
     readonly List<BaseAttribute> previewAttributes = new List<BaseAttribute>();
     readonly List<ScriptableObject> built = new List<ScriptableObject>();
+    RectTransform gridContent;   // the icon grid's content from the last build (null once destroyed), to keep its scroll across rebuilds
+    int gridTab = -1;            // the tab that grid belonged to
 
     void BuildHangar()
     {
         bool is3D = hangarTab != LoadoutsTab;
+
+        // The old page is only deactivated until the end of the frame, so its grid can still be read. Another tab starts at the top.
+        float scrollY = gridContent != null && gridTab == hangarTab ? gridContent.anchoredPosition.y : 0f;
+        gridContent = null;
 
         RectTransform bar = UIKit.NewHRow(pageRoot, 80f);
         UIKit.Anchor(bar, 0.03f, 0.88f, 0.97f, 0.98f);
@@ -69,7 +75,7 @@ public partial class MainMenu
         if (selected != null) ShowPreview(selected);
         preview.SetFireButton(fire);   // after ShowPreview: the turret exists by then
 
-        // Icon grid, 3 per row. shortcut: tapping an item rebuilds the page, so the grid scrolls back to the top; keep the scroll position when the lists get long.
+        // Icon grid, 3 per row.
         RectTransform grid = UIKit.NewScrollList(pageRoot);
         UIKit.Anchor((RectTransform)grid.parent, 0.03f, 0.02f, 0.55f, 0.38f);
         for (int i = 0; i < tabItems.Count; i += 3)
@@ -79,6 +85,13 @@ public partial class MainMenu
             for (int c = 0; c < used; c++) AddCell(row, tabItems[i + c], tabItems[i + c] == selected);
             FillRow(row, used);
         }
+
+        // Build the layout now, so the content has its real height before the old scroll position is put back.
+        LayoutRebuilder.ForceRebuildLayoutImmediate(grid);
+        float maxScroll = Mathf.Max(0f, grid.rect.height - ((RectTransform)grid.parent).rect.height);
+        grid.anchoredPosition = new Vector2(grid.anchoredPosition.x, Mathf.Min(scrollY, maxScroll));
+        gridContent = grid;
+        gridTab = hangarTab;
 
         if (selected != null) BuildDetails(selected);
     }

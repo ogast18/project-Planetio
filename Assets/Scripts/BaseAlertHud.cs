@@ -18,7 +18,7 @@ public class BaseAlertHud : MonoBehaviour
     public Color color = new Color(1f, 0.1f, 0.05f);
     public string message = "BASE UNDER ATTACK!";
     [Tooltip("Arrow to the base: distance from the top of the screen and size, in reference pixels")]
-    public float arrowY = 285f;
+    public float arrowY = 330f;
     public float arrowSize = 90f;
     public Color arrowColor = new Color(0.75f, 0.75f, 0.75f, 0.9f);
 
@@ -161,7 +161,8 @@ public class BaseAlertHud : MonoBehaviour
         edges[0] = left; edges[1] = right; edges[2] = top; edges[3] = bottom;
 
         var go = new GameObject("Message", typeof(RectTransform), typeof(Text));
-        go.transform.SetParent(alert.transform, false);
+        // The message sits inside the safe area; the red strips stay on the real screen edges.
+        go.transform.SetParent(UIKit.NewSafeArea(alert.transform), false);
         label = go.GetComponent<Text>();
         label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         label.fontSize = 56;
@@ -173,7 +174,7 @@ public class BaseAlertHud : MonoBehaviour
         label.text = message;
         var rt = label.rectTransform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
-        rt.anchoredPosition = new Vector2(0f, -arrowY - arrowSize);    // under the arrow, clear of the wave text
+        rt.anchoredPosition = new Vector2(0f, -arrowY - arrowSize);    // under the arrow, which is under the wave text and its buttons
         rt.sizeDelta = new Vector2(1200f, 80f);
         alert.SetActive(false);
 
@@ -195,7 +196,7 @@ public class BaseAlertHud : MonoBehaviour
         arrowTexture.Apply(false, true);
 
         var arrowGo = new GameObject("BaseArrow", typeof(RectTransform), typeof(RawImage));
-        arrowGo.transform.SetParent(root.transform, false);
+        arrowGo.transform.SetParent(UIKit.NewSafeArea(root.transform), false);
         var arrowImg = arrowGo.GetComponent<RawImage>();
         arrowImg.texture = arrowTexture;
         arrowImg.color = arrowColor;
