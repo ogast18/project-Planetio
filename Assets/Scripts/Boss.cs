@@ -1,6 +1,6 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 // The abilities of the final boss. It walks and hits like any enemy (EnemyController does that); this adds:
 //  - Slam: a red circle shows on the ground, and a moment later everything inside it takes damage and is shoved away.
@@ -267,12 +267,13 @@ public class Boss : MonoBehaviour
         barRoot = UIKit.NewCanvas("Boss Bar", null, 80);
 
         RectTransform safe = UIKit.NewSafeArea(barRoot);   // the bar is centered, but keep it off notches on narrow screens
-        RectTransform back = UIKit.NewPanel(safe, "Back", new Color(0.1f, 0.1f, 0.12f, 0.9f));
+        RectTransform back = UIKit.NewPanel(safe, "Back", UIKit.Dark);
         UIKit.Anchor(back, 0.25f, 0.92f, 0.75f, 0.95f);
 
-        barFill = UIKit.NewPanel(back, "Fill", new Color(0.8f, 0.1f, 0.1f));
+        barFill = UIKit.NewPanel(back, "Fill", UIKit.Amber);
 
-        Text label = UIKit.NewText(safe, displayName, 36, TextAnchor.LowerCenter);
+        TextMeshProUGUI label = UIKit.NewText(safe, displayName, 38, TextAnchor.LowerCenter, UIKit.TextRole.Label);
+        label.color = UIKit.Amber;
         UIKit.Anchor(label.rectTransform, 0.25f, 0.95f, 0.75f, 0.99f);
 
         UpdateBar();

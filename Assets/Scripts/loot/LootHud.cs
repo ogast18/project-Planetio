@@ -1,4 +1,5 @@
 using System.Text;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,7 +10,7 @@ public class LootHud : MonoBehaviour
 {
     const float ToastSeconds = 2f;
 
-    Text counter, toast;
+    TextMeshProUGUI counter, toast;
     float toastTimer;
     int lastBlueprintCount;
     readonly StringBuilder sb = new StringBuilder();
@@ -30,19 +31,18 @@ public class LootHud : MonoBehaviour
 
         RectTransform safe = UIKit.NewSafeArea(canvasGo.transform);   // keeps the texts off notches and rounded corners
 
-        counter = NewText("Counter", safe, 38, TextAnchor.UpperRight);
+        counter = UIKit.NewText(safe, "", 38, TextAnchor.UpperRight, UIKit.TextRole.Value, false);
         var rt = counter.rectTransform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
         rt.anchoredPosition = new Vector2(-28f, -28f);
         rt.sizeDelta = new Vector2(500f, 400f);
-        counter.supportRichText = true;
 
-        toast = NewText("Toast", safe, 56, TextAnchor.MiddleCenter);
+        toast = UIKit.NewText(safe, "", 56, TextAnchor.MiddleCenter, UIKit.TextRole.Label, false);
         rt = toast.rectTransform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
         rt.anchoredPosition = new Vector2(0f, -120f);
         rt.sizeDelta = new Vector2(1200f, 90f);
-        toast.color = new Color(0.45f, 0.7f, 1f);
+        toast.color = UIKit.Blue;
         toast.enabled = false;
 
         // Subscribed in Awake (not OnEnable) because we switch ourselves off between toasts.
@@ -79,21 +79,5 @@ public class LootHud : MonoBehaviour
         if (toastTimer > 0f) return;
         toast.enabled = false;
         enabled = false;
-    }
-
-    static Text NewText(string name, Transform parent, int size, TextAnchor anchor)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(Text));
-        go.transform.SetParent(parent, false);
-        var t = go.GetComponent<Text>();
-        t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        t.fontSize = size;
-        t.fontStyle = FontStyle.Bold;
-        t.alignment = anchor;
-        t.horizontalOverflow = HorizontalWrapMode.Overflow;
-        t.verticalOverflow = VerticalWrapMode.Overflow;
-        t.color = Color.white;
-        t.raycastTarget = false;
-        return t;
     }
 }

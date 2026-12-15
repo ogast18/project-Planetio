@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -47,7 +48,7 @@ public class WaveManager : MonoBehaviour
         new Wave { enemiesPerSpawner = 16, healthMultiplier = 1.6f, damageMultiplier = 1.4f },
     };
 
-    [Header("On-screen wave text and skip / retreat buttons")]
+    [Header("On-screen wave banner, break text and skip / retreat buttons")]
     public bool showHud = true;             // read once in Start; turn off once you have a real wave display
 
     const float HudTop = 140f;              // wave text distance from the top, in reference pixels (clear of the enemies-left message)
@@ -65,11 +66,12 @@ public class WaveManager : MonoBehaviour
     int waveIndex;
     float timer;
     GameObject hudRoot, buttonsRoot;
-    Text hudText;
+    TextMeshProUGUI hudText;
     Button retreatButton;
     State shownState;                       // what the text shows now, so it is rebuilt only when one of these changes
     int shownWave = -1, shownSeconds;
-    bool shownBoss, shownConfirm;
+    bool shownConfirm;
+    WaveBanner banner;
     Health bossHealth;                     // the boss of the current wave while it is alive, else null
     GameObject pendingBoss;                 // the boss waiting for the wave to reach bossAtDefeated, else null
     float pendingBossAt, pendingHealth, pendingDamage;
@@ -189,6 +191,8 @@ public class WaveManager : MonoBehaviour
         }
 
         CurrentState = State.Fighting;
+
+        if (banner != null) banner.Show("Wave " + (waveIndex + 1) + " / " + waves.Length + (w.boss != null ? " · BOSS" : ""));
     }
 
     // True once enough of the wave's other enemies are defeated. Plain loop, no allocations.
@@ -265,9 +269,10 @@ public class WaveManager : MonoBehaviour
         UIKit.EnsureEventSystem();
         RectTransform canvas = UIKit.NewCanvas("Wave HUD", transform, 85);   // under GameManager's canvas (100), so the end screen covers it
         hudRoot = canvas.gameObject;
+        banner = WaveBanner.Create(canvas);   // full screen, not the safe area
         RectTransform safe = UIKit.NewSafeArea(canvas);
 
-        hudText = UIKit.NewText(safe, "", 36, TextAnchor.UpperCenter);
+        hudText = UIKit.NewText(safe, "", 40, TextAnchor.UpperCenter, UIKit.TextRole.Label, false);
         RectTransform rt = hudText.rectTransform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
         rt.anchoredPosition = new Vector2(0f, -HudTop);
@@ -309,16 +314,13 @@ public class WaveManager : MonoBehaviour
 
         int wave = WaveNumber;
         int seconds = CurrentState == State.Break ? Mathf.CeilToInt(BreakTimeLeft) : 0;
-        bool boss = bossHealth != null;
-        if (CurrentState != shownState || wave != shownWave || seconds != shownSeconds || boss != shownBoss)
+        if (CurrentState != shownState || wave != shownWave || seconds != shownSeconds)
         {
             shownState = CurrentState;
             shownWave = wave;
             shownSeconds = seconds;
-            shownBoss = boss;
-            if (CurrentState == State.Waiting) hudText.text = "Get ready...";
-            else if (CurrentState == State.Fighting) hudText.text = "Wave " + wave + " / " + WaveCount + (boss ? " - BOSS" : "");
-            else hudText.text = "Wave " + wave + " cleared. Next wave in " + seconds + " s";
+            // Only the break shows text here; the wave number is announced once by the banner.
+            hudText.text = CurrentState == State.Break ? "Wave " + wave + " cleared. Next wave in " + seconds + " s" : "";
         }
 
         bool isBreak = IsBreak;

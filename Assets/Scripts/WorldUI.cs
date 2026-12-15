@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -65,7 +66,7 @@ public class WorldUI : MonoBehaviour
         public bool heal;          // a green "+" healing number instead of a "-" damage number
         public float total;        // damage (or healing) added up in this number
         public RectTransform rect;
-        public Text text;
+        public TextMeshProUGUI text;
     }
 
     readonly List<Bar> bars = new List<Bar>();
@@ -75,7 +76,6 @@ public class WorldUI : MonoBehaviour
     Canvas canvas;
     RectTransform barsLayer, numbersLayer;
     Camera cam;
-    Font font;
 
     void Awake()
     {
@@ -89,8 +89,6 @@ public class WorldUI : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
-
-        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
         // Separate sub-canvases rebuild independently of each other.
         barsLayer = NewLayer("Bars");
@@ -187,24 +185,12 @@ public class WorldUI : MonoBehaviour
 
     Floating CreateFloating()
     {
-        var go = new GameObject("DamageText", typeof(RectTransform));
-        go.transform.SetParent(numbersLayer, false);
-        var rt = (RectTransform)go.transform;
+        // shortcut: no dark outline on the numbers (a TMP outline needs a material per text, which breaks batching); add one if they get hard to read.
+        TextMeshProUGUI text = UIKit.NewText(numbersLayer, "", fontSize, TextAnchor.MiddleCenter, UIKit.TextRole.Value, false);
+        text.name = "DamageText";
+        text.richText = false;
+        var rt = text.rectTransform;
         rt.sizeDelta = new Vector2(240f, 70f);
-
-        var text = go.AddComponent<Text>();
-        text.font = font;
-        text.fontSize = fontSize;
-        text.fontStyle = FontStyle.Bold;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.horizontalOverflow = HorizontalWrapMode.Overflow;
-        text.verticalOverflow = VerticalWrapMode.Overflow;
-        text.supportRichText = false;
-        text.raycastTarget = false;
-
-        var outline = go.AddComponent<Outline>();
-        outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
-        outline.effectDistance = new Vector2(2f, -2f);
 
         return new Floating { rect = rt, text = text };
     }

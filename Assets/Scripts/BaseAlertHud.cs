@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,12 +16,12 @@ public class BaseAlertHud : MonoBehaviour
     public float fadeOutSeconds = 1.75f;
     [Min(0.1f), Tooltip("Pulses per second while hits keep coming")]
     public float pulseSpeed = 2f;
-    public Color color = new Color(1f, 0.1f, 0.05f);
+    public Color color = new Color32(0xE5, 0x8A, 0x7E, 255);   // coral
     public string message = "BASE UNDER ATTACK!";
     [Tooltip("Arrow to the base: distance from the top of the screen and size, in reference pixels")]
     public float arrowY = 330f;
     public float arrowSize = 90f;
-    public Color arrowColor = new Color(0.75f, 0.75f, 0.75f, 0.9f);
+    public Color arrowColor = new Color32(0x9A, 0xAE, 0xBA, 230);   // muted text colour
 
     const int TextureWidth = 32;
     const float StripLength = 3000f;       // longer than any screen edge, so the rotated strips always reach the corners
@@ -32,7 +33,7 @@ public class BaseAlertHud : MonoBehaviour
     GameObject root, alert;
     RectTransform arrow;
     RawImage[] edges = new RawImage[4];
-    Text label;
+    TextMeshProUGUI label;
     float lastHit = -999f;
 
     void Start()
@@ -160,18 +161,8 @@ public class BaseAlertHud : MonoBehaviour
         bottom.rectTransform.anchoredPosition = new Vector2(0f, edgeSize * 0.5f);
         edges[0] = left; edges[1] = right; edges[2] = top; edges[3] = bottom;
 
-        var go = new GameObject("Message", typeof(RectTransform), typeof(Text));
         // The message sits inside the safe area; the red strips stay on the real screen edges.
-        go.transform.SetParent(UIKit.NewSafeArea(alert.transform), false);
-        label = go.GetComponent<Text>();
-        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.fontSize = 56;
-        label.fontStyle = FontStyle.Bold;
-        label.alignment = TextAnchor.UpperCenter;
-        label.horizontalOverflow = HorizontalWrapMode.Overflow;
-        label.verticalOverflow = VerticalWrapMode.Overflow;
-        label.raycastTarget = false;
-        label.text = message;
+        label = UIKit.NewText(UIKit.NewSafeArea(alert.transform), message, 56, TextAnchor.UpperCenter, UIKit.TextRole.Label, false);
         var rt = label.rectTransform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
         rt.anchoredPosition = new Vector2(0f, -arrowY - arrowSize);    // under the arrow, which is under the wave text and its buttons

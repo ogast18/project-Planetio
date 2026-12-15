@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -43,7 +44,7 @@ public class BasePlacement : MonoBehaviour
 
     GameObject uiRoot, ghost;
     Material ghostMat;
-    Text statusText;
+    TextMeshProUGUI statusText;
     Button deployButton;
 
     void Awake() { Instance = this; }
@@ -264,8 +265,6 @@ public class BasePlacement : MonoBehaviour
         }
         ghost.SetActive(false);
 
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-
         uiRoot = new GameObject("PlacementUI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         uiRoot.transform.SetParent(transform, false);
         var canvas = uiRoot.GetComponent<Canvas>();
@@ -288,55 +287,26 @@ public class BasePlacement : MonoBehaviour
         catcher.GetComponent<Image>().color = Color.clear;
         catcher.GetComponent<TapCatcher>().owner = this;
 
-        Text hint = NewText("Hint", font, "Tap where your base should land", 56, new Color(1f, 1f, 1f));
+        TextMeshProUGUI hint = UIKit.NewText(uiRoot.transform, "Tap where your base should land", 56, TextAnchor.MiddleCenter, UIKit.TextRole.Label, false);
         var hintRt = hint.rectTransform;
         hintRt.anchorMin = hintRt.anchorMax = hintRt.pivot = new Vector2(0.5f, 1f);
         hintRt.anchoredPosition = new Vector2(0f, -28f);
         hintRt.sizeDelta = new Vector2(1400f, 80f);
 
-        statusText = NewText("Status", font, "", 44, new Color(1f, 0.45f, 0.4f));
+        statusText = UIKit.NewText(uiRoot.transform, "", 44, TextAnchor.MiddleCenter, UIKit.TextRole.Label, false);
+        statusText.color = UIKit.Red;
         var statusRt = statusText.rectTransform;
         statusRt.anchorMin = statusRt.anchorMax = statusRt.pivot = new Vector2(0.5f, 1f);
         statusRt.anchoredPosition = new Vector2(0f, -110f);
         statusRt.sizeDelta = new Vector2(1400f, 70f);
 
-        var btnGo = new GameObject("DeployButton", typeof(RectTransform), typeof(Image), typeof(Button));
-        btnGo.transform.SetParent(uiRoot.transform, false);
-        var btnRt = (RectTransform)btnGo.transform;
+        deployButton = UIKit.NewButton(uiRoot.transform, "DEPLOY", UIKit.Green, 420f, 120f, 56);
+        var btnRt = (RectTransform)deployButton.transform;
         btnRt.anchorMin = btnRt.anchorMax = btnRt.pivot = new Vector2(0.5f, 0f);
         btnRt.anchoredPosition = new Vector2(0f, 50f);
         btnRt.sizeDelta = new Vector2(420f, 120f);
-        var btnImage = btnGo.GetComponent<Image>();
-        btnImage.color = new Color(0.2f, 0.65f, 0.35f);
-        deployButton = btnGo.GetComponent<Button>();
-        deployButton.targetGraphic = btnImage;
         deployButton.interactable = false;           // until a valid spot is picked
         deployButton.onClick.AddListener(Deploy);
-
-        Text label = NewText("Label", font, "DEPLOY", 56, Color.white);
-        label.transform.SetParent(btnGo.transform, false);
-        var labelRt = label.rectTransform;
-        labelRt.anchorMin = Vector2.zero;
-        labelRt.anchorMax = Vector2.one;
-        labelRt.offsetMin = labelRt.offsetMax = Vector2.zero;
-    }
-
-    Text NewText(string name, Font font, string content, int size, Color color)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(Text));
-        go.transform.SetParent(uiRoot.transform, false);
-
-        var t = go.GetComponent<Text>();
-        t.font = font;
-        t.fontSize = size;
-        t.fontStyle = FontStyle.Bold;
-        t.alignment = TextAnchor.MiddleCenter;
-        t.horizontalOverflow = HorizontalWrapMode.Overflow;
-        t.verticalOverflow = VerticalWrapMode.Overflow;
-        t.color = color;
-        t.text = content;
-        t.raycastTarget = false;
-        return t;
     }
 
     // Passes taps on the full-screen image to the placement.

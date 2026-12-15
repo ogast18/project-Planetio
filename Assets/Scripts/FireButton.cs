@@ -9,8 +9,8 @@ using UnityEngine.UI;
 public class FireButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
 {
     [Header("Look")]
-    public Color idleColor = new Color(1f, 0.45f, 0.2f, 0.45f);
-    public Color heldColor = new Color(1f, 0.45f, 0.2f, 0.95f);
+    public Color idleColor = new Color32(0x7F, 0xD4, 0xE6, 150);   // holo cyan
+    public Color heldColor = new Color32(0x7F, 0xD4, 0xE6, 255);
 
     bool held;
     int activePointer = int.MinValue;

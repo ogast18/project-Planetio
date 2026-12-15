@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,8 +9,8 @@ using UnityEngine.UI;
 public partial class MainMenu
 {
     const int LoadoutsTab = 3;
+    static readonly string NextOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(UIKit.Blue) + ">";   // the next value of a stat is cyan
     static readonly string[] HangarTabs = { "HULL", "TURRET", "BASE", "LOADOUTS" };
-    static readonly Color PanelColor = new Color(0.16f, 0.19f, 0.25f, 1f);
 
     int hangarTab;
     readonly ScriptableObject[] picked = new ScriptableObject[3];   // the tapped item per 3D tab (null = the equipped one)
@@ -47,7 +48,7 @@ public partial class MainMenu
         // Which loadout the previews and EQUIP use.
         Button prev = UIKit.NewButton(bar, "<", UIKit.Grey, 80f, 80f, 40);
         prev.onClick.AddListener(() => ChangeLoadout(-1));
-        UIKit.Size(UIKit.NewText(bar, "Loadout " + (Inventory.SelectedLoadout + 1), 30, TextAnchor.MiddleCenter).transform, 220f, -1f);
+        UIKit.Size(UIKit.NewText(bar, "Loadout " + (Inventory.SelectedLoadout + 1), 30, TextAnchor.MiddleCenter, UIKit.TextRole.Label).transform, 220f, -1f);
         Button next = UIKit.NewButton(bar, ">", UIKit.Grey, 80f, 80f, 40);
         next.onClick.AddListener(() => ChangeLoadout(1));
 
@@ -67,7 +68,9 @@ public partial class MainMenu
             var go = new GameObject("FireButton", typeof(RectTransform), typeof(Image), typeof(FireButton));
             go.transform.SetParent(pageRoot, false);
             UIKit.Anchor((RectTransform)go.transform, 0.82f, 0.42f, 0.95f, 0.56f);
-            Text label = UIKit.NewText(go.transform, "FIRE", 44, TextAnchor.MiddleCenter);
+            go.GetComponent<Image>().sprite = UIKit.ButtonSprite();
+            go.GetComponent<Image>().type = Image.Type.Sliced;
+            TextMeshProUGUI label = UIKit.NewText(go.transform, "FIRE", 44, TextAnchor.MiddleCenter, UIKit.TextRole.Label);
             UIKit.Anchor(label.rectTransform, 0f, 0f, 1f, 1f);
             fire = go.GetComponent<FireButton>();
         }
@@ -150,7 +153,7 @@ public partial class MainMenu
     void AddCell(RectTransform row, ScriptableObject item, bool isSelected)
     {
         Button cell = UIKit.NewButton(row, "", isSelected ? UIKit.Blue : UIKit.Grey, -1f, 170f, 26);
-        Text label = cell.GetComponentInChildren<Text>();
+        TMP_Text label = cell.GetComponentInChildren<TMP_Text>();
         UIKit.Anchor(label.rectTransform, 0f, 0f, 1f, 0.42f);
         label.text = item.name + "\n" + ItemState(item);
         cell.onClick.AddListener(() => { picked[hangarTab] = item; Rebuild(); });
@@ -171,12 +174,12 @@ public partial class MainMenu
         if (icon != null)
         {
             image.sprite = icon;
-            image.color = owned ? Color.white : new Color(0.45f, 0.45f, 0.45f, 1f);
+            image.color = owned ? Color.white : UIKit.TextDim;
         }
         else
         {
             image.color = Color.HSVToRGB((item.name[0] * 37 % 255) / 255f, 0.5f, owned ? 0.8f : 0.4f);
-            Text letter = UIKit.NewText(go.transform, char.ToUpper(item.name[0]).ToString(), letterSize, TextAnchor.MiddleCenter);
+            TextMeshProUGUI letter = UIKit.NewText(go.transform, char.ToUpper(item.name[0]).ToString(), letterSize, TextAnchor.MiddleCenter, UIKit.TextRole.Value);
             UIKit.Anchor(letter.rectTransform, 0f, 0f, 1f, 1f);
         }
         return image;
@@ -217,16 +220,19 @@ public partial class MainMenu
 
     void BuildDetails(ScriptableObject item)
     {
-        RectTransform panel = UIKit.NewPanel(pageRoot, "Details", PanelColor, true);
+        RectTransform panel = UIKit.NewGlassPanel(pageRoot, "Details", true);
         UIKit.Anchor(panel, 0.57f, 0.02f, 0.97f, 0.38f);
 
-        Text title = UIKit.NewText(panel, item.name + "   " + ItemState(item), 38);
+        TextMeshProUGUI title = UIKit.NewText(panel, item.name + "   " + ItemState(item), 40, TextAnchor.MiddleLeft, UIKit.TextRole.Value);
         UIKit.Anchor(title.rectTransform, 0.03f, 0.8f, 0.97f, 0.98f);
 
         int level = Progression.Level(item);
         AppendStats(item, level);
-        Text stats = UIKit.NewText(panel, sb.ToString(), 30, TextAnchor.UpperLeft);
-        UIKit.Anchor(stats.rectTransform, 0.03f, 0.24f, 0.97f, 0.8f);
+        // The stats scroll inside their own box, so a long list never runs under the buttons.
+        RectTransform statsList = UIKit.NewScrollList(panel, 0f);
+        UIKit.Anchor((RectTransform)statsList.parent, 0.03f, 0.24f, 0.97f, 0.8f);
+        TextMeshProUGUI stats = UIKit.NewText(statsList, sb.ToString(), 30, TextAnchor.UpperLeft);
+        stats.color = UIKit.TextSoft;
 
         RectTransform buttons = UIKit.NewHRow(panel, 80f);
         UIKit.Anchor(buttons, 0.03f, 0.03f, 0.97f, 0.22f);
@@ -236,7 +242,7 @@ public partial class MainMenu
         string label = action == Progression.Action.Build ? (isAttribute ? "UNLOCK" : "BUILD")
                      : action == Progression.Action.LevelUp ? "LEVEL UP"
                      : action == Progression.Action.TierUp ? "TIER UP" : "MAX";
-        Button act = UIKit.NewButton(buttons, label, UIKit.Blue, -1f, 80f, 32);
+        Button act = UIKit.NewButton(buttons, label, action == Progression.Action.TierUp ? UIKit.Amber : UIKit.Blue, -1f, 80f, 32);
         act.interactable = action != Progression.Action.Max;
         act.onClick.AddListener(() => OpenCraft(item, label));
 
@@ -258,7 +264,7 @@ public partial class MainMenu
         }
     }
 
-    // Fills sb with one line per stat: "HP 120 → 135" (only "HP 120" at max level, or when the item is not built:
+    // Fills sb with one line per stat: "HP 120 › 135" (only "HP 120" at max level, or when the item is not built:
     // then it shows what building gives, level 1).
     void AppendStats(ScriptableObject item, int level)
     {
@@ -310,7 +316,7 @@ public partial class MainMenu
     void Stat(string label, float now, float after, bool hasNext)
     {
         sb.Append(label).Append(' ').Append(now.ToString("0.#"));
-        if (hasNext && !Mathf.Approximately(now, after)) sb.Append(" → ").Append(after.ToString("0.#"));
+        if (hasNext && !Mathf.Approximately(now, after)) sb.Append(NextOpen).Append(" › ").Append(after.ToString("0.#")).Append("</color>");
         sb.Append('\n');
     }
 
@@ -329,10 +335,10 @@ public partial class MainMenu
         else
         {
             foreach (MaterialAmount m in amounts)
-                AddLine(body, Requirement(m.material.displayName, m.amount, Inventory.Count(m.material)));
+                AddRequirement(body, m.material.displayName, m.amount, Inventory.Count(m.material));
 
             Blueprint bp = action == Progression.Action.Build || action == Progression.Action.TierUp ? Progression.NextBlueprint(item, action) : null;
-            if (bp != null) AddLine(body, Requirement("Blueprint " + bp.DisplayName, 1, Inventory.Owns(bp) ? 1 : 0));
+            if (bp != null) AddRequirement(body, "Blueprint " + bp.DisplayName, 1, Inventory.Owns(bp) ? 1 : 0);
         }
 
         Button craft = UIKit.NewButton(footer, "CRAFT", UIKit.Green, -1f, 90f);
@@ -348,7 +354,8 @@ public partial class MainMenu
 
     static void AddLine(RectTransform body, string text)
     {
-        Text t = UIKit.NewText(body, text, 42, TextAnchor.MiddleCenter);
+        TextMeshProUGUI t = UIKit.NewText(body, text, 42, TextAnchor.MiddleCenter);
+        t.color = UIKit.TextSoft;
         UIKit.Size(t.transform, -1f, 70f);
     }
 
@@ -366,21 +373,21 @@ public partial class MainMenu
         {
             Inventory.LoadoutData lo = Inventory.Loadout(i);
             RectTransform row = UIKit.NewHRow(list, 100f);
-            UIKit.Size(UIKit.NewText(row, (i + 1).ToString(), 44, TextAnchor.MiddleCenter).transform, 60f, -1f);
+            UIKit.Size(UIKit.NewText(row, (i + 1).ToString(), 44, TextAnchor.MiddleCenter, UIKit.TextRole.Value).transform, 60f, -1f);
 
             Button hull = UIKit.NewButton(row, string.IsNullOrEmpty(lo.hull) ? "no hull" : lo.hull, UIKit.Blue, 300f, 100f, 30);
             hull.onClick.AddListener(() => CycleItem(lo, true));
             Button turret = UIKit.NewButton(row, string.IsNullOrEmpty(lo.turret) ? "no turret" : lo.turret, UIKit.Blue, 300f, 100f, 30);
             turret.onClick.AddListener(() => CycleItem(lo, false));
 
-            if (built.Count == 0) UIKit.Size(UIKit.NewText(row, "No attributes unlocked", 30, TextAnchor.MiddleCenter).transform, -1f, -1f, 1f);
+            if (built.Count == 0) UIKit.Size(UIKit.NewText(row, "No attributes unlocked", 30, TextAnchor.MiddleCenter, UIKit.TextRole.Label).transform, -1f, -1f, 1f);
             foreach (ScriptableObject attr in built)
             {
                 string id = attr.name;
                 Button b = UIKit.NewButton(row, id, lo.attributes.Contains(id) ? UIKit.Green : UIKit.Grey, -1f, 100f, 28);
                 b.onClick.AddListener(() => ToggleAttribute(lo, id));
             }
-            UIKit.Size(UIKit.NewText(row, lo.attributes.Count + "/" + slots, 32, TextAnchor.MiddleCenter).transform, 90f, -1f);
+            UIKit.Size(UIKit.NewText(row, lo.attributes.Count + "/" + slots, 32, TextAnchor.MiddleCenter, UIKit.TextRole.Value).transform, 90f, -1f);
         }
     }
 

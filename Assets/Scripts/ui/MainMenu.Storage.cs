@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,13 +7,11 @@ using UnityEngine.UI;
 public partial class MainMenu
 {
     static readonly string[] RarityNames = { "COMMON", "RARE", "EPIC" };
-    static readonly Color[] RarityColors = { new Color(0.75f, 0.75f, 0.78f), new Color(0.35f, 0.6f, 1f), new Color(0.75f, 0.4f, 1f) };
-    static readonly Color OwnedGreen = new Color(0.3f, 0.85f, 0.45f);
-    static readonly Color LockedGrey = new Color(0.55f, 0.55f, 0.6f);
+    static readonly Color[] RarityColors = { UIKit.Common, UIKit.Rare, UIKit.Epic };
 
     void BuildStorage()
     {
-        Text title = UIKit.NewText(pageRoot, "STORAGE", 64);
+        TextMeshProUGUI title = UIKit.NewText(pageRoot, "STORAGE", 64, TextAnchor.MiddleLeft, UIKit.TextRole.Title);
         UIKit.Anchor(title.rectTransform, 0.03f, 0.88f, 0.5f, 0.99f);
 
         Blueprint[] all = LootSettings.Instance.allBlueprints;
@@ -39,7 +38,7 @@ public partial class MainMenu
                 if (m == null || (int)m.rarity != r) continue;
                 if (row == null)
                 {
-                    Text header = UIKit.NewText(list, RarityNames[r], 36);
+                    TextMeshProUGUI header = UIKit.NewText(list, RarityNames[r], 36, TextAnchor.MiddleLeft, UIKit.TextRole.Label);
                     header.color = RarityColors[r];
                     UIKit.Size(header.transform, -1f, 50f);
                 }
@@ -70,17 +69,17 @@ public partial class MainMenu
     // A card: the material's colour as a square (the same colour as its pickup), the name, the count.
     static void AddMaterialCard(RectTransform row, LootMaterial m, Color rarityColor)
     {
-        RectTransform card = UIKit.NewPanel(row, m.displayName, UIKit.Dark);
+        RectTransform card = UIKit.NewGlassPanel(row, m.displayName);
         UIKit.Size(card, -1f, -1f, 1f);
 
         RectTransform swatch = UIKit.NewPanel(card, "Swatch", m.color);
         UIKit.Anchor(swatch, 0.05f, 0.2f, 0.22f, 0.8f);
 
-        Text name = UIKit.NewText(card, m.displayName, 34);
+        TextMeshProUGUI name = UIKit.NewText(card, m.displayName, 34, TextAnchor.MiddleLeft, UIKit.TextRole.Value);
         UIKit.Anchor(name.rectTransform, 0.27f, 0.5f, 0.97f, 0.92f);
         name.color = rarityColor;
 
-        Text count = UIKit.NewText(card, Inventory.Count(m).ToString(), 52);
+        TextMeshProUGUI count = UIKit.NewText(card, Inventory.Count(m).ToString(), 52, TextAnchor.MiddleLeft, UIKit.TextRole.Value);
         UIKit.Anchor(count.rectTransform, 0.27f, 0.08f, 0.97f, 0.55f);
     }
 
@@ -91,8 +90,8 @@ public partial class MainMenu
         RectTransform body = OpenPopup("Blueprints", true, out RectTransform footer);
         for (int tab = 0; tab < 3; tab++)
         {
-            Text header = UIKit.NewText(body, tab == 0 ? "HULLS" : tab == 1 ? "TURRETS" : "BASE", 36);
-            header.color = new Color(1f, 0.85f, 0.4f);
+            TextMeshProUGUI header = UIKit.NewText(body, tab == 0 ? "HULLS" : tab == 1 ? "TURRETS" : "BASE", 36, TextAnchor.MiddleLeft, UIKit.TextRole.Label);
+            header.color = UIKit.Amber;
             UIKit.Size(header.transform, -1f, 50f);
 
             foreach (ScriptableObject item in Progression.Items)
@@ -109,15 +108,17 @@ public partial class MainMenu
                 Image icon = AddIcon(row, item, any, 36);
                 UIKit.Size(icon.transform, 80f, -1f);
 
-                UIKit.Size(UIKit.NewText(row, item.name, 32).transform, -1f, -1f, 1f);
+                UIKit.Size(UIKit.NewText(row, item.name, 32, TextAnchor.MiddleLeft, UIKit.TextRole.Value).transform, -1f, -1f, 1f);
 
                 for (int tier = 1; tier <= 3; tier++)
                 {
                     Blueprint b = Progression.BlueprintFor(item, tier);
                     if (b == null) continue;
-                    RectTransform badge = UIKit.NewPanel(row, "T" + tier, Inventory.Owns(b) ? OwnedGreen : LockedGrey);
+                    bool have = Inventory.Owns(b);
+                    RectTransform badge = UIKit.NewPanel(row, "T" + tier, have ? UIKit.Green : UIKit.Grey);
                     UIKit.Size(badge, 90f, -1f);
-                    Text t = UIKit.NewText(badge, "T" + tier, 30, TextAnchor.MiddleCenter);
+                    TextMeshProUGUI t = UIKit.NewText(badge, "T" + tier, 30, TextAnchor.MiddleCenter, UIKit.TextRole.Label);
+                    t.color = have ? UIKit.Void : UIKit.Text;   // dark text on the light green badge
                     UIKit.Anchor(t.rectTransform, 0f, 0f, 1f, 1f);
                 }
             }

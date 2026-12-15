@@ -1,4 +1,5 @@
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -43,12 +44,11 @@ public class GameManager : MonoBehaviour
     Health vehicleHealth;
     bool hadBase, hadVehicle;
 
-    Text hudText;
+    TextMeshProUGUI hudText;
     GameObject endScreen;
-    Text endTitle, endSubtitle, endLoot;
+    TextMeshProUGUI endTitle, endSubtitle, endLoot;
     string endLootText;
     int lastRemaining = -2;
-    Font font;
 
     void Awake() { Instance = this; }
 
@@ -66,7 +66,6 @@ public class GameManager : MonoBehaviour
 
         Audio.PlayMusic(SoundBank.Instance.musicBattle);
 
-        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         BuildUI();
 
         // A new round starts with empty loot (statics survive a scene reload).
@@ -112,7 +111,9 @@ public class GameManager : MonoBehaviour
         }
 
         // Only rewrite the HUD text when the number changes.
-        int shown = (anyFinite && !anyEndless) ? remaining : -1;
+        // Hidden while the player is still choosing where the base lands (it would overlap the placement hint).
+        bool placing = BasePlacement.Instance != null && BasePlacement.Instance.IsPlacing;
+        int shown = (anyFinite && !anyEndless && !placing) ? remaining : -1;
         if (shown != lastRemaining)
         {
             lastRemaining = shown;
@@ -173,9 +174,7 @@ public class GameManager : MonoBehaviour
         endTitle.text = title;
         endSubtitle.text = subtitle;
         endLoot.text = endLootText;
-        endTitle.color = Current == State.Won ? new Color(0.45f, 1f, 0.55f)
-                       : Current == State.Retreated ? new Color(1f, 0.8f, 0.3f)
-                       : new Color(1f, 0.4f, 0.35f);
+        endTitle.color = Current == State.Won ? UIKit.Blue : Current == State.Retreated ? UIKit.Amber : UIKit.Red;
         endScreen.SetActive(true);
         Time.timeScale = 0f;     // freeze the game behind the screen
     }
@@ -224,68 +223,39 @@ public class GameManager : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         // Enemies-left counter at the top centre, inside the safe area (notches).
-        hudText = NewText("Hud", UIKit.NewSafeArea(canvasGo.transform), "", 44, TextAnchor.UpperCenter);
+        hudText = UIKit.NewText(UIKit.NewSafeArea(canvasGo.transform), "", 44, TextAnchor.UpperCenter, UIKit.TextRole.Label, false);
         var hudRt = hudText.rectTransform;
         hudRt.anchorMin = hudRt.anchorMax = hudRt.pivot = new Vector2(0.5f, 1f);
         hudRt.anchoredPosition = new Vector2(0f, -28f);
         hudRt.sizeDelta = new Vector2(800f, 70f);
 
-        // End screen: a dark full-screen panel (it also catches touches so the sticks can't be used behind it).
-        endScreen = new GameObject("EndScreen", typeof(RectTransform), typeof(Image));
-        endScreen.transform.SetParent(canvasGo.transform, false);
-        var panelRt = (RectTransform)endScreen.transform;
-        panelRt.anchorMin = Vector2.zero;
-        panelRt.anchorMax = Vector2.one;
-        panelRt.offsetMin = panelRt.offsetMax = Vector2.zero;
-        endScreen.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.7f);
+        // End screen: a dim full-screen panel (it also catches touches so the sticks can't be used behind it).
+        RectTransform panelRt = UIKit.NewPanel(canvasGo.transform, "EndScreen", UIKit.Dim, true);
+        endScreen = panelRt.gameObject;
 
-        // The dim panel stays full-screen; its texts and button go inside the safe area.
+        // The dim panel stays full-screen; the glass box with the texts and button goes inside the safe area.
         RectTransform endSafe = UIKit.NewSafeArea(endScreen.transform);
+        RectTransform endBox = UIKit.NewGlassPanel(endSafe, "Box", true);
+        SetCentered(endBox, Vector2.zero, new Vector2(1700f, 720f));
+        endBox.gameObject.AddComponent<UIAnim>();
 
-        endTitle = NewText("Title", endSafe, "", 120, TextAnchor.MiddleCenter);
+        endTitle = UIKit.NewText(endBox, "", 120, TextAnchor.MiddleCenter, UIKit.TextRole.Title, false);
         SetCentered(endTitle.rectTransform, new Vector2(0f, 140f), new Vector2(1400f, 170f));
 
-        endSubtitle = NewText("Subtitle", endSafe, "", 52, TextAnchor.MiddleCenter);
+        endSubtitle = UIKit.NewText(endBox, "", 52, TextAnchor.MiddleCenter, UIKit.TextRole.Body, false);
+        endSubtitle.color = UIKit.TextSoft;
         SetCentered(endSubtitle.rectTransform, new Vector2(0f, 20f), new Vector2(1400f, 90f));
 
-        endLoot = NewText("Loot", endSafe, "", 40, TextAnchor.MiddleCenter);
+        endLoot = UIKit.NewText(endBox, "", 40, TextAnchor.MiddleCenter, UIKit.TextRole.Value, false);
+        endLoot.color = UIKit.TextSoft;
         SetCentered(endLoot.rectTransform, new Vector2(0f, -45f), new Vector2(1600f, 70f));
 
         // Continue button.
-        var btnGo = new GameObject("ContinueButton", typeof(RectTransform), typeof(Image), typeof(Button));
-        btnGo.transform.SetParent(endSafe, false);
-        SetCentered((RectTransform)btnGo.transform, new Vector2(0f, -140f), new Vector2(420f, 120f));
-        var btnImage = btnGo.GetComponent<Image>();
-        btnImage.color = new Color(0.2f, 0.65f, 0.35f);
-        var button = btnGo.GetComponent<Button>();
-        button.targetGraphic = btnImage;
+        Button button = UIKit.NewButton(endBox, "CONTINUE", UIKit.Blue, 420f, 120f, 56);
+        SetCentered((RectTransform)button.transform, new Vector2(0f, -140f), new Vector2(420f, 120f));
         button.onClick.AddListener(Continue);
 
-        Text label = NewText("Label", btnGo.transform, "CONTINUE", 56, TextAnchor.MiddleCenter);
-        var labelRt = label.rectTransform;
-        labelRt.anchorMin = Vector2.zero;
-        labelRt.anchorMax = Vector2.one;
-        labelRt.offsetMin = labelRt.offsetMax = Vector2.zero;
-
         endScreen.SetActive(false);
-    }
-
-    Text NewText(string name, Transform parent, string content, int size, TextAnchor anchor)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(Text));
-        go.transform.SetParent(parent, false);
-
-        var t = go.GetComponent<Text>();
-        t.font = font;
-        t.fontSize = size;
-        t.fontStyle = FontStyle.Bold;
-        t.alignment = anchor;
-        t.horizontalOverflow = HorizontalWrapMode.Overflow;
-        t.verticalOverflow = VerticalWrapMode.Overflow;
-        t.color = Color.white;
-        t.text = content;
-        t.raycastTarget = false;
-        return t;
     }
 
     static void SetCentered(RectTransform rt, Vector2 position, Vector2 size)

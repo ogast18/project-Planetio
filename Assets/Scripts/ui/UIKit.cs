@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -5,21 +6,45 @@ using UnityEngine.UI;
 
 // Small helpers for UI built in code (used by the menu). Layout is done with anchors for the big regions
 // and layout groups for lists, so nothing has to be measured by hand. Everything here runs on actions only, never per frame.
+// Look: a calm holographic display. Dark glass panels, thin light lines, soft colours, nothing bright.
 public static class UIKit
 {
-    public static readonly Color Green = new Color(0.2f, 0.65f, 0.35f);
-    public static readonly Color Blue = new Color(0.25f, 0.45f, 0.8f);
-    public static readonly Color Grey = new Color(0.35f, 0.35f, 0.4f);
-    public static readonly Color Red = new Color(0.75f, 0.25f, 0.25f);
-    public static readonly Color Dark = new Color(0.12f, 0.14f, 0.18f, 1f);
+    // Palette. Names kept from the old UI: Green = success, Blue = holo cyan (selected / actionable),
+    // Grey = secondary button line, Red = danger, Dark = glass panel.
+    public static readonly Color Void = new Color32(0x0B, 0x11, 0x18, 255);          // full-screen backgrounds
+    public static readonly Color Dark = new Color32(0x12, 0x1C, 0x26, 209);          // glass panel, ~82% alpha
+    public static readonly Color Dim = new Color32(0x0B, 0x11, 0x18, 200);           // dimmer behind popups
+    public static readonly Color Line = new Color32(0x2E, 0x46, 0x56, 255);          // panel borders
+    public static readonly Color Grey = new Color32(0x3A, 0x55, 0x66, 255);          // secondary button line
+    public static readonly Color Blue = new Color32(0x7F, 0xD4, 0xE6, 255);          // holo cyan
+    public static readonly Color Amber = new Color32(0xE8, 0xB4, 0x6A, 255);         // boss, tier up, warnings
+    public static readonly Color Green = new Color32(0x8F, 0xD1, 0x9E, 255);         // success
+    public static readonly Color Red = new Color32(0xE5, 0x8A, 0x7E, 255);           // danger
+    public static readonly Color Text = new Color32(0xE6, 0xEE, 0xF2, 255);
+    public static readonly Color TextSoft = new Color32(0xC9, 0xD5, 0xDC, 255);      // body
+    public static readonly Color TextMuted = new Color32(0x9A, 0xAE, 0xBA, 255);     // secondary
+    public static readonly Color TextDim = new Color32(0x6F, 0x87, 0x96, 255);       // disabled
+    public static readonly Color Common = new Color32(0xB8, 0xC4, 0xCC, 255);
+    public static readonly Color Rare = new Color32(0x7F, 0xB8, 0xF0, 255);
+    public static readonly Color Epic = new Color32(0xC3, 0x9B, 0xE8, 255);
 
-    static Font font;
-    static Sprite gear;
+    // Title = light, big headings. Body = regular. Value = semi-bold numbers and item names.
+    // Label = condensed, UPPERCASE with wide spacing (section headers, buttons, HUD).
+    public enum TextRole { Body, Title, Value, Label }
+
+    static readonly string[] FontPaths =
+        { "Fonts/Barlow-Regular SDF", "Fonts/Barlow-Light SDF", "Fonts/Barlow-SemiBold SDF", "Fonts/BarlowCondensed-SemiBold SDF" };
+    static readonly TMP_FontAsset[] fonts = new TMP_FontAsset[4];
+    static Sprite gear, buttonSprite, panelSprite;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { font = null; gear = null; }
+    static void ResetStatics() { System.Array.Clear(fonts, 0, fonts.Length); gear = buttonSprite = panelSprite = null; }
 
-    static Font DefaultFont => font != null ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+    static TMP_FontAsset FontOf(TextRole role)
+    {
+        int i = (int)role;
+        return fonts[i] != null ? fonts[i] : (fonts[i] = Resources.Load<TMP_FontAsset>(FontPaths[i]));
+    }
 
     // An overlay canvas that scales with a 1920x1080 reference. Returns its root rect.
     public static RectTransform NewCanvas(string name, Transform parent, int sortingOrder)
@@ -60,35 +85,70 @@ public static class UIKit
         return rt;
     }
 
-    public static Text NewText(Transform parent, string content, int size, TextAnchor anchor = TextAnchor.MiddleLeft)
+    // The holographic panel: glass, thin border, corner brackets and faint scanlines, all in one sprite.
+    // The sprite carries its own colours, so the Image stays white.
+    public static RectTransform NewGlassPanel(Transform parent, string name, bool blocksClicks = false)
     {
-        var go = new GameObject("Text", typeof(RectTransform), typeof(Text));
+        RectTransform rt = NewPanel(parent, name, Color.white, blocksClicks);
+        var image = rt.GetComponent<Image>();
+        image.sprite = PanelSprite();
+        image.type = Image.Type.Tiled;
+        return rt;
+    }
+
+    public static TextMeshProUGUI NewText(Transform parent, string content, int size, TextAnchor anchor = TextAnchor.MiddleLeft,
+                                          TextRole role = TextRole.Body, bool wrap = true)
+    {
+        var go = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
         go.transform.SetParent(parent, false);
-        var t = go.GetComponent<Text>();
-        t.font = DefaultFont;
+        var t = go.GetComponent<TextMeshProUGUI>();
+        t.font = FontOf(role);
         t.fontSize = size;
-        t.fontStyle = FontStyle.Bold;
-        t.alignment = anchor;
-        t.horizontalOverflow = HorizontalWrapMode.Wrap;
-        t.verticalOverflow = VerticalWrapMode.Overflow;
-        t.color = Color.white;
+        t.alignment = ToAlignment(anchor);
+        t.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+        t.overflowMode = TextOverflowModes.Overflow;
+        t.color = Text;
+        if (role == TextRole.Label)
+        {
+            t.fontStyle = FontStyles.UpperCase;
+            t.characterSpacing = 8f;
+        }
         t.text = content;
         t.raycastTarget = false;
         return t;
     }
 
+    static TextAlignmentOptions ToAlignment(TextAnchor a)
+    {
+        switch (a)
+        {
+            case TextAnchor.UpperLeft: return TextAlignmentOptions.TopLeft;
+            case TextAnchor.UpperCenter: return TextAlignmentOptions.Top;
+            case TextAnchor.UpperRight: return TextAlignmentOptions.TopRight;
+            case TextAnchor.MiddleLeft: return TextAlignmentOptions.Left;
+            case TextAnchor.MiddleRight: return TextAlignmentOptions.Right;
+            case TextAnchor.LowerLeft: return TextAlignmentOptions.BottomLeft;
+            case TextAnchor.LowerCenter: return TextAlignmentOptions.Bottom;
+            case TextAnchor.LowerRight: return TextAlignmentOptions.BottomRight;
+            default: return TextAlignmentOptions.Center;
+        }
+    }
+
     // Width below 0 = shares the free width of its row. Only the button's own image takes clicks.
+    // Outline style: a thin border and a faint fill in the given colour, a light label.
     public static Button NewButton(Transform parent, string label, Color color, float width, float height, int fontSize = 34)
     {
-        var go = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button));
+        var go = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button), typeof(PressScale));
         go.transform.SetParent(parent, false);
         var image = go.GetComponent<Image>();
+        image.sprite = ButtonSprite();
+        image.type = Image.Type.Sliced;
         image.color = color;
         var button = go.GetComponent<Button>();
         button.targetGraphic = image;
         button.onClick.AddListener(PlayClick);
 
-        Text t = NewText(go.transform, label, fontSize, TextAnchor.MiddleCenter);
+        TextMeshProUGUI t = NewText(go.transform, label, fontSize, TextAnchor.MiddleCenter, TextRole.Label);
         Anchor(t.rectTransform, 0f, 0f, 1f, 1f);
         Size(go.transform, width, height, width < 0f ? 1f : 0f);
         return button;
@@ -96,7 +156,7 @@ public static class UIKit
 
     static void PlayClick() { Audio.PlayUI(SoundBank.Instance.uiClick); }
 
-    public static void SetLabel(Button b, string text) => b.GetComponentInChildren<Text>().text = text;
+    public static void SetLabel(Button b, string text) => b.GetComponentInChildren<TMP_Text>().text = text;
     public static void SetColor(Button b, Color c) => ((Image)b.targetGraphic).color = c;
 
     // A vertical list container that fills its parent. Children need a height (Size).
@@ -202,12 +262,62 @@ public static class UIKit
         return gear;
     }
 
+    // White 9-sliced outline: opaque 3 texel border, ~14% opaque centre. Tinted by the button colour.
+    // At 200 pixels per unit the border is 1.5 px on the 1920x1080 reference canvas. Never destroyed (lives as long as the app).
+    public static Sprite ButtonSprite()
+    {
+        if (buttonSprite != null) return buttonSprite;
+        const int size = 32, border = 3;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                bool edge = x < border || y < border || x >= size - border || y >= size - border;
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(edge ? 255 : 36));
+            }
+        buttonSprite = MakeSprite(pixels, size, 200f, border);
+        return buttonSprite;
+    }
+
+    // Glass panel for Image.Type.Tiled: glass fill with faint cyan scanlines (1 px every 4 px), a 1 px line on the edge
+    // and 12 px cyan corner brackets. The scanlines are in the centre texels, so they cost no extra draw or overdraw.
+    // Centre is 128 texels wide (a multiple of 4), so a big panel is only a few tiled quads.
+    static Sprite PanelSprite()
+    {
+        if (panelSprite != null) return panelSprite;
+        const int size = 152, border = 12, bracket = 2;
+        Color32 glass = Dark, line = Line, cyan = Blue;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int ex = Mathf.Min(x, size - 1 - x), ey = Mathf.Min(y, size - 1 - y);   // distance to the nearest edge on each axis
+                Color32 c = glass;
+                if (y % 4 == 0)   // 3.5% cyan over the glass
+                    c = new Color32((byte)(glass.r + (cyan.r - glass.r) * 0.035f), (byte)(glass.g + (cyan.g - glass.g) * 0.035f),
+                                    (byte)(glass.b + (cyan.b - glass.b) * 0.035f), glass.a);
+                if (ex == 0 || ey == 0) c = line;
+                if ((ey < bracket && ex < border) || (ex < bracket && ey < border)) { c = cyan; c.a = 220; }
+                pixels[y * size + x] = c;
+            }
+        panelSprite = MakeSprite(pixels, size, 100f, border);
+        return panelSprite;
+    }
+
+    static Sprite MakeSprite(Color32[] pixels, int size, float pixelsPerUnit, int border)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);   // no readable copy kept in memory
+        return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), pixelsPerUnit, 0, SpriteMeshType.FullRect,
+                             new Vector4(border, border, border, border));
+    }
+
     // The settings rows shared by the menu and the pause menu: Target FPS, Graphics, FPS counter.
     // refresh runs after a change, so the caller can rebuild its list with the new highlights.
     public static void AddSettingsRows(Transform body, System.Action refresh)
     {
-        Text fps = NewText(body, "Target FPS", 40, TextAnchor.MiddleCenter);
-        Size(fps.transform, -1f, 60f);
+        AddSectionTitle(body, "Target FPS");
         RectTransform row = NewHRow(body, 90f);
         foreach (int value in new[] { 60, 120 })
         {
@@ -216,8 +326,7 @@ public static class UIKit
             b.onClick.AddListener(() => { PerformanceSettings.TargetFps = v; refresh(); });
         }
 
-        Text graphics = NewText(body, "Graphics", 40, TextAnchor.MiddleCenter);
-        Size(graphics.transform, -1f, 60f);
+        AddSectionTitle(body, "Graphics");
         RectTransform gRow = NewHRow(body, 90f);
         string[] levels = { "LOW", "MEDIUM", "HIGH" };
         for (int i = 0; i < levels.Length; i++)
@@ -239,11 +348,19 @@ public static class UIKit
         vibrationToggle.onClick.AddListener(() => { Haptics.Enabled = !vibration; refresh(); });
     }
 
-    // One compact line: a label and OFF / 50% / 100%. The button closest to the saved volume is blue.
+    static void AddSectionTitle(Transform body, string title)
+    {
+        TextMeshProUGUI t = NewText(body, title, 36, TextAnchor.MiddleCenter, TextRole.Label);
+        t.color = TextMuted;
+        Size(t.transform, -1f, 60f);
+    }
+
+    // One compact line: a label and OFF / 50% / 100%. The button closest to the saved volume is cyan.
     static void AddVolumeRow(Transform body, string title, float current, System.Action<float> set, System.Action refresh)
     {
         RectTransform row = NewHRow(body, 64f);
-        Text label = NewText(row, title, 36, TextAnchor.MiddleLeft);
+        TextMeshProUGUI label = NewText(row, title, 32, TextAnchor.MiddleLeft, TextRole.Label);
+        label.color = TextMuted;
         Size(label.transform, 260f, 64f);
 
         string[] names = { "OFF", "50%", "100%" };

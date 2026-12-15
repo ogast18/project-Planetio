@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -42,7 +43,7 @@ public partial class MainMenu : MonoBehaviour
         if (menuCamera != null)
         {
             menuCamera.clearFlags = CameraClearFlags.SolidColor;
-            menuCamera.backgroundColor = UIKit.Dark;
+            menuCamera.backgroundColor = UIKit.Void;
         }
 
         canvasRoot = UIKit.NewCanvas("MenuUI", transform, 0);
@@ -96,13 +97,14 @@ public partial class MainMenu : MonoBehaviour
     RectTransform OpenPopup(string title, bool scroll, out RectTransform footer)
     {
         ClosePopup();
-        RectTransform dim = UIKit.NewPanel(canvasRoot, "Popup", new Color(0f, 0f, 0f, 0.75f), true);
+        RectTransform dim = UIKit.NewPanel(canvasRoot, "Popup", UIKit.Dim, true);
         popup = dim.gameObject;
 
-        RectTransform box = UIKit.NewPanel(dim, "Box", UIKit.Dark, true);
+        RectTransform box = UIKit.NewGlassPanel(dim, "Box", true);
         UIKit.Anchor(box, 0.2f, 0.1f, 0.8f, 0.9f);
+        box.gameObject.AddComponent<UIAnim>();
 
-        Text t = UIKit.NewText(box, title, 48, TextAnchor.MiddleCenter);
+        TextMeshProUGUI t = UIKit.NewText(box, title, 52, TextAnchor.MiddleCenter, UIKit.TextRole.Title);
         UIKit.Anchor(t.rectTransform, 0.03f, 0.86f, 0.97f, 0.98f);
 
         RectTransform body = scroll ? UIKit.NewScrollList(box) : UIKit.NewVList(box);
@@ -128,10 +130,16 @@ public partial class MainMenu : MonoBehaviour
         b.onClick.AddListener(ClosePopup);
     }
 
-    // "Scrap 10/100" in green when have >= need, red when not.
-    static string Requirement(string label, int need, int have)
+    // "Scrap   10/100" (have/need): the name in soft text, the amounts green when have >= need, coral when not.
+    static void AddRequirement(RectTransform body, string label, int need, int have)
     {
-        return "<color=" + (have >= need ? "#4CD964" : "#FF5A4F") + ">" + label + " " + have + "/" + need + "</color>";
+        RectTransform row = UIKit.NewHRow(body, 70f, 24f);
+        TextMeshProUGUI name = UIKit.NewText(row, label, 42, TextAnchor.MiddleRight);
+        name.color = UIKit.TextSoft;
+        UIKit.Size(name.transform, -1f, -1f, 1f);
+        TextMeshProUGUI amount = UIKit.NewText(row, have + "/" + need, 42, TextAnchor.MiddleLeft, UIKit.TextRole.Value);
+        amount.color = have >= need ? UIKit.Green : UIKit.Red;
+        UIKit.Size(amount.transform, -1f, -1f, 1f);
     }
 
     // "Scrap 3, Alloy 1" (suffix after each amount, e.g. "/h").

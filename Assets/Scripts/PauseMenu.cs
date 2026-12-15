@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,7 +17,7 @@ public class PauseMenu : MonoBehaviour
         RectTransform root = UIKit.NewCanvas("PauseCanvas", transform, 95);
         RectTransform safe = UIKit.NewSafeArea(root);   // keeps the gear off notches and rounded corners
 
-        Button gearButton = UIKit.NewButton(safe, "", new Color(0.75f, 0.75f, 0.8f), 110f, 110f);
+        Button gearButton = UIKit.NewButton(safe, "", UIKit.Blue, 110f, 110f);
         gear = gearButton.gameObject;
         var rt = (RectTransform)gear.transform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
@@ -24,14 +25,16 @@ public class PauseMenu : MonoBehaviour
         rt.sizeDelta = new Vector2(110f, 110f);
         var image = (Image)gearButton.targetGraphic;
         image.sprite = UIKit.GearSprite();
+        image.type = Image.Type.Simple;   // the button outline sprite is 9-sliced, the gear is not
         image.preserveAspect = true;
         gearButton.onClick.AddListener(Pause);
 
         // The dim layer takes every touch, so nothing behind the box (sticks, fire button) is used while paused.
-        RectTransform dim = UIKit.NewPanel(root, "PauseLayer", new Color(0f, 0f, 0f, 0.7f), true);
+        RectTransform dim = UIKit.NewPanel(root, "PauseLayer", UIKit.Dim, true);
         layer = dim.gameObject;
-        box = UIKit.NewPanel(dim, "Box", UIKit.Dark, true);
+        box = UIKit.NewGlassPanel(dim, "Box", true);
         UIKit.Anchor(box, 0.3f, 0.05f, 0.7f, 0.95f);
+        box.gameObject.AddComponent<UIAnim>();
         layer.SetActive(false);
 
         UIKit.EnsureEventSystem();
@@ -80,7 +83,7 @@ public class PauseMenu : MonoBehaviour
 
         RectTransform list = UIKit.NewVList(box, 14f);
         UIKit.Anchor(list, 0.05f, 0.03f, 0.95f, 0.97f);
-        Text title = UIKit.NewText(list, "PAUSED", 56, TextAnchor.MiddleCenter);
+        TextMeshProUGUI title = UIKit.NewText(list, "PAUSED", 60, TextAnchor.MiddleCenter, UIKit.TextRole.Title);
         UIKit.Size(title.transform, -1f, 90f);
         UIKit.AddSettingsRows(list, BuildBox);
         Button resume = UIKit.NewButton(list, "RESUME", UIKit.Green, -1f, 100f, 44);

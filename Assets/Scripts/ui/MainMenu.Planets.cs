@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -14,7 +15,8 @@ public partial class MainMenu
         if (all == null || all.Length == 0)
         {
             planetView.Hide();
-            Text none = UIKit.NewText(pageRoot, "No planet set up", 48, TextAnchor.MiddleCenter);
+            TextMeshProUGUI none = UIKit.NewText(pageRoot, "No planet set up", 48, TextAnchor.MiddleCenter);
+            none.color = UIKit.TextMuted;
             UIKit.Anchor(none.rectTransform, 0f, 0f, 1f, 1f);
             return;
         }
@@ -24,16 +26,17 @@ public partial class MainMenu
         if (planetView.Focus >= all.Length) planetView.Focus = -1;
         planetView.Show(area, all);
 
-        Button settings = UIKit.NewButton(pageRoot, "", Color.white, -1f, 0f);
+        Button settings = UIKit.NewButton(pageRoot, "", UIKit.Blue, -1f, 0f);
         UIKit.Anchor((RectTransform)settings.transform, 0.925f, 0.89f, 0.985f, 0.99f);
         var gear = (Image)settings.targetGraphic;
         gear.sprite = UIKit.GearSprite();
+        gear.type = Image.Type.Simple;   // the button outline sprite is 9-sliced, the gear is not
         gear.preserveAspect = true;
         settings.onClick.AddListener(OpenSettings);
 
         if (planetView.Focus < 0)
         {
-            Text hint = UIKit.NewText(pageRoot, "Tap a planet", 56);
+            TextMeshProUGUI hint = UIKit.NewText(pageRoot, "Tap a planet", 56, TextAnchor.MiddleLeft, UIKit.TextRole.Title);
             UIKit.Anchor(hint.rectTransform, 0.03f, 0.88f, 0.6f, 0.99f);
             return;
         }
@@ -44,15 +47,15 @@ public partial class MainMenu
         back.onClick.AddListener(() => { planetView.Focus = -1; planetView.SelectedLevel = -1; Rebuild(); });
 
         // Side panel: it takes the touches, so a tap on it never reaches the 3D view behind.
-        RectTransform panel = UIKit.NewPanel(pageRoot, "Side", PanelColor, true);
+        RectTransform panel = UIKit.NewGlassPanel(pageRoot, "Side", true);
         UIKit.Anchor(panel, 0.6f, 0.03f, 0.97f, 0.86f);
         RectTransform info = UIKit.NewVList(panel);
         UIKit.Anchor(info, 0.04f, 0.03f, 0.96f, 0.97f);
-        UIKit.NewText(info, planet.displayName, 52);
+        UIKit.NewText(info, planet.displayName, 56, TextAnchor.MiddleLeft, UIKit.TextRole.Title);
 
         if (planet.levels == null || planet.levels.Length == 0)
         {
-            UIKit.NewText(info, "No levels yet", 36);
+            UIKit.NewText(info, "No levels yet", 36).color = UIKit.TextMuted;
             return;
         }
 
@@ -64,37 +67,37 @@ public partial class MainMenu
 
         sb.Clear();
         sb.Append(sel + 1).Append("  ").Append(level.displayName).Append('\n').Append(done ? "Completed" : unlocked ? "Available" : "Locked");
-        UIKit.NewText(info, sb.ToString(), 40);
+        UIKit.NewText(info, sb.ToString(), 40, TextAnchor.MiddleLeft, UIKit.TextRole.Value);
 
         sb.Clear();
         sb.Append("Enemies: HP ×").Append(level.enemyHealthMultiplier.ToString("0.##"))
           .Append(", damage ×").Append(level.enemyDamageMultiplier.ToString("0.##"))
           .Append(", count ×").Append(level.enemyCountMultiplier.ToString("0.##"));
-        UIKit.NewText(info, sb.ToString(), 30);
+        UIKit.NewText(info, sb.ToString(), 30).color = UIKit.TextMuted;
 
         // Income.
         if (Inventory.IsCaptured(planet))
         {
-            Text captured = UIKit.NewText(info, "Captured", 40);
-            captured.color = new Color(0.45f, 1f, 0.55f);
+            TextMeshProUGUI captured = UIKit.NewText(info, "Captured", 40, TextAnchor.MiddleLeft, UIKit.TextRole.Label);
+            captured.color = UIKit.Green;
 
             sb.Clear();
             sb.Append("Income: ");
             AppendAmounts(sb, planet.incomePerHour ?? new MaterialAmount[0], "/h");
             sb.Append("\n(stores up to ").Append(planet.incomeCapHours).Append(" h)");
-            UIKit.NewText(info, sb.ToString(), 30);
+            UIKit.NewText(info, sb.ToString(), 30).color = UIKit.TextSoft;
 
             int hours = Campaign.PendingIncome(planet, amounts);
             sb.Clear();
             sb.Append("Ready: ");
             AppendAmounts(sb, amounts, "");
-            UIKit.NewText(info, sb.ToString(), 32);
+            UIKit.NewText(info, sb.ToString(), 32).color = UIKit.TextSoft;
 
             Button claim = UIKit.NewButton(info, "CLAIM", UIKit.Green, -1f, 80f, 40);
             claim.interactable = hours > 0;
             claim.onClick.AddListener(() => { Campaign.Claim(planet); Rebuild(); });
         }
-        else UIKit.NewText(info, "Win the last level to capture this planet. A captured planet makes materials for you every hour.", 28);
+        else UIKit.NewText(info, "Win the last level to capture this planet. A captured planet makes materials for you every hour.", 28).color = UIKit.TextMuted;
 
         // ATTACK.
         Button attack = UIKit.NewButton(info, "ATTACK", UIKit.Red, -1f, 100f, 52);
@@ -164,7 +167,8 @@ public partial class MainMenu
     void OpenResetConfirm()
     {
         RectTransform body = OpenPopup("Reset progress?", false, out RectTransform footer);
-        Text t = UIKit.NewText(body, "This deletes all materials, blueprints, upgrades and level progress. It cannot be undone.", 40, TextAnchor.MiddleCenter);
+        TextMeshProUGUI t = UIKit.NewText(body, "This deletes all materials, blueprints, upgrades and level progress. It cannot be undone.", 40, TextAnchor.MiddleCenter);
+        t.color = UIKit.TextSoft;
         UIKit.Size(t.transform, -1f, 200f);
 
         Button yes = UIKit.NewButton(footer, "YES, DELETE", UIKit.Red, -1f, 90f);
