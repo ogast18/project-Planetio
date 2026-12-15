@@ -330,13 +330,17 @@ public class EnemyController : MonoBehaviour
             pathIndex = 0;
         }
 
-        // A detonator beeps every attack interval while it chases the vehicle, as a warning.
+        // A detonator beeps while it chases the vehicle, as a warning: twice per attack interval at the edge of its chase
+        // range, and faster as it closes in, up to about 12 beeps a second right before it blows up.
+        // The beep rate follows the distance every step (not only at each beep), because the chase lasts only a
+        // second or two: a gap chosen when it was still far away would last until it explodes.
         if (chasing && s.attackType == EnemyStats.AttackType.Kamikaze)
         {
-            attackTimer -= dt;
+            float near = Mathf.Clamp01((dist - stopDistance) / Mathf.Max(0.1f, s.chaseRange - stopDistance));   // 0 = touching
+            attackTimer -= dt / Mathf.Lerp(0.08f, s.attackInterval * 0.5f, near);
             if (attackTimer <= 0f)
             {
-                attackTimer = s.attackInterval;
+                attackTimer = 1f;
                 Audio.Play(stats.attackSound, pos);
             }
         }

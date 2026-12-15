@@ -30,6 +30,10 @@ MonoBehaviour:
   projectileSpread: 5
   projectileSize: 1
   explosionRadius: 2.5
+  attackSound:
+  - {fileID: 8300000, guid: de4b7e87c06483c43af735efe72e0a86, type: 3}
+  deathSound:
+  - {fileID: 8300000, guid: 9f61a0d0c6097054481d20129e371d69, type: 3}
   materialDrops:
   - material: {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
     chance: 0.6
@@ -50,3 +54,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 8b580beb39c08994284975f81e53b1fd, type: 2}
   - {fileID: 11400000, guid: 2997c2263f5b6d54eb6a8b57bec7c4df, type: 2}
   - {fileID: 11400000, guid: d07cd18e951c5bf4b80b5db7f759eb1c, type: 2}
+  secondBlueprintChance: 0

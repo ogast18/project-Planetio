@@ -12,24 +12,35 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0863d9d13f01cf4891046e78b7c4cf5, type: 3}
   m_Name: SoundBank
   m_EditorClassIdentifier: Assembly-CSharp::SoundBank
-  explosion: []
+  explosion:
+  - {fileID: 8300000, guid: 9f61a0d0c6097054481d20129e371d69, type: 3}
   explosionSmall: []
-  bulletHitMetal: []
-  bulletHitFlesh: []
+  bulletHitMetal:
+  - {fileID: 8300000, guid: 3f29f0258f540f147b7d85cba8ab518c, type: 3}
+  bulletHitFlesh:
+  - {fileID: 8300000, guid: d76df6cd6f213724f806a53780de8c6d, type: 3}
   enemyDeathAlien: []
-  vehicleHit: []
-  baseHit: []
-  wallBreak: []
+  vehicleHit:
+  - {fileID: 8300000, guid: 9d161cf77c3be5047bd59e65b72c3c09, type: 3}
+  baseHit:
+  - {fileID: 8300000, guid: 9d161cf77c3be5047bd59e65b72c3c09, type: 3}
+  wallBreak:
+  - {fileID: 8300000, guid: 11f023fcb86859147b7590b58057106f, type: 3}
   hitVolume: 0.5
-  pickupMaterial: []
-  pickupBlueprint: []
+  pickupMaterial:
+  - {fileID: 8300000, guid: b4df12e7041c67044875e304ca389d67, type: 3}
+  pickupBlueprint:
+  - {fileID: 8300000, guid: 090f633b3bb1bde4cb5923dfe1bc3f9b, type: 3}
   uiClick:
   - {fileID: 8300000, guid: c9a90babc1c625c4dafda794789da1fe, type: 3}
-  waveStart: []
+  waveStart:
+  - {fileID: 8300000, guid: 2abf4b43b2caacc4da5130e3f066aec2, type: 3}
   victory: []
   defeat: []
   bossRoar: []
-  bossSlam: []
-  summon: []
+  bossSlam:
+  - {fileID: 8300000, guid: ac7a3d4ccda64cb468c0fe9185669291, type: 3}
+  summon:
+  - {fileID: 8300000, guid: 3b76b62141f8e9446a88a4643389df57, type: 3}
   musicMenu: {fileID: 0}
   musicBattle: {fileID: 0}
