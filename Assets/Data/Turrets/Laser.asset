@@ -85,6 +85,9 @@ MonoBehaviour:
   rampDecayTime: 1
   burnDamageFraction: 0.25
   burnDuration: 3
+  fireSound: []
+  fireLoop: {fileID: 8300000, guid: d18e8cf2946955f43aef85699377cc04, type: 3}
+  fireVolume: 0.4
   visualStages:
   - fromLevel: 1
     visualPrefab: {fileID: 147294137432025919, guid: c5d442d48c4f77c4180f912dcb6dd78c, type: 3}

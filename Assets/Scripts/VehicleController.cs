@@ -29,6 +29,7 @@ public class VehicleController : MonoBehaviour
     Rigidbody rb;
     Health health;
     HullStats.Resolved h;   // this frame's stats (level applied)
+    AudioSource engine;     // the hull's engine loop, if it has one
     float yaw;          // our own heading in degrees (0 = facing +Z). Collisions can't change it.
     bool reversing;
 
@@ -74,6 +75,27 @@ public class VehicleController : MonoBehaviour
     {
         RefreshStats();   // every frame, so changing the level or the asset in Play Mode is live
         ReadInput();
+
+        // Checked every frame because the hangar swaps hulls on this same vehicle.
+        AudioClip clip = stats != null ? stats.engineLoop : null;
+        if (engine == null && clip != null)
+        {
+            engine = gameObject.AddComponent<AudioSource>();
+            engine.loop = true;
+            engine.spatialBlend = 0f;   // 2D like every other sound: the camera is high above the action
+        }
+        if (engine != null && engine.clip != clip)
+        {
+            engine.clip = clip;
+            if (clip != null) engine.Play(); else engine.Stop();
+        }
+        if (engine != null && clip != null)
+        {
+            // Idle is a low, quiet rumble; full speed revs higher and louder.
+            float speed01 = h.maxSpeed > 0f ? Mathf.Clamp01(rb.linearVelocity.magnitude / h.maxSpeed) : 0f;
+            engine.pitch = Mathf.Lerp(0.8f, 1.25f, speed01);
+            engine.volume = stats.engineVolume * Mathf.Lerp(0.5f, 1f, speed01) * Audio.SfxVolume;
+        }
     }
 
     // Reads the stats for the current level and gives the Health its max health and armor.

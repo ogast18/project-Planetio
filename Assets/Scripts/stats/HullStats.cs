@@ -38,6 +38,11 @@ public class HullStats : ScriptableObject
     [Tooltip("X = level (1-30), Y = health multiplier (1 = base health)")]
     public AnimationCurve healthMultiplier = AnimationCurve.Linear(1, 1, MaxLevel, 3);
 
+    [Header("Sound")]
+    [Tooltip("Engine loop; its pitch and volume rise with speed. Empty = silent")]
+    public AudioClip engineLoop;
+    [Range(0f, 1f)] public float engineVolume = 0.35f;
+
     [Header("Milestones (cumulative)")]
     public Milestone[] milestones =
     {

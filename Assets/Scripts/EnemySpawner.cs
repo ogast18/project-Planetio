@@ -155,6 +155,26 @@ public class EnemySpawner : MonoBehaviour
         return last;   // only reached by rounding at the very end
     }
 
+    // Moves a spawn point out of the vehicle and the base. An enemy that appears inside the vehicle gets stuck in it,
+    // because its chase keeps pushing it back in faster than the physics can push the two apart.
+    public static Vector3 ClearOfPlayer(Vector3 pos, GameObject prefab)
+    {
+        float own = prefab.TryGetComponent(out Health ph) ? ph.radius : 0.6f;
+        foreach (Health h in Health.All)
+        {
+            if (h == null || h.team != Team.Player) continue;
+            Vector3 d = pos - h.transform.position;
+            d.y = 0f;
+            float clear = h.radius + own + 0.5f;
+            if (d.sqrMagnitude >= clear * clear) continue;
+            if (d.sqrMagnitude < 0.0001f) { Vector2 r = Random.insideUnitCircle.normalized; d = new Vector3(r.x, 0f, r.y); }
+            Vector3 p = h.transform.position + d.normalized * clear;
+            pos.x = p.x;
+            pos.z = p.z;
+        }
+        return pos;
+    }
+
     void Spawn()
     {
         GameObject prefab = PickPrefab();
@@ -169,7 +189,7 @@ public class EnemySpawner : MonoBehaviour
                                   prefab.transform.position.y,   // keep the height saved in the prefab
                                   p.position.z + offset.y);
 
-        GameObject enemy = GameObjectPool.Get(prefab, pos, Quaternion.identity);
+        GameObject enemy = GameObjectPool.Get(prefab, ClearOfPlayer(pos, prefab), Quaternion.identity);
 
         // Later waves are stronger.
         if (waveControlled)

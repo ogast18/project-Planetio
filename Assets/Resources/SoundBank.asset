@@ -23,7 +23,8 @@ MonoBehaviour:
   hitVolume: 0.5
   pickupMaterial: []
   pickupBlueprint: []
-  uiClick: []
+  uiClick:
+  - {fileID: 8300000, guid: c9a90babc1c625c4dafda794789da1fe, type: 3}
   waveStart: []
   victory: []
   defeat: []

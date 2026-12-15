@@ -50,6 +50,8 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  engineLoop: {fileID: 8300000, guid: 2a1f47562e4356a41a0f456ecfd4c3f3, type: 3}
+  engineVolume: 0.35
   milestones:
   - level: 10
     armorBonus: 5

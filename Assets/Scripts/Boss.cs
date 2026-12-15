@@ -247,7 +247,7 @@ public class Boss : MonoBehaviour
 
             Vector2 o = Random.insideUnitCircle * summonRadius;
             Vector3 pos = new Vector3(transform.position.x + o.x, prefab.transform.position.y, transform.position.z + o.y);
-            GameObject go = GameObjectPool.Get(prefab, pos, Quaternion.identity);
+            GameObject go = GameObjectPool.Get(prefab, EnemySpawner.ClearOfPlayer(pos, prefab), Quaternion.identity);
 
             if (go.TryGetComponent(out EnemyController ec)) ec.SetScaling(controller.healthMultiplier * summonHealthFactor, controller.damageMultiplier);
 
