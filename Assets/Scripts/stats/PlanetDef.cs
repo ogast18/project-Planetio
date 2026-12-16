@@ -8,7 +8,7 @@ public class PlanetDef : ScriptableObject
     [Tooltip("Key in the save file. Filled from the asset name; do not change it after release or saved progress is lost")]
     public string id;
     public string displayName;
-    [Tooltip("Tint of the planet sphere in the menu")]
+    [Tooltip("Menu: the glow of the planet's atmosphere. A planet without a ground material is also tinted with it")]
     public Color color = Color.white;
     [Header("Ground")]
     [Tooltip("Textured URP Lit material for the ground of this planet's levels and of the hangar stage. Empty = MapBuilder's plain colour")]

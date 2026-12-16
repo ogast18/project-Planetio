@@ -7,6 +7,8 @@ using UnityEngine.UI;
 // Overview: all planets side by side, turning slowly. Tap a planet and the camera glides to it, the planet turns its
 // front to the camera and its levels appear as small markers (grey = locked, orange = available, green = completed).
 // Tap a marker to select that level. The stage is switched off whole (no rendering, no scripts) when the page is not shown.
+// Look: each planet wears its ground material, with a soft glow of its colour behind it (the atmosphere),
+// in front of a field of stars. Glow and stars use the shared additive VfxParticle material: no extra assets.
 // The zoom state and the selected level live here, so they survive the page being rebuilt (CLAIM, Settings, ...).
 public class PlanetView : MonoBehaviour
 {
@@ -21,7 +23,16 @@ public class PlanetView : MonoBehaviour
     [SerializeField] float planetRadius = 2f;
     [SerializeField, Tooltip("Distance between two planet centres in the overview")] float planetSpacing = 7f;
     [SerializeField, Tooltip("Degrees per second a planet turns in the overview")] float spinSpeed = 6f;
+    [SerializeField, Tooltip("How many times the ground texture repeats around (x) and pole to pole (y)")] Vector2 surfaceTiling = new Vector2(3f, 1.5f);
+    [SerializeField, Tooltip("Size of the atmosphere glow compared with the planet")] float atmosphereScale = 3f;
+    [SerializeField, Range(0f, 1f)] float atmosphereStrength = 0.9f;
     [SerializeField, Tooltip("Degrees per second a planet turns its front to the camera when zoomed")] float faceSpeed = 180f;
+
+    [Header("Stars")]
+    [SerializeField] int starCount = 350;
+    [SerializeField, Tooltip("Width and height of the star field, in world units")] Vector2 starFieldSize = new Vector2(150f, 75f);
+    [SerializeField, Tooltip("How far behind the planets the stars are")] float starDistance = 40f;
+    [SerializeField] Vector2 starSizeRange = new Vector2(0.2f, 0.7f);
 
     [Header("Level markers")]
     [SerializeField] float markerSize = 0.4f;
@@ -60,6 +71,7 @@ public class PlanetView : MonoBehaviour
     bool[][] available;
     float[] spin;
     MaterialPropertyBlock block;   // made in Build: Unity forbids creating it in a field initializer
+    readonly System.Collections.Generic.List<Object> owned = new System.Collections.Generic.List<Object>();   // runtime materials and the star mesh
 
     RectTransform viewArea;
     readonly Vector3[] corners = new Vector3[4];
@@ -123,6 +135,7 @@ public class PlanetView : MonoBehaviour
 
         planets = list;
         Material mat = FindMaterial();
+        Material glow = Resources.Load<Material>("VfxParticle");   // additive, soft round texture
         block = new MaterialPropertyBlock();
 
         stage = new GameObject("PlanetStage");
@@ -139,9 +152,33 @@ public class PlanetView : MonoBehaviour
             roots[p].localPosition = new Vector3((p - (n - 1) * 0.5f) * planetSpacing, 0f, 0f);
 
             // The body is scaled, so the markers are not its children (they would be squashed with it).
-            Renderer body = NewSphere("Body", roots[p], mat, list[p].color);
+            Material surface = list[p].groundMaterial;
+            if (surface != null)
+            {
+                surface = new Material(surface) { mainTextureScale = surfaceTiling };
+                owned.Add(surface);
+            }
+            Renderer body = NewSphere("Body", roots[p], surface != null ? surface : mat, surface != null ? Color.white : list[p].color);
             body.transform.localScale = Vector3.one * (planetRadius * 2f);
             bodies[p] = body.transform;
+
+            // The atmosphere: a soft additive disc just behind the planet, so only its rim shows around the edge.
+            // A child of the stage, not of the spinning root, so it always faces the camera (which never rotates).
+            if (glow != null)
+            {
+                GameObject halo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                halo.name = "Atmosphere" + p;
+                Destroy(halo.GetComponent<Collider>());   // taps must reach the planet
+                halo.transform.SetParent(stage.transform, false);
+                halo.transform.localPosition = roots[p].localPosition + new Vector3(0f, 0f, planetRadius);
+                halo.transform.localScale = Vector3.one * (planetRadius * 2f * atmosphereScale);
+                Renderer hr = halo.GetComponent<Renderer>();
+                hr.sharedMaterial = glow;
+                hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                hr.receiveShadows = false;
+                Color c = list[p].color;
+                Tint(hr, new Color(c.r, c.g, c.b, atmosphereStrength));
+            }
 
             markerRoots[p] = new GameObject("Markers").transform;
             markerRoots[p].SetParent(roots[p], false);
@@ -157,6 +194,8 @@ public class PlanetView : MonoBehaviour
             }
         }
 
+        if (glow != null) BuildStars(glow);
+
         var camGo = new GameObject("PlanetCamera");
         camGo.transform.SetParent(stage.transform, false);
         camTransform = camGo.transform;
@@ -169,6 +208,54 @@ public class PlanetView : MonoBehaviour
         cam.farClipPlane = 100f;
         cam.enabled = false;                              // until the view rect is known
         return true;
+    }
+
+    // One mesh of small camera-facing quads, built once with a fixed seed (the same sky every time): one draw call.
+    // The camera moves but never turns, so the quads always face it, and the distance gives a little parallax.
+    void BuildStars(Material glow)
+    {
+        int n = Mathf.Max(0, starCount);
+        var verts = new Vector3[n * 4];
+        var uvs = new Vector2[n * 4];
+        var colors = new Color32[n * 4];
+        var tris = new int[n * 6];
+        var rng = new System.Random(7);
+        for (int i = 0; i < n; i++)
+        {
+            float x = ((float)rng.NextDouble() - 0.5f) * starFieldSize.x;
+            float y = ((float)rng.NextDouble() - 0.5f) * starFieldSize.y;
+            float h = Mathf.Lerp(starSizeRange.x, starSizeRange.y, (float)(rng.NextDouble() * rng.NextDouble())) * 0.5f;   // mostly small
+            float b = Mathf.Lerp(0.35f, 1f, (float)rng.NextDouble());
+            double tint = rng.NextDouble();   // most stars white, some a little blue or warm
+            Color c = tint < 0.15 ? new Color(0.75f, 0.85f, 1f) : tint < 0.25 ? new Color(1f, 0.85f, 0.65f) : Color.white;
+            Color32 col = new Color(c.r * b, c.g * b, c.b * b, 1f);
+            int v = i * 4;
+            verts[v] = new Vector3(x - h, y - h, 0f); verts[v + 1] = new Vector3(x - h, y + h, 0f);
+            verts[v + 2] = new Vector3(x + h, y + h, 0f); verts[v + 3] = new Vector3(x + h, y - h, 0f);
+            uvs[v] = new Vector2(0f, 0f); uvs[v + 1] = new Vector2(0f, 1f); uvs[v + 2] = new Vector2(1f, 1f); uvs[v + 3] = new Vector2(1f, 0f);
+            colors[v] = colors[v + 1] = colors[v + 2] = colors[v + 3] = col;
+            int t = i * 6;
+            tris[t] = v; tris[t + 1] = v + 1; tris[t + 2] = v + 2; tris[t + 3] = v; tris[t + 4] = v + 2; tris[t + 5] = v + 3;
+        }
+        var mesh = new Mesh { name = "Stars" };
+        mesh.vertices = verts; mesh.uv = uvs; mesh.colors32 = colors; mesh.triangles = tris;
+        mesh.RecalculateBounds();
+        owned.Add(mesh);
+
+        var go = new GameObject("Stars", typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(stage.transform, false);
+        go.transform.localPosition = new Vector3(0f, 0f, starDistance);
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = glow;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+    }
+
+    void OnDestroy()
+    {
+        for (int i = 0; i < owned.Count; i++) if (owned[i] != null) Destroy(owned[i]);
+        owned.Clear();
     }
 
     // The assigned material, else the render pipeline's default (editor only), like MapBuilder does.
