@@ -164,6 +164,19 @@ public class GameManager : MonoBehaviour
         if (Current == State.Playing) End(State.Retreated, retreatTitle, retreatText);
     }
 
+    // Leave from the pause box, straight to the menu. Between waves it is a normal retreat (all loot kept). During a wave it
+    // counts as a loss (half the materials, no blueprints), so quitting just before dying pays no better than dying.
+    public void Abandon()
+    {
+        if (Current != State.Playing) return;
+        bool keepAll = AbandonKeepsAll;
+        Current = keepAll ? State.Retreated : State.Lost;
+        RoundLoot.Commit(keepAll);
+        Continue();
+    }
+
+    public static bool AbandonKeepsAll => WaveManager.Instance != null && WaveManager.Instance.IsBreak;
+
     void End(State result, string title, string subtitle)
     {
         Current = result;
@@ -204,7 +217,7 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
-    void Continue()
+    public void Continue()
     {
         Audio.PlayUI(SoundBank.Instance.uiClick);
         string menu = LootSettings.Instance.menuScene;

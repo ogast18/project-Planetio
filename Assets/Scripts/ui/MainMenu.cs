@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // The main menu. Put it on one empty object in the Menu scene (with a camera and a light); it builds its own UI.
 // Three bottom tabs: HANGAR, PLANETS (default), STORAGE. Each page lives in its own part of this class
 // (MainMenu.Planets.cs, MainMenu.Hangar.cs, MainMenu.Storage.cs) so a later step can replace one page's body.
 // A page is rebuilt from scratch on every action or tab change, never per frame.
+// The Android Back button (Escape) steps back: popup, zoomed planet, other tab, then asks to quit.
 public partial class MainMenu : MonoBehaviour
 {
     const int PageHangar = 0, PagePlanets = 1, PageStorage = 2;
@@ -63,6 +65,34 @@ public partial class MainMenu : MonoBehaviour
         UIKit.Anchor(pageRoot, 0f, 0.11f, 1f, 1f);
 
         Show(PagePlanets);
+    }
+
+    void Update()
+    {
+        // The Input System reports the Android Back button as Escape.
+        Keyboard kb = Keyboard.current;
+        if (kb != null && kb.escapeKey.wasPressedThisFrame) Back();
+    }
+
+    void Back()
+    {
+        if (popup != null) ClosePopup();
+        else if (page != PagePlanets) Show(PagePlanets);
+        else if (planetView.Focus >= 0)
+        {
+            planetView.Focus = -1;
+            planetView.SelectedLevel = -1;
+            Rebuild();
+        }
+        else OpenQuitConfirm();
+    }
+
+    void OpenQuitConfirm()
+    {
+        OpenPopup("Quit game?", false, out RectTransform footer);
+        AddClose(footer, "CANCEL");
+        Button quit = UIKit.NewButton(footer, "QUIT", UIKit.Red, -1f, 90f);
+        quit.onClick.AddListener(Application.Quit);   // Inventory saves on every change, so nothing is lost
     }
 
     void Show(int newPage)
