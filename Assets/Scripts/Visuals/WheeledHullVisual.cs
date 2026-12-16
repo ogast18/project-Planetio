@@ -21,6 +21,10 @@ public class WheeledHullVisual : HullVisual
     [SerializeField] Transform[] wheels;
     [SerializeField] float wheelRadius = 0.42f;
     [SerializeField] bool invertSpin;
+    [Tooltip("Width of the mark each wheel leaves on the ground, in the model's own metres")]
+    [SerializeField] float wheelMarkWidth = 0.8f;
+    [Tooltip("Length of one tread pattern repeat on the ground, in the model's own metres")]
+    [SerializeField] float wheelMarkTile = 1f;
 
     [Header("Debug")]
     [Tooltip("Ignores the driving and turns the front wheels by the angle below, to check that the wheels can steer at all")]
@@ -45,8 +49,9 @@ public class WheeledHullVisual : HullVisual
         // expressed in the space of each part's parent.
         Vector3 up = Root.up, right = Root.right;
 
-        CheckPivot(steerPivotLeft, "Steer Pivot Left");
-        CheckPivot(steerPivotRight, "Steer Pivot Right");
+        // A pivot outside this model (e.g. one dragged from the .fbx asset) must not be turned: that would change the asset.
+        if (!CheckPivot(steerPivotLeft, "Steer Pivot Left")) steerPivotLeft = null;
+        if (!CheckPivot(steerPivotRight, "Steer Pivot Right")) steerPivotRight = null;
         if (steerPivotLeft) { leftStart = steerPivotLeft.localRotation; leftAxis = AxisInParent(steerPivotLeft, up); }
         if (steerPivotRight) { rightStart = steerPivotRight.localRotation; rightAxis = AxisInParent(steerPivotRight, up); }
 
@@ -62,6 +67,12 @@ public class WheeledHullVisual : HullVisual
             wheelAxis[i] = AxisInParent(wheels[i], right);
         }
         ready = true;
+
+        // One mark under every wheel, in vehicle space and world metres.
+        var points = new System.Collections.Generic.List<Vector3>(n);
+        for (int i = 0; i < n; i++)
+            if (wheels[i]) points.Add(Vector3.Scale(Root.InverseTransformPoint(wheels[i].position), Root.lossyScale));
+        if (points.Count > 0) GroundMarks.AddTrails(this, Root, points.ToArray(), wheelMarkWidth * Scale, "TyreMark", wheelMarkTile * Scale);
     }
 
     bool CheckPivot(Transform pivot, string label)

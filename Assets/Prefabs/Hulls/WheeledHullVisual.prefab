@@ -62,7 +62,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 7b32d5991ed540d4d8912712c48b2bce, type: 3}
       propertyPath: m_Name
-      value: BasicHull
+      value: WheeledHullVisual
       objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 5866666021909216657, guid: 7b32d5991ed540d4d8912712c48b2bce, type: 3}
@@ -73,6 +73,16 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 7471120837506859731}
   m_SourcePrefab: {fileID: 100100000, guid: 7b32d5991ed540d4d8912712c48b2bce, type: 3}
+--- !u!4 &346718067961605221 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -3706124263101101623, guid: 7b32d5991ed540d4d8912712c48b2bce, type: 3}
+  m_PrefabInstance: {fileID: 5214879887124899244}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1263242126658255872 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6474216546862274988, guid: 7b32d5991ed540d4d8912712c48b2bce, type: 3}
+  m_PrefabInstance: {fileID: 5214879887124899244}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1894855311291778307 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5914661712164266159, guid: 7b32d5991ed540d4d8912712c48b2bce, type: 3}
@@ -108,13 +118,13 @@ MonoBehaviour:
   turretMount: {fileID: 7158886304414805315}
   muzzle: {fileID: 3201819122184788734}
   placeholderTurret: {fileID: 6190109315270906259}
-  steerPivotLeft: {fileID: 6474216546862274988, guid: 7b32d5991ed540d4d8912712c48b2bce, type: 3}
-  steerPivotRight: {fileID: -3706124263101101623, guid: 7b32d5991ed540d4d8912712c48b2bce, type: 3}
+  modelYaw: 180
+  steerPivotLeft: {fileID: 1263242126658255872}
+  steerPivotRight: {fileID: 346718067961605221}
   wheelBase: 2.3
   maxSteerAngle: 25
   steerSpeed: 240
   minSteerSpeed: 0.3
-  steerAxis: {x: 0, y: 1, z: 0}
   invertSteer: 0
   wheels:
   - {fileID: 5210857644100789000}
@@ -122,8 +132,11 @@ MonoBehaviour:
   - {fileID: 1894855311291778307}
   - {fileID: 3903731494416141962}
   wheelRadius: 0.42
-  spinAxis: {x: 1, y: 0, z: 0}
   invertSpin: 0
+  wheelMarkWidth: 0.8
+  useTestSteer: 0
+  testSteerAngle: 0
+  debugLog: 0
 --- !u!4 &5210857644100789000 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -9219335953248090460, guid: 7b32d5991ed540d4d8912712c48b2bce, type: 3}

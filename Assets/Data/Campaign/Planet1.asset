@@ -18,6 +18,7 @@ MonoBehaviour:
   groundMaterial: {fileID: 2100000, guid: cd840e461cbfd5f41b8e36ccc25f86ae, type: 2}
   groundTileSize: 8
   groundColor: {r: 0.7016623, g: 0.5931498, b: 0.44519964, a: 1}
+  wallMaterial: {fileID: 2100000, guid: 8296391a66ea3dc46a1d2e4fdee95e54, type: 2}
   levels:
   - {fileID: 11400000, guid: a944b265046179249a40d6f861159fc9, type: 2}
   - {fileID: 11400000, guid: 8829a752d261ddb448a2e4c2a2ab6bec, type: 2}

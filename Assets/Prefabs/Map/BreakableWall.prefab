@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 6532263335923715320}
   - component: {fileID: 5746581341380208002}
   - component: {fileID: 7280684209351824035}
+  - component: {fileID: 2303661525605096586}
   m_Layer: 0
   m_Name: BreakableWall
   m_TagString: Untagged
@@ -130,6 +131,7 @@ MonoBehaviour:
   maxHealth: 50
   armorPercent: 0
   radius: 1
+  blocksFriendlyShots: 0
   showBar: 1
   barOffset: 40
   barWidth: 60
@@ -150,3 +152,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 10b6bcf171b55d248abf8df783d82c2a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BreakableWall
+--- !u!114 &2303661525605096586
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6543291992407061127}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f92c7119e774b1f4693c4768f32e54c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WorldUV
+  tileSize: 2.5

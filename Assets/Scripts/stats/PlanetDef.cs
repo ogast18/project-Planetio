@@ -17,6 +17,8 @@ public class PlanetDef : ScriptableObject
     public float groundTileSize = 8f;
     [Tooltip("Average colour of the ground: tints track marks, wheel marks and the flying hull's dust")]
     public Color groundColor = new Color(0.62f, 0.52f, 0.38f);
+    [Tooltip("Border wall around the map (textured URP Lit). Empty = the plain coloured border")]
+    public Material wallMaterial;
 
     [Tooltip("In play order. Level n unlocks when level n-1 is won")]
     public LevelDef[] levels;

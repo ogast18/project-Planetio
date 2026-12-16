@@ -25,6 +25,8 @@ public class MapBuilder : MonoBehaviour
     public Vector2 Size => size;
 
     Material groundMat, gridMat, borderMat;
+    bool wallTextured;
+    readonly System.Collections.Generic.List<Mesh> wallMeshes = new System.Collections.Generic.List<Mesh>();
 
     void Awake()
     {
@@ -38,7 +40,8 @@ public class MapBuilder : MonoBehaviour
             groundMat.mainTextureScale = size / planet.groundTileSize;   // one tile per groundTileSize units
         }
         else groundMat = MakeMat(baseMat, groundColor);
-        borderMat = MakeMat(baseMat, borderColor);
+        wallTextured = planet != null && planet.wallMaterial != null;
+        borderMat = wallTextured ? new Material(planet.wallMaterial) : MakeMat(baseMat, borderColor);
 
         BuildGround();
         if (!textured)
@@ -114,10 +117,26 @@ public class MapBuilder : MonoBehaviour
         float halfH = size.y * 0.5f;
 
         // The front and back walls are longer so the corners are covered.
-        MakeBox("WallFront", new Vector3(0f, h * 0.5f,  halfH + t * 0.5f), new Vector3(size.x + 2f * t, h, t), borderMat, true);
-        MakeBox("WallBack",  new Vector3(0f, h * 0.5f, -halfH - t * 0.5f), new Vector3(size.x + 2f * t, h, t), borderMat, true);
-        MakeBox("WallLeft",  new Vector3(-halfW - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, size.y), borderMat, true);
-        MakeBox("WallRight", new Vector3( halfW + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, size.y), borderMat, true);
+        GameObject[] walls =
+        {
+            MakeBox("WallFront", new Vector3(0f, h * 0.5f,  halfH + t * 0.5f), new Vector3(size.x + 2f * t, h, t), borderMat, true),
+            MakeBox("WallBack",  new Vector3(0f, h * 0.5f, -halfH - t * 0.5f), new Vector3(size.x + 2f * t, h, t), borderMat, true),
+            MakeBox("WallLeft",  new Vector3(-halfW - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, size.y), borderMat, true),
+            MakeBox("WallRight", new Vector3( halfW + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, size.y), borderMat, true),
+        };
+
+        // A textured wall gets UVs in metres, or the texture would stretch along the long walls.
+        if (wallTextured)
+            foreach (GameObject w in walls)
+                wallMeshes.Add(WorldUV.Apply(w.GetComponent<MeshFilter>(), 2f));
+    }
+
+    void OnDestroy()
+    {
+        foreach (Mesh m in wallMeshes) if (m != null) Destroy(m);
+        if (groundMat) Destroy(groundMat);
+        if (gridMat) Destroy(gridMat);
+        if (borderMat) Destroy(borderMat);
     }
 
     Material MakeMat(Material baseMat, Color color)

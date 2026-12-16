@@ -58,6 +58,10 @@ public class FlyingHullVisual : HullVisual
     [SerializeField] Color flameMidColor = new Color(1f, 0.45f, 0.1f);
     [SerializeField] Color flameEndColor = new Color(0.8f, 0.15f, 0.05f);
 
+    [Header("Ground dust")]
+    [Tooltip("Radius of the dust cloud under the hull, in the model's own metres")]
+    [SerializeField] float dustRadius = 1f;
+
     [Header("Debug")]
     [Tooltip("Ignores the stick and turns the thrusters by the angle below, to check that they swivel. Use it in Play Mode")]
     [SerializeField] bool useTestThrusterAngle;
@@ -130,6 +134,8 @@ public class FlyingHullVisual : HullVisual
             fanStart[i] = fans[i].localRotation;
             fanAxis[i] = ParentSpaceAxis(fans[i], Root.up);
         }
+
+        GroundMarks.AddDust(this, Root, dustRadius * Scale);
     }
 
     // Puts each flame exactly on its exhaust point, pointing out of the nozzle, and (optionally) gives it a thick,

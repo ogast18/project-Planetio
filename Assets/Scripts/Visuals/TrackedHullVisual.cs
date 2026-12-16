@@ -16,6 +16,10 @@ public class TrackedHullVisual : HullVisual
     [Tooltip("Tick this if the tracks move the wrong way")]
     [SerializeField] bool invertScroll;
     [SerializeField] string textureProperty = "_BaseMap";   // URP Lit; use _MainTex for Built-in
+    [Tooltip("Width of the mark each track leaves on the ground, in the model's own metres")]
+    [SerializeField] float trackMarkWidth = 1.2f;
+    [Tooltip("Length of one tread pattern repeat on the ground, in the model's own metres")]
+    [SerializeField] float trackMarkTile = 0.8f;
 
     [Header("Wheels and gears (spin with their own track)")]
     [SerializeField] Transform[] leftWheels;
@@ -61,6 +65,32 @@ public class TrackedHullVisual : HullVisual
         string report = $"TrackedHullVisual: found {tracks}/2 tracks and {leftWheels.Length}+{rightWheels.Length} wheels (the TankHull model has 6+6).";
         if (tracks < 2 || leftWheels.Length == 0 || rightWheels.Length == 0) Debug.LogWarning(report, this);
         else Debug.Log(report, this);
+
+        // Marks start at the rear end of each track and are drawn along the ground as the tank drives away.
+        var points = new[] { TrackPoint(leftTrack, -1f), TrackPoint(rightTrack, 1f) };
+        GroundMarks.AddTrails(this, Root, points, trackMarkWidth * Scale, "TrackMark", trackMarkTile * Scale);
+    }
+
+    // Track centre x and rear z (smallest z, forward is +z) in vehicle space, world metres.
+    // Falls back to the configured half width and z = 0 when the track or its mesh is missing.
+    Vector3 TrackPoint(Renderer track, float side)
+    {
+        if (!track) return new Vector3(side * trackHalfWidth * Scale, 0f, 0f);
+        Vector3 scale = Root.lossyScale;
+        float x = Root.InverseTransformPoint(track.bounds.center).x * scale.x;
+        Mesh mesh = track is SkinnedMeshRenderer skinned ? skinned.sharedMesh : track.GetComponent<MeshFilter>()?.sharedMesh;
+        float z = 0f;
+        if (mesh)
+        {
+            z = float.MaxValue;
+            Vector3 c = mesh.bounds.center, e = mesh.bounds.extents;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = c + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z);
+                z = Mathf.Min(z, Root.InverseTransformPoint(track.transform.TransformPoint(corner)).z * scale.z);
+            }
+        }
+        return new Vector3(x, 0f, z);
     }
 
     // Rest pose of each wheel, and the vehicle's right direction (the axle) in the wheel's parent space,

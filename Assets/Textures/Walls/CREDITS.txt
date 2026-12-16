@@ -1,0 +1,2 @@
+Rock_Color.jpg / Rock_Normal.jpg: "Rock 051" by ambientCG (https://ambientcg.com/view?id=Rock051), CC0 1.0.
+Bricks_Color.jpg / Bricks_Normal.jpg: "Bricks 108 A" by ambientCG (https://ambientcg.com/view?id=Bricks108A), CC0 1.0.
