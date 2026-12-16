@@ -37,6 +37,7 @@ public class VehicleController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         health = GetComponent<Health>();
+        DamageSmoke.Attach(health, 1f);
         if (health != null) health.Damaged += OnDamaged;
 
         // Set here so you don't have to configure the Rigidbody by hand.

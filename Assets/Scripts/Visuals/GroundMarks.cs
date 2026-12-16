@@ -19,11 +19,11 @@ public class GroundMarks : MonoBehaviour
 
     [Header("Dust (flying hull)")]
     [Tooltip("How visible the dust is")]
-    [SerializeField, Range(0f, 1f)] float dustAlpha = 0.35f;
+    [SerializeField, Range(0f, 1f)] float dustAlpha = 0.85f;
     [Tooltip("Dust per second when hovering")]
-    [SerializeField] float dustIdleRate = 3f;
+    [SerializeField] float dustIdleRate = 20f;
     [Tooltip("Dust per second at full speed")]
-    [SerializeField] float dustMoveRate = 16f;
+    [SerializeField] float dustMoveRate = 40f;
     [Tooltip("Speed (m/s) that counts as full speed for the dust")]
     [SerializeField] float dustFullSpeed = 6f;
 
@@ -107,11 +107,12 @@ public class GroundMarks : MonoBehaviour
         main.playOnAwake = true;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.scalingMode = ParticleSystemScalingMode.Local;   // the hull model is scaled; radius is already in metres
-        main.maxParticles = 24;
-        main.startLifetime = 0.9f;
-        main.startSize = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.2f);
+        main.maxParticles = 48;
+        main.startLifetime = 1.2f;
+        main.startSize = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1f, 2.5f);
         main.gravityModifier = 0f;
+        c = Color.Lerp(c, Color.white, 0.6f);    // paler than the ground, so the dust reads against the sand it comes from
         main.startColor = new Color(c.r, c.g, c.b, marks.dustAlpha);
 
         var emission = ps.emission;
@@ -132,7 +133,7 @@ public class GroundMarks : MonoBehaviour
         var gradient = new Gradient();
         gradient.SetKeys(
             new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.7f, 0.5f), new GradientAlphaKey(0f, 1f) });
         fade.color = new ParticleSystem.MinMaxGradient(gradient);
 
         var rend = go.GetComponent<ParticleSystemRenderer>();
@@ -176,7 +177,7 @@ public class GroundMarks : MonoBehaviour
             else { Vector3 d = pos - lastPos; speed = dt > 0f ? Mathf.Sqrt(d.x * d.x + d.z * d.z) / dt : 0f; }
             float speed01 = Mathf.Clamp01(speed / Mathf.Max(0.01f, dustFullSpeed));
 
-            dustObject.position = new Vector3(pos.x, groundY + 0.05f, pos.z);
+            dustObject.position = new Vector3(pos.x, groundY + 0.4f, pos.z);   // above the ground, so the billboards are not cut in half by it
             var em = dust.emission;
             em.rateOverTimeMultiplier = Mathf.Lerp(dustIdleRate, dustMoveRate, speed01);
         }

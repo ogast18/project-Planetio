@@ -23,6 +23,7 @@ public class CameraFollow : MonoBehaviour
     Vector3 velocity;
     bool overview;                     // placement phase: show the whole map instead of following
     float savedOrthoSize;
+    float shakeAmplitude, shakeDuration, shakeLeft;
 
     void Awake()
     {
@@ -62,6 +63,22 @@ public class CameraFollow : MonoBehaviour
         Quaternion rot = Quaternion.Euler(pitch, 0f, 0f);
         transform.rotation = rot;
         transform.position = focus - rot * Vector3.forward * dist;
+
+        if (shakeLeft > 0f)
+        {
+            // Fades out linearly; Apply runs once per frame in LateUpdate.
+            shakeLeft -= Time.deltaTime;
+            Vector2 o = Random.insideUnitCircle * (shakeAmplitude * Mathf.Max(0f, shakeLeft) / shakeDuration);
+            transform.position += new Vector3(o.x, 0f, o.y);
+        }
+    }
+
+    // A short random shake on the ground plane that fades to zero (used when the base lands).
+    public void Shake(float amplitude, float duration)
+    {
+        if (duration <= 0f) return;
+        shakeAmplitude = amplitude;
+        shakeDuration = shakeLeft = duration;
     }
 
     // On: look at the whole map from above (used while the player picks where the base lands).

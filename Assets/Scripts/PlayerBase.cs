@@ -37,6 +37,7 @@ public class PlayerBase : MonoBehaviour
     {
         Instance = this;
         Health = GetComponent<Health>();
+        DamageSmoke.Attach(Health, 2.5f);
         Health.Damaged += OnDamaged;
 
         // The base is always on the player's side: green bar, and the turret never targets it.

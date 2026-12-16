@@ -6,7 +6,10 @@ public class Projectile : MonoBehaviour
 {
     public float radius = 0.15f;   // how fat the bullet is for hit detection
 
+    [SerializeField, Tooltip("How long the bullet trail lasts, in seconds")] float trailTime = 0.15f;
+
     static readonly Collider[] overlapBuffer = new Collider[16];
+    static Material trailMaterial;   // shared by every bullet trail
 
     Vector3 direction;
     float speed;
@@ -35,6 +38,8 @@ public class Projectile : MonoBehaviour
 
     void Awake()
     {
+        // Prefabs have no trail of their own, so every bullet gets one here (once: bullets are pooled).
+        if (GetComponentInChildren<TrailRenderer>(true) == null) AddTrail();
         trails = GetComponentsInChildren<TrailRenderer>(true);
 
         baseScale = transform.localScale;
@@ -42,6 +47,40 @@ public class Projectile : MonoBehaviour
         hitRadius = radius;
         baseTrailWidth = new float[trails.Length];
         for (int i = 0; i < trails.Length; i++) baseTrailWidth[i] = trails[i].widthMultiplier;
+    }
+
+    void AddTrail()
+    {
+        if (trailMaterial == null) trailMaterial = Resources.Load<Material>("VfxParticle");
+        if (trailMaterial == null) return;
+
+        // Tint with the bullet's own colour, and size the streak from its look at the prefab's own scale.
+        Renderer r = GetComponentInChildren<Renderer>();
+        Color c = Color.white;
+        float diameter = 2f * radius;
+        if (r != null)
+        {
+            Material m = r.sharedMaterial;
+            if (m != null) c = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.color : Color.white;
+            diameter = Mathf.Min(r.bounds.size.x, r.bounds.size.y, r.bounds.size.z);
+        }
+
+        var trail = gameObject.AddComponent<TrailRenderer>();
+        trail.sharedMaterial = trailMaterial;
+        trail.time = trailTime;
+        trail.minVertexDistance = 0.1f;
+        trail.numCapVertices = 0;
+        trail.alignment = LineAlignment.View;
+        trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        trail.receiveShadows = false;
+        trail.widthMultiplier = diameter * 0.7f;
+        trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);   // tapers to a point at the tail
+
+        var fade = new Gradient();
+        fade.SetKeys(
+            new[] { new GradientColorKey(c, 0f), new GradientColorKey(c, 1f) },
+            new[] { new GradientAlphaKey(0.8f, 0f), new GradientAlphaKey(0f, 1f) });
+        trail.colorGradient = fade;
     }
 
     // The pool calls this every time the bullet is handed out, so a reused bullet starts clean.

@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -18,11 +19,27 @@ public class BasePlacement : MonoBehaviour
     [Tooltip("A transparent material for the ghost box. Empty = no box is drawn, only the text tells if the spot is ok")]
     public Material ghostMaterial;
 
+    [Header("Landing")]
+    [Tooltip("How high above its landing spot the base starts, in metres")]
+    [SerializeField] float dropHeight = 18f;
+    [Tooltip("Seconds the base takes to come down")]
+    [SerializeField] float dropTime = 1.8f;
+    [Tooltip("Seconds before touchdown when the legs start to unfold")]
+    [SerializeField] float legTime = 0.7f;
+    [Tooltip("Seconds the door takes to open, and again to close")]
+    [SerializeField] float doorTime = 0.5f;
+    [Tooltip("Seconds the vehicle takes to drive out of the base")]
+    [SerializeField] float exitTime = 1f;
+    [Tooltip("Radius of the dust ring at touchdown, in metres")]
+    [SerializeField] float ringRadius = 3.5f;
+
     public bool IsPlacing { get; private set; }
 
     // Defaults when the base has no BaseStats asset.
     const float DefaultWallGap = 1.5f;
     const float DefaultSpawnDistance = 10f;
+    const float VehicleInsideDistance = 0.4f;  // how far from the base centre the vehicle waits, towards the door
+    const float CavityFloor = 0.35f;           // the base's cavity floor is this far above the ground
     const float FloorClearance = 0.1f;     // the ground collider's top is at y = 0; start the check just above it
     static readonly Color Valid = new Color(0.3f, 1f, 0.4f, 0.4f);
     static readonly Color Invalid = new Color(1f, 0.3f, 0.25f, 0.4f);
@@ -169,44 +186,125 @@ public class BasePlacement : MonoBehaviour
     void Deploy()
     {
         if (!IsPlacing || !hasSpot || !spotValid) return;
-
-        // Move the base so its footprint centre is on the chosen spot (keep its own Y and rotation).
-        Transform bt = playerBase.transform;
-        bt.position = new Vector3(spot.x - centerOffset.x, bt.position.y, spot.z - centerOffset.z);
-        playerBase.gameObject.SetActive(true);
-
-        // Bounds from the known footprint, not re-read: collider bounds can be stale right after a move.
-        var placed = new Bounds(spot, footprint.size);
-        RebuildNav(placed);
-
-        if (vehicle != null) PlaceVehicle();
-
-        if (cameraFollow != null) cameraFollow.SetOverview(false);
-
-        Destroy(uiRoot);
-        Destroy(ghost);
-        IsPlacing = false;
+        hasSpot = false;                    // a second tap on DEPLOY or the map must not start another landing
+        StartCoroutine(Land());
     }
 
-    // Puts the vehicle just outside the base, on the side that faces the map centre, looking away from the base.
-    void PlaceVehicle()
+    // The base drops in, deploys its legs, shakes the ground, opens the door and lets the vehicle drive out.
+    // IsPlacing stays true until the door has closed again, so no wave starts earlier.
+    IEnumerator Land()
     {
+        // Face the door (the model's -Z) at the map centre, in 90 degree steps so the square footprint stays valid.
         Vector3 mapCenter = map != null ? map.transform.position : Vector3.zero;
         Vector3 dir = mapCenter - spot;
         dir.y = 0f;
-        if (dir.sqrMagnitude < 0.01f) dir = Vector3.back;
-        dir.Normalize();
+        dir = Mathf.Abs(dir.x) > Mathf.Abs(dir.z) ? new Vector3(Mathf.Sign(dir.x), 0f, 0f)
+                                                  : new Vector3(0f, 0f, dir.z != 0f ? Mathf.Sign(dir.z) : -1f);
 
-        // Distance from the centre to the footprint edge along dir, plus the vehicle's own size and half the wall gap.
+        // centerOffset was measured with the old rotation; turn it with the base.
+        Transform bt = playerBase.transform;
+        Quaternion rot = Quaternion.LookRotation(-dir);
+        centerOffset = rot * Quaternion.Inverse(bt.rotation) * centerOffset;
+        Vector3 landed = new Vector3(spot.x - centerOffset.x, bt.position.y, spot.z - centerOffset.z);
+        Vector3 airborne = landed + Vector3.up * dropHeight;
+        bt.SetPositionAndRotation(airborne, rot);
+
+        // Bounds from the known footprint, not re-read: collider bounds can be stale right after a move.
+        RebuildNav(new Bounds(spot, footprint.size));
+
+        Destroy(uiRoot);
+        Destroy(ghost);
+
+        var visual = playerBase.GetComponentInChildren<LanderBaseVisual>(true);
+        if (visual == null) visual = playerBase.gameObject.AddComponent<LanderBaseVisual>();
+        visual.SetLegs(0f);
+        visual.SetDoor(0f);
+
+        // The vehicle waits (inactive) inside the base, so the camera already looks at the landing spot.
+        Transform vt = null;
+        Rigidbody rb = null;
+        VehicleController vc = null;
+        float vehicleY = 0f;
+        Vector3 inside = default, outside = default;
+        if (vehicle != null)
+        {
+            vt = vehicle.transform;
+            rb = vehicle.GetComponent<Rigidbody>();
+            vc = vehicle.GetComponent<VehicleController>();
+            vehicleY = vt.position.y;
+            inside = new Vector3(landed.x + dir.x * VehicleInsideDistance, vehicleY + CavityFloor, landed.z + dir.z * VehicleInsideDistance);
+            outside = OutsidePoint(dir, vehicleY);
+            vt.SetPositionAndRotation(inside, Quaternion.LookRotation(dir));
+        }
+        playerBase.gameObject.SetActive(true);
+        if (cameraFollow != null) cameraFollow.SetOverview(false);
+
+        // Descent with ease-out; the legs open during the last legTime seconds.
+        for (float t = 0f; t < dropTime; t += Time.deltaTime)
+        {
+            float k = 1f - Mathf.Clamp01(t / dropTime);
+            bt.position = landed + Vector3.up * (dropHeight * k * k * k);
+            visual.SetLegs(Mathf.Clamp01((t - (dropTime - legTime)) / legTime));
+            yield return null;
+        }
+        bt.position = landed;
+        visual.SetLegs(1f);
+
+        // Touchdown.
+        Vector3 ground = new Vector3(landed.x, 0.05f, landed.z);     // just above the floor so the ring is not z-fighting
+        PlanetDef planet = MapBuilder.CurrentPlanet();
+        Vfx.Play(Vfx.Kind.BossSlamRing, ground, planet != null ? planet.groundColor : new Color(0.62f, 0.52f, 0.38f), ringRadius);
+        if (SoundBank.Instance != null) Audio.Play(SoundBank.Instance.bossSlam, ground, 0.6f);
+        Haptics.Pulse(60);
+        if (cameraFollow != null) cameraFollow.Shake(0.35f, 0.35f);
+
+        yield return Wait(0.2f);
+        for (float t = 0f; t < doorTime; t += Time.deltaTime) { visual.SetDoor(t / doorTime); yield return null; }
+        visual.SetDoor(1f);
+
+        if (vehicle != null)
+        {
+            // Carry the vehicle out by hand: no physics and no player input until it is on the ground.
+            bool wasKinematic = rb != null && rb.isKinematic;
+            if (rb != null) rb.isKinematic = true;
+            if (vc != null) vc.enabled = false;
+            vehicle.SetActive(true);
+
+            for (float t = 0f; t < exitTime; t += Time.deltaTime)
+            {
+                vt.position = Vector3.Lerp(inside, outside, Mathf.SmoothStep(0f, 1f, t / exitTime));
+                yield return null;
+            }
+            vt.position = outside;
+
+            if (rb != null)
+            {
+                rb.isKinematic = wasKinematic;
+                if (!wasKinematic) rb.linearVelocity = Vector3.zero;
+            }
+            if (vc != null) vc.enabled = true;
+        }
+
+        for (float t = 0f; t < doorTime; t += Time.deltaTime) { visual.SetDoor(1f - t / doorTime); yield return null; }
+        visual.SetDoor(0f);
+
+        IsPlacing = false;
+    }
+
+    static IEnumerator Wait(float seconds)
+    {
+        for (float t = 0f; t < seconds; t += Time.deltaTime) yield return null;
+    }
+
+    // Where the vehicle stands outside the base: past the footprint edge along dir, plus its own size and half the wall gap.
+    Vector3 OutsidePoint(Vector3 dir, float y)
+    {
         Vector3 half = footprint.extents;
         float tx = Mathf.Abs(dir.x) > 0.0001f ? half.x / Mathf.Abs(dir.x) : float.MaxValue;
         float tz = Mathf.Abs(dir.z) > 0.0001f ? half.z / Mathf.Abs(dir.z) : float.MaxValue;
         float dist = Mathf.Min(tx, tz) + vehicleRadius + wallGap * 0.5f;
-
-        Transform vt = vehicle.transform;
         Vector3 pos = spot + dir * dist;
-        vt.SetPositionAndRotation(new Vector3(pos.x, vt.position.y, pos.z), Quaternion.LookRotation(dir));
-        vehicle.SetActive(true);
+        return new Vector3(pos.x, y, pos.z);
     }
 
     void RebuildNav(Bounds b)
