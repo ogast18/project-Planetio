@@ -12,6 +12,8 @@ public class LootMaterial : ScriptableObject
     public string displayName;
     public Rarity rarity;
     public Color color = Color.white;
+    [Tooltip("Rendered icon shown in the UI (Storage, craft popup, loot HUD)")]
+    public Sprite icon;
 
     void OnValidate()
     {

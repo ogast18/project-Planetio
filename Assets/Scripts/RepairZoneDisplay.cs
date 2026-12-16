@@ -15,8 +15,16 @@ public class RepairZoneDisplay : MonoBehaviour
     [SerializeField] bool onlyDuringBreak = true;
     [SerializeField, Range(16, 128)] int segments = 64;
 
+    [Tooltip("Colour of the zone once the area is clear and the vehicle must drive back here to finish")]
+    [SerializeField] Color returnColor = new Color(0.91f, 0.71f, 0.42f, 0.35f);   // UI amber #E8B46A
+    [SerializeField] float returnBlinkSpeed = 4f;
+
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
     PlayerBase playerBase;
     GameObject zone;
+    MeshRenderer zoneRenderer;
+    MaterialPropertyBlock block;
 
     void Awake()
     {
@@ -53,7 +61,7 @@ public class RepairZoneDisplay : MonoBehaviour
 
         zone = new GameObject("RepairZone");
         zone.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var mr = zone.AddComponent<MeshRenderer>();
+        var mr = zoneRenderer = zone.AddComponent<MeshRenderer>();
         mr.sharedMaterial = zoneMaterial;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
@@ -67,7 +75,24 @@ public class RepairZoneDisplay : MonoBehaviour
         float range = playerBase.Current.repairRange;
         bool repairs = playerBase.stats != null && range > 0f && playerBase.Current.vehicleRepairPercentPerSecond > 0f;
         bool inBreak = WaveManager.Instance != null && WaveManager.Instance.IsBreak;
-        bool show = repairs && (!onlyDuringBreak || inBreak);
+        bool returning = GameManager.ReturnOpen && GameManager.Instance != null && GameManager.Instance.Current == GameManager.State.Playing;
+        bool show = returning || (repairs && (!onlyDuringBreak || inBreak));
+
+        // Once the level is clear the same circle shows where to drive back to: amber and blinking.
+        if (returning)
+        {
+            range = GameManager.Instance.ReturnRadius;
+            if (block == null) block = new MaterialPropertyBlock();
+            Color c = returnColor;
+            c.a *= 0.35f + 0.65f * (0.5f + 0.5f * Mathf.Sin(Time.time * returnBlinkSpeed));
+            block.SetColor(BaseColorId, c);
+            zoneRenderer.SetPropertyBlock(block);
+        }
+        else if (block != null)
+        {
+            zoneRenderer.SetPropertyBlock(null);   // back to the material's green
+            block = null;
+        }
 
         if (zone.activeSelf != show) zone.SetActive(show);
         if (!show) return;

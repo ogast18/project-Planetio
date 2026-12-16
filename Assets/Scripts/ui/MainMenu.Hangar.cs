@@ -335,7 +335,7 @@ public partial class MainMenu
         else
         {
             foreach (MaterialAmount m in amounts)
-                AddRequirement(body, m.material.displayName, m.amount, Inventory.Count(m.material));
+                AddRequirement(body, m.material.displayName, m.amount, Inventory.Count(m.material), m.material.icon);
 
             Blueprint bp = action == Progression.Action.Build || action == Progression.Action.TierUp ? Progression.NextBlueprint(item, action) : null;
             if (bp != null) AddRequirement(body, "Blueprint " + bp.DisplayName, 1, Inventory.Owns(bp) ? 1 : 0);

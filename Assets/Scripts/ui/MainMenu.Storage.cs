@@ -66,14 +66,20 @@ public partial class MainMenu
         }
     }
 
-    // A card: the material's colour as a square (the same colour as its pickup), the name, the count.
+    // A card: the material's icon (a square in its pickup colour if it has none), the name, the count.
     static void AddMaterialCard(RectTransform row, LootMaterial m, Color rarityColor)
     {
         RectTransform card = UIKit.NewGlassPanel(row, m.displayName);
         UIKit.Size(card, -1f, -1f, 1f);
 
-        RectTransform swatch = UIKit.NewPanel(card, "Swatch", m.color);
-        UIKit.Anchor(swatch, 0.05f, 0.2f, 0.22f, 0.8f);
+        RectTransform swatch = UIKit.NewPanel(card, "Swatch", m.icon != null ? Color.white : m.color);
+        UIKit.Anchor(swatch, 0.04f, 0.12f, 0.24f, 0.88f);
+        if (m.icon != null)
+        {
+            var img = swatch.GetComponent<Image>();
+            img.sprite = m.icon;        // full-colour art: keep the Image white
+            img.preserveAspect = true;
+        }
 
         TextMeshProUGUI name = UIKit.NewText(card, m.displayName, 34, TextAnchor.MiddleLeft, UIKit.TextRole.Value);
         UIKit.Anchor(name.rectTransform, 0.27f, 0.5f, 0.97f, 0.92f);

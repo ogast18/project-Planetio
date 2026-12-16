@@ -16,3 +16,4 @@ MonoBehaviour:
   displayName: Scrap
   rarity: 0
   color: {r: 0.75, g: 0.75, b: 0.72, a: 1}
+  icon: {fileID: 21300000, guid: 73808693e5c506949ad893bd97f02d95, type: 3}

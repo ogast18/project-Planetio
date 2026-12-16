@@ -16,3 +16,4 @@ MonoBehaviour:
   displayName: Alloy
   rarity: 0
   color: {r: 0.95, g: 0.7, b: 0.35, a: 1}
+  icon: {fileID: 21300000, guid: e8ac51a8ec8553840850907c2dfa82db, type: 3}

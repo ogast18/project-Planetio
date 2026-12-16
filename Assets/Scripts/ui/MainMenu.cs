@@ -131,12 +131,22 @@ public partial class MainMenu : MonoBehaviour
     }
 
     // "Scrap   10/100" (have/need): the name in soft text, the amounts green when have >= need, coral when not.
-    static void AddRequirement(RectTransform body, string label, int need, int have)
+    static void AddRequirement(RectTransform body, string label, int need, int have, Sprite icon = null)
     {
         RectTransform row = UIKit.NewHRow(body, 70f, 24f);
         TextMeshProUGUI name = UIKit.NewText(row, label, 42, TextAnchor.MiddleRight);
         name.color = UIKit.TextSoft;
         UIKit.Size(name.transform, -1f, -1f, 1f);
+        // The icon sits between the right-aligned name and the amount, so it stays next to both.
+        if (icon != null)
+        {
+            var img = new GameObject("Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            img.transform.SetParent(row, false);
+            img.sprite = icon;          // full-colour art: keep the Image white
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            UIKit.Size(img.transform, 56f, 56f, 0f);
+        }
         TextMeshProUGUI amount = UIKit.NewText(row, have + "/" + need, 42, TextAnchor.MiddleLeft, UIKit.TextRole.Value);
         amount.color = have >= need ? UIKit.Green : UIKit.Red;
         UIKit.Size(amount.transform, -1f, -1f, 1f);
