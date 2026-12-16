@@ -10,6 +10,14 @@ public class PlanetDef : ScriptableObject
     public string displayName;
     [Tooltip("Tint of the planet sphere in the menu")]
     public Color color = Color.white;
+    [Header("Ground")]
+    [Tooltip("Textured URP Lit material for the ground of this planet's levels and of the hangar stage. Empty = MapBuilder's plain colour")]
+    public Material groundMaterial;
+    [Min(0.5f), Tooltip("World units one texture tile covers on the ground")]
+    public float groundTileSize = 8f;
+    [Tooltip("Average colour of the ground: tints track marks, wheel marks and the flying hull's dust")]
+    public Color groundColor = new Color(0.62f, 0.52f, 0.38f);
+
     [Tooltip("In play order. Level n unlocks when level n-1 is won")]
     public LevelDef[] levels;
 

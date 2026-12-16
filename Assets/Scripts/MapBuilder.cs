@@ -2,6 +2,8 @@ using UnityEngine;
 
 // Builds a simple 3D test arena from colored boxes when the game starts:
 // a ground, a faint grid (so you can SEE movement) and a solid border with colliders.
+// If the planet being played has a ground material, the ground uses it (tiled) and the grid is left out:
+// the texture already shows movement.
 // Put this on an empty object called "Map" at position (0, 0, 0).
 public class MapBuilder : MonoBehaviour
 {
@@ -28,13 +30,31 @@ public class MapBuilder : MonoBehaviour
     {
         Material baseMat = FindBaseMaterial();
 
-        groundMat = MakeMat(baseMat, groundColor);
-        gridMat = MakeMat(baseMat, gridColor);
+        PlanetDef planet = CurrentPlanet();
+        bool textured = planet != null && planet.groundMaterial != null;
+        if (textured)
+        {
+            groundMat = new Material(planet.groundMaterial);
+            groundMat.mainTextureScale = size / planet.groundTileSize;   // one tile per groundTileSize units
+        }
+        else groundMat = MakeMat(baseMat, groundColor);
         borderMat = MakeMat(baseMat, borderColor);
 
         BuildGround();
-        BuildGrid();
+        if (!textured)
+        {
+            gridMat = MakeMat(baseMat, gridColor);
+            BuildGrid();
+        }
         BuildBorder();
+    }
+
+    // The planet chosen in the menu. A level opened straight in the editor, and the hangar stage, use the first planet.
+    public static PlanetDef CurrentPlanet()
+    {
+        if (GameSession.Planet != null) return GameSession.Planet;
+        PlanetDef[] all = LootSettings.Instance != null ? LootSettings.Instance.planets : null;
+        return all != null && all.Length > 0 ? all[0] : null;
     }
 
     // The material every box is copied from. An assigned material always works, because the build
