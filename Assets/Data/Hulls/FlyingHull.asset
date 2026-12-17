@@ -72,3 +72,7 @@ MonoBehaviour:
   visualStages:
   - fromLevel: 1
     visualPrefab: {fileID: 3854893706501537409, guid: 7ca8c075761378c49bb5fc8c84fd15e5, type: 3}
+  - fromLevel: 11
+    visualPrefab: {fileID: 143954347106937113, guid: 95d9359cf526d054d83f43f769f71d93, type: 3}
+  - fromLevel: 21
+    visualPrefab: {fileID: 7852149010815084367, guid: 316063b76262d2d4db3e3314b2d8938c, type: 3}
