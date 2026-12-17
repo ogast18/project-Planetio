@@ -194,7 +194,7 @@ MonoBehaviour:
   vehicleDeathLoses: 1
   endScreenDelay: 1
   minReturnRadius: 4
-  returnDelay: 5
+  returnDelay: 3
   clearText: AREA CLEAR - return to base to finish
   returnWaitText: AREA CLEAR - return to base in {0} s
   winTitle: VICTORY

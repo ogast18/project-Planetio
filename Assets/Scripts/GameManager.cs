@@ -32,7 +32,7 @@ public class GameManager : MonoBehaviour
     [Min(0f), Tooltip("To finish a cleared level the vehicle must be this close to the base, or inside the base's repair range if that is bigger")]
     public float minReturnRadius = 4f;
     [Min(0f), Tooltip("Seconds after the area is cleared before returning to the base ends the level (time to pick up loot)")]
-    public float returnDelay = 5f;
+    public float returnDelay = 3f;
 
     [Header("Texts")]
     public string clearText = "AREA CLEAR - return to base to finish";
@@ -166,7 +166,9 @@ public class GameManager : MonoBehaviour
     // Leave the level between waves: all loot is kept, but the level is not completed.
     public void Retreat()
     {
-        if (Current == State.Playing && !departing) StartCoroutine(Leave(State.Retreated, retreatTitle, retreatText));
+        if (Current != State.Playing || departing) return;
+        ReturnOpen = true;   // shows the striped return zone while the vehicle drives home
+        StartCoroutine(Leave(State.Retreated, retreatTitle, retreatText));
     }
 
     // The vehicle drives into the base and it takes off (a cinematic), then the end screen comes.

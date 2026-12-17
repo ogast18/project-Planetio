@@ -28,6 +28,7 @@ public class PlayerBase : MonoBehaviour
     public BaseStats.Resolved Current { get; private set; }
 
     Health vehicleHealth;
+    HealGlow baseGlow, vehicleGlow;
     float nextVehicleSearch;
     float nextHitHaptic;                    // the base is hit all the time in a fight: buzz at most twice a second
     readonly Dictionary<BaseAttribute, GameObject> visuals = new Dictionary<BaseAttribute, GameObject>();
@@ -125,8 +126,12 @@ public class PlayerBase : MonoBehaviour
     void RepairDuringBreak(float dt)
     {
         // The base itself.
-        if (Current.breakRegenPercentPerSecond > 0f)
+        if (Current.breakRegenPercentPerSecond > 0f && Health.Current < Health.maxHealth)
+        {
             Health.Heal(Health.maxHealth * Current.breakRegenPercentPerSecond * 0.01f * dt);
+            if (baseGlow == null) baseGlow = HealGlow.For(gameObject);
+            baseGlow.Pulse();
+        }
 
         // The vehicle, if it is close enough.
         if (Current.vehicleRepairPercentPerSecond <= 0f) return;
@@ -141,8 +146,12 @@ public class PlayerBase : MonoBehaviour
 
         Vector3 d = vehicleHealth.transform.position - transform.position;
         d.y = 0f;
-        if (d.magnitude <= Current.repairRange)
+        if (d.magnitude <= Current.repairRange && vehicleHealth.Current < vehicleHealth.maxHealth)
+        {
             vehicleHealth.Heal(vehicleHealth.maxHealth * Current.vehicleRepairPercentPerSecond * 0.01f * dt);
+            if (vehicleGlow == null || vehicleGlow.gameObject != vehicleHealth.gameObject) vehicleGlow = HealGlow.For(vehicleHealth.gameObject);
+            vehicleGlow.Pulse();
+        }
     }
 
     // ---- Attribute visuals -----------------------------------------------------

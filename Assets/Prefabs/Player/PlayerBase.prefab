@@ -147,7 +147,7 @@ MonoBehaviour:
   groundHeight: 0.04
   onlyDuringBreak: 1
   segments: 64
-  returnColor: {r: 0.91, g: 0.71, b: 0.42, a: 0.35}
+  returnColor: {r: 0.91, g: 0.71, b: 0.42, a: 1}
   returnBlinkSpeed: 4
 --- !u!1001 &8251653713257470776
 PrefabInstance:
