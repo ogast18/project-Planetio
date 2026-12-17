@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyStats
   attackType: 0
   baseHealth: 1500
+  mechanical: 0
   armorPercent: 40
   knockbackResistance: 1
+  deathColor: {r: 0.45, g: 0.1, b: 0.35, a: 1}
   speed: 1
   turnSpeed: 120
   mudSpeedMultiplier: 0.5

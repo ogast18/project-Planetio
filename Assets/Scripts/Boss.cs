@@ -39,6 +39,10 @@ public class Boss : MonoBehaviour
     [Range(0f, 1f), Tooltip("At or below this the boss walks faster")] public float fastWalkBelow = 0.25f;
     [Min(1f), Tooltip("Walking speed multiplier once below Fast Walk Below")] public float enragedSpeedMultiplier = 2f;
 
+    [Header("Look")]
+    [Tooltip("Plain untextured material for the red slam circle. Empty = borrows the boss's own material, which looks wrong if it is textured")]
+    [SerializeField] Material telegraphMaterial;
+
     [Header("Health bar")]
     public string displayName = "Boss";
 
@@ -65,9 +69,11 @@ public class Boss : MonoBehaviour
         telegraph = disc.transform;
         Renderer r = disc.GetComponent<Renderer>();
 
-        // Same material as the boss (shared, no transparency); only the color differs, through a property block.
+        // A shared material, no transparency; only the color differs, through a property block.
+        // Without telegraphMaterial it borrows the boss's own material.
         Renderer own = GetComponentInChildren<Renderer>();
-        if (own != null) r.sharedMaterial = own.sharedMaterial;
+        if (telegraphMaterial != null) r.sharedMaterial = telegraphMaterial;
+        else if (own != null) r.sharedMaterial = own.sharedMaterial;
         var block = new MaterialPropertyBlock();
         block.SetColor(BaseColorId, new Color(0.9f, 0.1f, 0.05f));
         r.SetPropertyBlock(block);

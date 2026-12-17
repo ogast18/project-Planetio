@@ -34,6 +34,8 @@ public class EnemyStats : ScriptableObject
     public float armorPercent = 0f;
     [Range(0f, 1f), Tooltip("0 = full knockback, 1 = immune to knockback")]
     public float knockbackResistance = 0f;
+    [Tooltip("Colour of the death puff. Set by hand because textured models have a white base colour")]
+    public Color deathColor = new Color(0.45f, 0.5f, 0.4f);
 
     [Header("Movement")]
     public float speed = 2.5f;              // units per second

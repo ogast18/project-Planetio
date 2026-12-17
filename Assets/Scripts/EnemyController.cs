@@ -13,7 +13,6 @@ using UnityEngine;
 public class EnemyController : MonoBehaviour
 {
     static readonly List<EnemyController> All = new List<EnemyController>();
-    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { All.Clear(); }
@@ -40,12 +39,15 @@ public class EnemyController : MonoBehaviour
 
     Rigidbody rb;
 
+    // For EnemyVisual: a melee hit landed or a ranged shot was fired (the animation plays at that moment).
+    public event System.Action Attacked;
+    public bool Chasing => chasing;
+
     // Set by abilities (the boss winding up its slam): stands still and does not attack meanwhile.
     [System.NonSerialized] public bool holdStill;
     // Set by abilities (the boss below 25% health): multiplies the walking speed.
     [System.NonSerialized] public float speedMultiplier = 1f;
     Health health;
-    Color deathColor = Color.gray;          // the colour of its death puff: the first renderer's material colour, read once
     EnemyStats.Resolved s;                  // this step's stats (multipliers applied)
     Vector3 pushVelocity;
     float yaw;
@@ -84,10 +86,6 @@ public class EnemyController : MonoBehaviour
         health = GetComponent<Health>();
         reportHit = CreditDamage;
         if (stats != null && stats.mechanical) DamageSmoke.Attach(health, health.radius, health.radius);
-
-        Renderer look = GetComponentInChildren<Renderer>();
-        if (look != null && look.sharedMaterial != null && look.sharedMaterial.HasProperty(BaseColorId))
-            deathColor = look.sharedMaterial.GetColor(BaseColorId);
 
         // Set here so you don't have to configure the Rigidbody by hand.
         rb.useGravity = false;
@@ -162,7 +160,7 @@ public class EnemyController : MonoBehaviour
         if (exploded) return;
         Vector3 pos = transform.position;
         Audio.Play(stats.deathSound != null && stats.deathSound.Length > 0 ? stats.deathSound : SoundBank.Instance.enemyDeathAlien, pos);
-        Vfx.Play(Vfx.Kind.Death, pos, deathColor, health.radius * 1.8f);
+        Vfx.Play(Vfx.Kind.Death, pos, stats.deathColor, health.radius * 1.8f);
         if (stats.mechanical) Vfx.Blast(pos, health.radius * 1.6f);   // machines blow up, living enemies just fall
     }
 
@@ -294,6 +292,7 @@ public class EnemyController : MonoBehaviour
                     target.TakeDamage(s.damage);
                     CreditDamage(s.damage, pos);
                 }
+                Attacked?.Invoke();
             }
 
             progressTimer = 0f;

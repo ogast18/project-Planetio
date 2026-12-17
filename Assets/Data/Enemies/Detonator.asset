@@ -17,6 +17,7 @@ MonoBehaviour:
   mechanical: 1
   armorPercent: 0
   knockbackResistance: 0
+  deathColor: {r: 0.4, g: 0.4, b: 0.35, a: 1}
   speed: 5
   turnSpeed: 360
   mudSpeedMultiplier: 0.5
