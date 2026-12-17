@@ -45,6 +45,7 @@ public class HullVisualSlot : MonoBehaviour
     GameObject currentPrefab;
     VehicleController vehicle;
     bool warnedNoPrefab;
+    float driveY;   // the height the vehicle drives at; it may be lifted (inside the base) when the model is spawned
 
     void Awake()
     {
@@ -61,6 +62,7 @@ public class HullVisualSlot : MonoBehaviour
                   (rb != null ? "(its Rigidbody was found)." : "(NO Rigidbody found - it may not move with the vehicle)."), this);
 
         vehicle = vehicleRoot.GetComponent<VehicleController>();
+        driveY = vehicleRoot.position.y;
 
         if (visualParent == null)
         {
@@ -80,7 +82,7 @@ public class HullVisualSlot : MonoBehaviour
     // Put the model's feet on the ground. The vehicle object itself may sit higher (e.g. y = 0.4 so its collider clears the floor).
     void AlignToGround()
     {
-        float offset = groundWorldY - vehicleRoot.position.y + heightOffset;
+        float offset = groundWorldY - driveY + heightOffset;
         float sy = Mathf.Max(0.0001f, vehicleRoot.lossyScale.y);
         visualParent.localPosition = new Vector3(0f, offset / sy, 0f);
         Debug.Log($"HullVisualSlot: hull model shifted {offset:0.00} m to sit at ground height {groundWorldY:0.00}.", this);
@@ -201,7 +203,7 @@ public class HullVisualSlot : MonoBehaviour
         if (!found) return;
 
         // Keep the bottom a little above the ground.
-        float groundLocalY = (groundWorldY - vehicleRoot.position.y) / Mathf.Max(0.0001f, vehicleRoot.lossyScale.y);
+        float groundLocalY = (groundWorldY - driveY) / Mathf.Max(0.0001f, vehicleRoot.lossyScale.y);
         float minY = Mathf.Max(b.min.y, groundLocalY + colliderGroundClearance);
         float maxY = Mathf.Max(b.max.y, minY + 0.1f);
 

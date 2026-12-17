@@ -52,8 +52,6 @@ public class VehicleController : MonoBehaviour
         rb.linearDamping = 0f;
         rb.angularDamping = 0f;
 
-        yaw = transform.eulerAngles.y;
-
         // The hull of the chosen loadout replaces the scene's one (only if it is built and in the registry).
         HullStats chosen = Progression.Loadout<HullStats>(GameSession.Loadout.hull, out int chosenLevel);
         if (chosen != null) { stats = chosen; level = chosenLevel; }
@@ -62,6 +60,10 @@ public class VehicleController : MonoBehaviour
             Debug.LogError("VehicleController has no HullStats assigned, so the vehicle cannot move.", this);
         RefreshStats();
     }
+
+    // On every enable, not only in Awake: BasePlacement turns the vehicle towards the door while this is off,
+    // and an old heading would snap it back in one physics step.
+    void OnEnable() { yaw = transform.eulerAngles.y; }
 
     void OnDestroy()
     {
