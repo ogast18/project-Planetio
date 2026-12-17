@@ -12,6 +12,7 @@ public class BurnEffect : MonoBehaviour
     float damagePerSecond;
     float timeLeft;
     float tickTimer;
+    ParticleSystem flames;   // the fire that stays on the enemy while it burns
 
     /// <summary>Sets the target burning, or refreshes the burn it already has.</summary>
     public static void Apply(Health target, float damagePerSecond, float duration)
@@ -28,6 +29,7 @@ public class BurnEffect : MonoBehaviour
         health = target;
         damagePerSecond = Mathf.Max(damagePerSecond, dps);   // the strongest flame wins
         timeLeft = Mathf.Max(timeLeft, duration);
+        if (flames == null) flames = Vfx.StartLoop(Vfx.Kind.Burn, transform, target.radius);   // a refresh keeps the same flames
     }
 
     void Update()
@@ -47,4 +49,7 @@ public class BurnEffect : MonoBehaviour
 
     // If enemies are pooled and switched off, don't carry the burn over to their next life.
     void OnDisable() { Destroy(this); }
+
+    // Not in OnDisable: the flames are a child, and Unity refuses to re-parent children while their parent switches off.
+    void OnDestroy() { Vfx.StopLoop(flames); }
 }

@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyStats
   attackType: 2
   baseHealth: 25
+  mechanical: 1
   armorPercent: 0
   knockbackResistance: 0
   speed: 5

@@ -83,6 +83,7 @@ public class EnemyController : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         health = GetComponent<Health>();
         reportHit = CreditDamage;
+        if (stats != null && stats.mechanical) DamageSmoke.Attach(health, health.radius, health.radius);
 
         Renderer look = GetComponentInChildren<Renderer>();
         if (look != null && look.sharedMaterial != null && look.sharedMaterial.HasProperty(BaseColorId))
@@ -161,7 +162,8 @@ public class EnemyController : MonoBehaviour
         if (exploded) return;
         Vector3 pos = transform.position;
         Audio.Play(stats.deathSound != null && stats.deathSound.Length > 0 ? stats.deathSound : SoundBank.Instance.enemyDeathAlien, pos);
-        Vfx.Play(Vfx.Kind.Death, pos, deathColor, health.radius);
+        Vfx.Play(Vfx.Kind.Death, pos, deathColor, health.radius * 1.8f);
+        if (stats.mechanical) Vfx.Blast(pos, health.radius * 1.6f);   // machines blow up, living enemies just fall
     }
 
     // Kamikaze: touching the vehicle or the base sets it off, whatever the distance check says. Without this, a big
@@ -419,7 +421,7 @@ public class EnemyController : MonoBehaviour
         if (dealt > 0f) CreditDamage(dealt, center);
 
         Audio.Play(SoundBank.Instance.explosion, center);
-        Vfx.Play(Vfx.Kind.Explosion, center, s.explosionRadius);
+        Vfx.Blast(center, s.explosionRadius);
 
         if (health != null) health.Kill();
         else Destroy(gameObject);

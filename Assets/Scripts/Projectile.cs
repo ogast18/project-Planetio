@@ -6,7 +6,7 @@ public class Projectile : MonoBehaviour
 {
     public float radius = 0.15f;   // how fat the bullet is for hit detection
 
-    [SerializeField, Tooltip("How long the bullet trail lasts, in seconds")] float trailTime = 0.15f;
+    [SerializeField, Tooltip("How long the bullet trail lasts, in seconds")] float trailTime = 0.3f;
 
     static readonly Collider[] overlapBuffer = new Collider[16];
     static Material trailMaterial;   // shared by every bullet trail
@@ -24,6 +24,8 @@ public class Projectile : MonoBehaviour
     float baseRadius;
     float[] baseTrailWidth;
     float hitRadius;               // how fat it is for hit detection right now (radius x size)
+    float baseVisualSize;          // thickness of the bullet model at the prefab's own scale
+    float visualSize;              // the same at this launch's size, picks how big the impact explosion is
     System.Action<float, Vector3> onDamageDealt;   // told (damage, where it was fired from) when it hurts something
     Vector3 launchPosition;
     float remainingDistance;
@@ -45,41 +47,39 @@ public class Projectile : MonoBehaviour
         baseScale = transform.localScale;
         baseRadius = radius;
         hitRadius = radius;
+        Renderer rend = GetComponentInChildren<Renderer>();
+        baseVisualSize = rend != null ? Mathf.Min(rend.bounds.size.x, rend.bounds.size.y, rend.bounds.size.z) : 2f * radius;
+        visualSize = baseVisualSize;
         baseTrailWidth = new float[trails.Length];
         for (int i = 0; i < trails.Length; i++) baseTrailWidth[i] = trails[i].widthMultiplier;
     }
 
     void AddTrail()
     {
-        if (trailMaterial == null) trailMaterial = Resources.Load<Material>("VfxParticle");
+        if (trailMaterial == null) trailMaterial = Resources.Load<Material>("BulletTrail");   // even along its length, so the taper ends sharp
         if (trailMaterial == null) return;
 
-        // Tint with the bullet's own colour, and size the streak from its look at the prefab's own scale.
+        // A white-grey streak as wide as the bullet, sized from its look at the prefab's own scale.
         Renderer r = GetComponentInChildren<Renderer>();
-        Color c = Color.white;
+        Color c = new Color(0.85f, 0.85f, 0.85f);
         float diameter = 2f * radius;
-        if (r != null)
-        {
-            Material m = r.sharedMaterial;
-            if (m != null) c = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.color : Color.white;
-            diameter = Mathf.Min(r.bounds.size.x, r.bounds.size.y, r.bounds.size.z);
-        }
+        if (r != null) diameter = Mathf.Min(r.bounds.size.x, r.bounds.size.y, r.bounds.size.z);
 
         var trail = gameObject.AddComponent<TrailRenderer>();
         trail.sharedMaterial = trailMaterial;
         trail.time = trailTime;
-        trail.minVertexDistance = 0.1f;
+        trail.minVertexDistance = 0.05f;
         trail.numCapVertices = 0;
         trail.alignment = LineAlignment.View;
         trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         trail.receiveShadows = false;
-        trail.widthMultiplier = diameter * 0.7f;
-        trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);   // tapers to a point at the tail
+        trail.widthMultiplier = diameter;
+        trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);   // a cone: full width at the bullet, a sharp point at the tail
 
         var fade = new Gradient();
         fade.SetKeys(
             new[] { new GradientColorKey(c, 0f), new GradientColorKey(c, 1f) },
-            new[] { new GradientAlphaKey(0.8f, 0f), new GradientAlphaKey(0f, 1f) });
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.75f, 0.5f), new GradientAlphaKey(0f, 1f) });   // stays solid for half its length
         trail.colorGradient = fade;
     }
 
@@ -123,6 +123,7 @@ public class Projectile : MonoBehaviour
         float scale = Mathf.Max(0.05f, size);
         transform.localScale = baseScale * scale;
         hitRadius = baseRadius * scale;
+        visualSize = baseVisualSize * scale;
         for (int i = 0; i < trails.Length; i++) trails[i].widthMultiplier = baseTrailWidth[i] * scale;
         launchPosition = transform.position;
         direction = dir.normalized;
@@ -164,7 +165,7 @@ public class Projectile : MonoBehaviour
                         health.TakeDamage(dealt, direction, knockback, armorPenetration);
                         onDamageDealt?.Invoke(dealt, launchPosition);
                     }
-                    Impact(health, transform.position + direction * hit.distance);
+                    Impact(health, transform.position + direction * hit.distance, visualSize);
                     Despawn();
                     return;
                 }
@@ -178,11 +179,14 @@ public class Projectile : MonoBehaviour
 
     // Hit sound and sparks. Aliens (Enemy team) squelch, everything else (armour, vehicles, walls, the base) clanks.
     // A hit on a friendly solid thing or a plain wall passes null or a friendly Health, so it clanks too.
-    static void Impact(Health target, Vector3 point)
+    static void Impact(Health target, Vector3 point, float size)
     {
         SoundBank bank = SoundBank.Instance;
         Audio.Play(target != null && target.team == Team.Enemy ? bank.bulletHitFlesh : bank.bulletHitMetal, point, bank.hitVolume);
         Vfx.Play(Vfx.Kind.HitSpark, point);
+        // Small bullets (minigun) only pop; bigger ones explode, sized by the bullet.
+        if (size < 0.25f) Vfx.Play(Vfx.Kind.Fireball, point, size * 3f);
+        else Vfx.Blast(point, Mathf.Clamp(size * 4f, 0.7f, 2.4f));
     }
 
     // True if the bullet was already touching something when it appeared (and was used up by it).
@@ -214,7 +218,7 @@ public class Projectile : MonoBehaviour
         }
         if (target != null || blocked)
         {
-            Impact(target, transform.position);
+            Impact(target, transform.position, visualSize);
             Despawn();
             return true;
         }

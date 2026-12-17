@@ -28,6 +28,8 @@ public class EnemyStats : ScriptableObject
 
     [Header("Durability")]
     [Min(1)] public float baseHealth = 100f;
+    [Tooltip("A machine (vehicle, drone): smokes and burns when badly damaged. Living enemies don't")]
+    public bool mechanical = false;
     [Range(0f, 90f), Tooltip("Percentage of damage that is ignored")]
     public float armorPercent = 0f;
     [Range(0f, 1f), Tooltip("0 = full knockback, 1 = immune to knockback")]

@@ -69,6 +69,8 @@ public class TurretWeapon : MonoBehaviour
 
     // Beam / flame state
     float tickTimer;
+    float splashTimer;                     // laser: throttles the splash where the beam hits
+    [SerializeField, Tooltip("Laser: colour of the splash where the beam hits")] Color beamSplashColor = new Color(0.3f, 0.9f, 1f);
     readonly Dictionary<Health, float> ramp = new Dictionary<Health, float>();   // flame: seconds each target has been in the flames
     readonly List<Health> inFlames = new List<Health>();
     readonly List<Health> rampKeys = new List<Health>();
@@ -323,6 +325,13 @@ public class TurretWeapon : MonoBehaviour
         BeamEnd = origin + dir * stopAt;
 
         if (target == null) { tickTimer = 0f; return; }
+
+        splashTimer -= Time.deltaTime;
+        if (splashTimer <= 0f)
+        {
+            splashTimer = 0.08f;
+            Vfx.Play(Vfx.Kind.LaserSplash, BeamEnd, beamSplashColor);
+        }
 
         float interval = 1f / Mathf.Max(0.1f, s.ticksPerSecond);
         tickTimer += Time.deltaTime;

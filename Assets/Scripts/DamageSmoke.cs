@@ -1,12 +1,12 @@
 using UnityEngine;
 
-// Smoke rising from a badly damaged vehicle or base. Polls the health ratio (healing fires no event),
-// and only touches the particle system when the damage stage changes.
+// Smoke rising from a badly damaged machine (vehicle, base, mechanical enemy), and flames when it is close to breaking.
+// Polls the health ratio (healing fires no event), and only touches the particles when the damage stage changes.
 public class DamageSmoke : MonoBehaviour
 {
     [Tooltip("Below this share of max HP: light smoke")]
     [SerializeField] float lightBelow = 0.5f;
-    [Tooltip("Below this share of max HP: dark, dense smoke")]
+    [Tooltip("Below this share of max HP: dark, dense smoke and flames")]
     [SerializeField] float heavyBelow = 0.25f;
     [Tooltip("Particles per second in the light stage")]
     [SerializeField] float lightRate = 5f;
@@ -15,11 +15,15 @@ public class DamageSmoke : MonoBehaviour
 
     Health health;
     float height;
+    float fireSize;         // flame radius in metres (Vfx Burn scale)
+    float smokeScale;
+    ParticleSystem fire;    // pooled Vfx Burn loop, only while in the heavy stage
     ParticleSystem ps;
     Transform smoke;
     int stage = -1;   // -1 = not set yet, so the first LateUpdate applies stage 0
 
-    public static DamageSmoke Attach(Health health, float height)
+    // smokeScale grows the plume (size, spread and amount) for big objects such as the base.
+    public static DamageSmoke Attach(Health health, float height, float fireSize, float smokeScale = 1f)
     {
         if (health == null) return null;
         Material mat = Resources.Load<Material>("GroundFx");
@@ -28,6 +32,10 @@ public class DamageSmoke : MonoBehaviour
         var smoke = health.gameObject.AddComponent<DamageSmoke>();
         smoke.health = health;
         smoke.height = height;
+        smoke.fireSize = fireSize;
+        smoke.smokeScale = smokeScale;
+        smoke.lightRate *= smokeScale;
+        smoke.heavyRate *= smokeScale;
 
         // Child of the object so it is destroyed with it; its position is set in world space each frame (the object may be scaled).
         var go = new GameObject("Smoke");
@@ -42,9 +50,9 @@ public class DamageSmoke : MonoBehaviour
         main.playOnAwake = true;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.scalingMode = ParticleSystemScalingMode.Hierarchy;
-        main.maxParticles = 30;
+        main.maxParticles = Mathf.CeilToInt(30 * smokeScale);
         main.startLifetime = 1.6f;
-        main.startSize = new ParticleSystem.MinMaxCurve(0.6f, 1.1f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.6f * smokeScale, 1.1f * smokeScale);
         main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.4f);
         main.gravityModifier = -0.05f;
 
@@ -54,7 +62,7 @@ public class DamageSmoke : MonoBehaviour
         var shape = ps.shape;
         shape.enabled = true;
         shape.shapeType = ParticleSystemShapeType.Cone;
-        shape.radius = 0.2f;
+        shape.radius = 0.2f * smokeScale;
         shape.angle = 12f;
         shape.rotation = new Vector3(-90f, 0f, 0f);   // the cone points along +Z by default, so tilt it up
 
@@ -93,7 +101,13 @@ public class DamageSmoke : MonoBehaviour
         var main = ps.main;
         var emission = ps.emission;
         emission.rateOverTime = next == 0 ? 0f : next == 1 ? lightRate : heavyRate;
-        if (next == 1) { main.startColor = new Color(0.55f, 0.55f, 0.55f, 0.55f); main.startSizeMultiplier = 1f; }
-        else if (next == 2) { main.startColor = new Color(0.25f, 0.25f, 0.25f, 0.75f); main.startSizeMultiplier = 1.3f; }
+        if (next == 1) { main.startColor = new Color(0.55f, 0.55f, 0.55f, 0.55f); main.startSize = new ParticleSystem.MinMaxCurve(0.6f * smokeScale, 1.1f * smokeScale); }
+        else if (next == 2) { main.startColor = new Color(0.25f, 0.25f, 0.25f, 0.75f); main.startSize = new ParticleSystem.MinMaxCurve(0.8f * smokeScale, 1.4f * smokeScale); }
+
+        if (next == 2 && fire == null) fire = Vfx.StartLoop(Vfx.Kind.Burn, health.transform, fireSize);
+        else if (next != 2 && fire != null) { Vfx.StopLoop(fire); fire = null; }
     }
+
+    // Not in OnDisable: the flames are a child, and Unity refuses to re-parent children while their parent switches off.
+    void OnDestroy() { Vfx.StopLoop(fire); }
 }
