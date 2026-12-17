@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 6183284653805132605}
   - component: {fileID: 8099621008044535163}
   - component: {fileID: 661197208722394480}
-  - component: {fileID: 9068329466611463599}
+  - component: {fileID: 6107700252560321476}
   m_Layer: 0
   m_Name: Wall
   m_TagString: Untagged
@@ -113,7 +113,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!114 &9068329466611463599
+--- !u!114 &6107700252560321476
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -122,7 +122,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 8049914572891222388}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f92c7119e774b1f4693c4768f32e54c3, type: 3}
+  m_Script: {fileID: 11500000, guid: d71edf87ff5de1147a516727e4c9fc2a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldUV
+  m_EditorClassIdentifier: Assembly-CSharp::RockWall
   tileSize: 2

@@ -32,11 +32,11 @@ RenderSettings:
   m_FlareFadeSpeed: 3
   m_HaloTexture: {fileID: 0}
   m_SpotCookie: {fileID: 10001, guid: 0000000000000000e000000000000000, type: 0}
-  m_DefaultReflectionMode: 0
+  m_DefaultReflectionMode: 1
   m_DefaultReflectionResolution: 128
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 1
-  m_CustomReflection: {fileID: 0}
+  m_CustomReflection: {fileID: 8900000, guid: 4d794492f0b33c84082b44f354eb662d, type: 2}
   m_Sun: {fileID: 0}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
@@ -272,6 +272,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BasePlacement
   ghostMaterial: {fileID: 2100000, guid: 4c07b18927c103b419e876165ada6377, type: 2}
+  dropHeight: 18
+  dropTime: 1.8
+  legTime: 0.7
+  doorTime: 1
+  exitTime: 1
+  driveSpeedShare: 0.7
 --- !u!4 &165352416
 Transform:
   m_ObjectHideFlags: 0

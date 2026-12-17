@@ -125,10 +125,10 @@ public class MapBuilder : MonoBehaviour
             MakeBox("WallRight", new Vector3( halfW + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, size.y), borderMat, true),
         };
 
-        // A textured wall gets UVs in metres, or the texture would stretch along the long walls.
+        // A textured wall becomes a row of irregular rocks (UVs in metres, so the texture keeps its size).
         if (wallTextured)
             foreach (GameObject w in walls)
-                wallMeshes.Add(WorldUV.Apply(w.GetComponent<MeshFilter>(), 2f));
+                wallMeshes.Add(RockWall.Build(w.GetComponent<MeshFilter>(), 2f));
     }
 
     void OnDestroy()

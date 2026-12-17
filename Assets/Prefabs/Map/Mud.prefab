@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 5474856701433435589}
   - component: {fileID: 8432744141668129570}
   - component: {fileID: 1838191076078087302}
+  - component: {fileID: 1399245116243666949}
   m_Layer: 0
   m_Name: Mud
   m_TagString: Untagged
@@ -117,3 +118,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WorldUV
   tileSize: 3
+--- !u!114 &1399245116243666949
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1412484181089291642}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3447643ae1c793041ab72d87ab921a6a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MudLake
+  shoreWidth: 0.7
+  shoreColor: {r: 0.05, g: 0.035, b: 0.02, a: 0.8}
+  drift: {x: 0.01, y: 0.006}
