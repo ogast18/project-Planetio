@@ -156,6 +156,25 @@ public class WaveManager : MonoBehaviour
         if (IsBreak) timer = 0f;
     }
 
+    // Enemies each spawner sends in this wave (the chosen level adds more).
+    static int CountPerSpawner(Wave w)
+    {
+        LevelDef level = GameSession.Level;
+        return level != null ? Mathf.Max(1, Mathf.CeilToInt(w.enemiesPerSpawner * level.enemyCountMultiplier)) : w.enemiesPerSpawner;
+    }
+
+    // Before the first wave the spawners still hold their scene values, so the HUD asks here instead.
+    public int FirstWaveTotal
+    {
+        get
+        {
+            if (waves == null || waves.Length == 0) return 0;
+            int n = 0;
+            foreach (EnemySpawner s in spawners) if (s != null) n++;
+            return n * CountPerSpawner(waves[0]);
+        }
+    }
+
     void StartWave()
     {
         Wave w = waves[waveIndex];
@@ -164,12 +183,11 @@ public class WaveManager : MonoBehaviour
         // The chosen level makes every wave harder (no session = x1).
         LevelDef level = GameSession.Level;
         float health = w.healthMultiplier, damage = w.damageMultiplier;
-        int count = w.enemiesPerSpawner;
+        int count = CountPerSpawner(w);
         if (level != null)
         {
             health *= level.enemyHealthMultiplier;
             damage *= level.enemyDamageMultiplier;
-            count = Mathf.Max(1, Mathf.CeilToInt(count * level.enemyCountMultiplier));
         }
 
         foreach (EnemySpawner s in spawners)

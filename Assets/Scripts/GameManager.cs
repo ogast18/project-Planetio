@@ -127,6 +127,10 @@ public class GameManager : MonoBehaviour
             if (!s.IsFinished) allFinished = false;
         }
 
+        // Before the first wave starts the spawners are not set up yet: show the first wave's real size.
+        WaveManager wm = WaveManager.Instance;
+        if (wm != null && wm.CurrentState == WaveManager.State.Waiting && wm.WaveNumber <= 1) remaining = wm.FirstWaveTotal;
+
         // Only rewrite the HUD text when the number changes.
         // Hidden while the player is still choosing where the base lands (it would overlap the placement hint).
         bool placing = BasePlacement.Instance != null && BasePlacement.Instance.IsPlacing;
