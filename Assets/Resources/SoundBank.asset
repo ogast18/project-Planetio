@@ -42,5 +42,9 @@ MonoBehaviour:
   - {fileID: 8300000, guid: ac7a3d4ccda64cb468c0fe9185669291, type: 3}
   summon:
   - {fileID: 8300000, guid: 3b76b62141f8e9446a88a4643389df57, type: 3}
+  baseEngine:
+  - {fileID: 8300000, guid: bcdb37d90a63be64eabfcd9f475370d9, type: 3}
+  baseDoor:
+  - {fileID: 8300000, guid: d8a70d70b9c92cb4cb4f0ea6881c69e0, type: 3}
   musicMenu: {fileID: 0}
   musicBattle: {fileID: 0}

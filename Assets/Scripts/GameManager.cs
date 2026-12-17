@@ -49,6 +49,7 @@ public class GameManager : MonoBehaviour
 
     Health vehicleHealth;
     bool hadBase, hadVehicle;
+    bool departing;         // the base is taking off; nothing else may end the round meanwhile
 
     TextMeshProUGUI hudText;
     GameObject endScreen;
@@ -86,7 +87,7 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        if (Current != State.Playing) return;
+        if (Current != State.Playing || departing) return;
 
         // Lost?
         if (hadBase && (PlayerBase.Instance == null || !PlayerBase.Instance.Health.IsAlive))
@@ -110,7 +111,7 @@ public class GameManager : MonoBehaviour
                 return;
             }
             if (!ReturnOpen) { ReturnOpen = true; hudText.text = clearText; }
-            if (ReturnedToBase()) End(State.Won, winTitle, winText);
+            if (ReturnedToBase()) StartCoroutine(Leave(State.Won, winTitle, winText));
             return;
         }
 
@@ -161,7 +162,19 @@ public class GameManager : MonoBehaviour
     // Leave the level between waves: all loot is kept, but the level is not completed.
     public void Retreat()
     {
-        if (Current == State.Playing) End(State.Retreated, retreatTitle, retreatText);
+        if (Current == State.Playing && !departing) StartCoroutine(Leave(State.Retreated, retreatTitle, retreatText));
+    }
+
+    // The vehicle drives into the base and it takes off (a cinematic), then the end screen comes.
+    // Without a landed base or a living vehicle there is nothing to show, so the round ends at once.
+    IEnumerator Leave(State result, string title, string subtitle)
+    {
+        departing = true;
+        BasePlacement bp = BasePlacement.Instance;
+        if (bp != null && bp.CanDepart && hadVehicle && vehicleHealth != null && vehicleHealth.IsAlive)
+            yield return bp.Depart();
+        Cinematic.Show(false);
+        if (Current == State.Playing) End(result, title, subtitle);   // not when the pause menu abandoned the round meanwhile
     }
 
     // Leave from the pause box, straight to the menu. Between waves it is a normal retreat (all loot kept). During a wave it

@@ -35,6 +35,10 @@ public class SoundBank : ScriptableObject
     public AudioClip[] bossSlam;
     public AudioClip[] summon;
 
+    [Header("Base lander")]
+    public AudioClip[] baseEngine;         // lander landing / take-off
+    public AudioClip[] baseDoor;           // lander door opening / closing
+
     [Header("Music (loops)")]
     public AudioClip musicMenu;
     public AudioClip musicBattle;

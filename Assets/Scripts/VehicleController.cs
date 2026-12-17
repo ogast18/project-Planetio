@@ -29,6 +29,8 @@ public class VehicleController : MonoBehaviour
     Rigidbody rb;
     Health health;
     HullStats.Resolved h;   // this frame's stats (level applied)
+
+    public float MaxSpeed => h.maxSpeed;   // forward top speed at the current level
     AudioSource engine;     // the hull's engine loop, if it has one
     float yaw;          // our own heading in degrees (0 = facing +Z). Collisions can't change it.
     bool reversing;

@@ -114,6 +114,7 @@ public class WaveManager : MonoBehaviour
     void Update()
     {
         UpdateHud();
+        if (Cinematic.IsOn) return;   // the base is landing or taking off: no countdown, no next wave
 
         switch (CurrentState)
         {

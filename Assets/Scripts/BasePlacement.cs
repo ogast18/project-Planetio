@@ -27,19 +27,26 @@ public class BasePlacement : MonoBehaviour
     [Tooltip("Seconds before touchdown when the legs start to unfold")]
     [SerializeField] float legTime = 0.7f;
     [Tooltip("Seconds the door takes to open, and again to close")]
-    [SerializeField] float doorTime = 0.5f;
+    [SerializeField] float doorTime = 1f;
     [Tooltip("Seconds the vehicle takes to drive out of the base")]
     [SerializeField] float exitTime = 1f;
-    [Tooltip("Radius of the dust ring at touchdown, in metres")]
-    [SerializeField] float ringRadius = 3.5f;
+    [Tooltip("Speed of the vehicle driving to the door on its own at the end of a level, as a share of its top speed")]
+    [SerializeField, Range(0.1f, 1f)] float driveSpeedShare = 0.7f;
 
     public bool IsPlacing { get; private set; }
+
+    readonly System.Collections.Generic.List<Vector3> route = new System.Collections.Generic.List<Vector3>();   // reused for the drive back
+
+    // True once the base has landed, so it can take off again.
+    public bool CanDepart => playerBase != null && !IsPlacing && doorDir != Vector3.zero;
 
     // Defaults when the base has no BaseStats asset.
     const float DefaultWallGap = 1.5f;
     const float DefaultSpawnDistance = 10f;
     const float VehicleInsideDistance = 0.4f;  // how far from the base centre the vehicle waits, towards the door
     const float CavityFloor = 0.35f;           // the base's cavity floor is this far above the ground
+    const float RampLength = 1.6f;             // the open door reaches this far out, so the vehicle waits past it
+    const float DustHeight = 5f;               // below this height the engines blow dust off the ground
     const float FloorClearance = 0.1f;     // the ground collider's top is at y = 0; start the check just above it
     static readonly Color Valid = new Color(0.3f, 1f, 0.4f, 0.4f);
     static readonly Color Invalid = new Color(1f, 0.3f, 0.25f, 0.4f);
@@ -51,6 +58,7 @@ public class BasePlacement : MonoBehaviour
     MapBuilder map;
     float wallGap, minSpawnDistance;
     float vehicleRadius;                   // half the vehicle's widest side, so it comes out clear of the base
+    Vector3 doorDir;                       // the way the door faces, set when the base lands
 
     Bounds footprint;                      // the base's world bounds before it was hidden
     Vector3 centerOffset;                  // base transform position -> footprint centre (XZ)
@@ -172,7 +180,47 @@ public class BasePlacement : MonoBehaviour
             if (col.attachedRigidbody != null) continue;      // moving things are not walls
             return "Too close to a wall";
         }
+
+        // 4. Room in front of at least one side for the door ramp and the vehicle.
+        if (DoorSide(center) == Vector3.zero) return "No room for the door";
         return null;
+    }
+
+    // The side the door faces: towards the map centre if there is room for the ramp and the vehicle there,
+    // else the next best of the four sides. Vector3.zero = no side has room.
+    Vector3 DoorSide(Vector3 center)
+    {
+        Vector3 mapCenter = map != null ? map.transform.position : Vector3.zero;
+        Vector3 d = mapCenter - center;
+        Vector3 x = new Vector3(d.x >= 0f ? 1f : -1f, 0f, 0f);
+        Vector3 z = new Vector3(0f, 0f, d.z >= 0f ? 1f : -1f);
+        bool xFirst = Mathf.Abs(d.x) > Mathf.Abs(d.z);
+        Vector3 a = xFirst ? x : z, b = xFirst ? z : x;
+        if (DoorClear(center, a)) return a;
+        if (DoorClear(center, b)) return b;
+        if (DoorClear(center, -b)) return -b;
+        if (DoorClear(center, -a)) return -a;
+        return Vector3.zero;
+    }
+
+    // No wall in the strip in front of that side: the ramp, then the vehicle, with a little room on both sides.
+    bool DoorClear(Vector3 center, Vector3 dir)
+    {
+        Vector3 half = footprint.extents;
+        float edge = Mathf.Abs(dir.x) > 0.5f ? half.x : half.z;
+        float length = RampLength + 2f * vehicleRadius + wallGap * 0.5f;
+        float across = Mathf.Max(1.3f, vehicleRadius + 0.4f);   // the door is 2 m wide
+        float bottom = FloorClearance, top = 1.5f;
+        Vector3 boxCenter = center + dir * (edge + length * 0.5f);
+        boxCenter.y = (bottom + top) * 0.5f;
+        Vector3 boxHalf = Mathf.Abs(dir.x) > 0.5f
+            ? new Vector3(length * 0.5f, (top - bottom) * 0.5f, across)
+            : new Vector3(across, (top - bottom) * 0.5f, length * 0.5f);
+
+        int n = Physics.OverlapBoxNonAlloc(boxCenter, boxHalf, hits, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+            if (hits[i].attachedRigidbody == null) return false;   // moving things are not walls
+        return true;
     }
 
     static bool TooClose(Vector3 a, Vector3 b, float minSqr)
@@ -194,12 +242,10 @@ public class BasePlacement : MonoBehaviour
     // IsPlacing stays true until the door has closed again, so no wave starts earlier.
     IEnumerator Land()
     {
-        // Face the door (the model's -Z) at the map centre, in 90 degree steps so the square footprint stays valid.
-        Vector3 mapCenter = map != null ? map.transform.position : Vector3.zero;
-        Vector3 dir = mapCenter - spot;
-        dir.y = 0f;
-        dir = Mathf.Abs(dir.x) > Mathf.Abs(dir.z) ? new Vector3(Mathf.Sign(dir.x), 0f, 0f)
-                                                  : new Vector3(0f, 0f, dir.z != 0f ? Mathf.Sign(dir.z) : -1f);
+        // Face the door (the model's -Z) at the free side nearest the map centre, in 90 degree steps so the square footprint stays valid.
+        Vector3 dir = DoorSide(spot);
+        if (dir == Vector3.zero) dir = Vector3.back;   // Validate refused such spots; only a safety net
+        doorDir = dir;
 
         // centerOffset was measured with the old rotation; turn it with the base.
         Transform bt = playerBase.transform;
@@ -214,9 +260,9 @@ public class BasePlacement : MonoBehaviour
 
         Destroy(uiRoot);
         Destroy(ghost);
+        Cinematic.Show(true);
 
-        var visual = playerBase.GetComponentInChildren<LanderBaseVisual>(true);
-        if (visual == null) visual = playerBase.gameObject.AddComponent<LanderBaseVisual>();
+        LanderBaseVisual visual = Visual();
         visual.SetLegs(0f);
         visual.SetDoor(0f);
 
@@ -240,27 +286,30 @@ public class BasePlacement : MonoBehaviour
         if (cameraFollow != null) cameraFollow.SetOverview(false);
 
         // Descent with ease-out; the legs open during the last legTime seconds.
+        Vector3 ground = new Vector3(landed.x, 0.05f, landed.z);
+        if (SoundBank.Instance != null) Audio.Play(SoundBank.Instance.baseEngine, ground);
+        visual.SetThrusters(true);
         for (float t = 0f; t < dropTime; t += Time.deltaTime)
         {
             float k = 1f - Mathf.Clamp01(t / dropTime);
-            bt.position = landed + Vector3.up * (dropHeight * k * k * k);
+            float height = dropHeight * k * k * k;
+            bt.position = landed + Vector3.up * height;
             visual.SetLegs(Mathf.Clamp01((t - (dropTime - legTime)) / legTime));
+            visual.Dust(1f - height / DustHeight);
             yield return null;
         }
         bt.position = landed;
         visual.SetLegs(1f);
 
         // Touchdown.
-        Vector3 ground = new Vector3(landed.x, 0.05f, landed.z);     // just above the floor so the ring is not z-fighting
-        PlanetDef planet = MapBuilder.CurrentPlanet();
-        Vfx.Play(Vfx.Kind.BossSlamRing, ground, planet != null ? planet.groundColor : new Color(0.62f, 0.52f, 0.38f), ringRadius);
+        visual.SetThrusters(false);
+        visual.DustBurst();
         if (SoundBank.Instance != null) Audio.Play(SoundBank.Instance.bossSlam, ground, 0.6f);
         Haptics.Pulse(60);
         if (cameraFollow != null) cameraFollow.Shake(0.35f, 0.35f);
 
         yield return Wait(0.2f);
-        for (float t = 0f; t < doorTime; t += Time.deltaTime) { visual.SetDoor(t / doorTime); yield return null; }
-        visual.SetDoor(1f);
+        yield return MoveDoor(visual, true);
 
         if (vehicle != null)
         {
@@ -285,10 +334,134 @@ public class BasePlacement : MonoBehaviour
             if (vc != null) vc.enabled = true;
         }
 
-        for (float t = 0f; t < doorTime; t += Time.deltaTime) { visual.SetDoor(1f - t / doorTime); yield return null; }
-        visual.SetDoor(0f);
+        yield return MoveDoor(visual, false);
 
+        Cinematic.Show(false);
         IsPlacing = false;
+    }
+
+    // The base takes off again at the end of a level. The vehicle drives into it by itself, the door closes and the
+    // base flies away. After a retreat the vehicle may be far away: it drives the whole way back.
+    // The letterbox stays on: the caller hides it just before the end screen.
+    public IEnumerator Depart()
+    {
+        Cinematic.Show(true);
+        Transform bt = playerBase.transform;
+        Vector3 landed = bt.position;
+        LanderBaseVisual visual = Visual();
+        Vector3 dir = doorDir;
+
+        if (vehicle != null)
+        {
+            Transform vt = vehicle.transform;
+            Rigidbody rb = vehicle.GetComponent<Rigidbody>();
+            var vc = vehicle.GetComponent<VehicleController>();
+            if (vc != null) vc.enabled = false;
+            if (rb != null)                // the level ends, so none of this is set back
+            {
+                rb.linearVelocity = Vector3.zero;
+                rb.isKinematic = true;
+                rb.interpolation = RigidbodyInterpolation.None;   // else interpolation keeps pulling the transform back to the old body pose
+            }
+
+            float y = vt.position.y;
+            Vector3 outside = OutsidePoint(dir, y);
+            Quaternion toBase = Quaternion.LookRotation(-dir);
+
+            // Drive back along an A* route around walls and the base (the same NavGrid the enemies use);
+            // without a grid, or with no route, it drives straight.
+            NavGrid nav = FindFirstObjectByType<NavGrid>();
+            if (nav == null || !nav.FindPath(vt.position, outside, 0.3f, false, route)) route.Clear();
+            route.Add(outside);
+            // The vehicle stays exactly on the route (cutting a corner could take it through a wall). Only the speed
+            // (up from rest, down into the stop) and the turning are smoothed.
+            float driveSpeed = vc != null && vc.MaxSpeed > 0f ? vc.MaxSpeed * driveSpeedShare : 4f;
+            float remaining = 0f;
+            Vector3 prev = vt.position;
+            for (int i = 0; i < route.Count; i++)
+            {
+                route[i] = new Vector3(route[i].x, y, route[i].z);
+                remaining += Vector3.Distance(prev, route[i]);
+                prev = route[i];
+            }
+            float speed = 0f;
+            Vector3 pos = new Vector3(vt.position.x, y, vt.position.z);   // tracked here, never read back from the transform
+            for (int i = 0; i < route.Count; i++)
+            {
+                while (true)
+                {
+                    float dt = Time.deltaTime;
+                    Vector3 to = route[i] - pos;
+                    float dist = to.magnitude;
+                    if (dist < 0.01f) break;
+                    speed = Mathf.MoveTowards(speed, Mathf.Min(driveSpeed, remaining * 2.5f + 0.5f), driveSpeed * 2f * dt);
+                    float step = Mathf.Min(dist, speed * dt);
+                    pos += to / dist * step;
+                    vt.position = pos;
+                    remaining -= step;
+                    vt.rotation = Quaternion.Slerp(vt.rotation, Quaternion.LookRotation(to), Mathf.Min(1f, 10f * dt));
+                    yield return null;
+                }
+            }
+            vt.position = outside;
+
+            Quaternion from = vt.rotation;
+            for (float t = 0f; t < 0.4f; t += Time.deltaTime)
+            {
+                vt.rotation = Quaternion.Slerp(from, toBase, t / 0.4f);
+                yield return null;
+            }
+            vt.rotation = toBase;
+
+            yield return MoveDoor(visual, true);
+
+            Vector3 inside = new Vector3(landed.x + dir.x * VehicleInsideDistance, y + CavityFloor, landed.z + dir.z * VehicleInsideDistance);
+            for (float t = 0f; t < exitTime; t += Time.deltaTime)
+            {
+                vt.position = Vector3.Lerp(outside, inside, Mathf.SmoothStep(0f, 1f, t / exitTime));
+                yield return null;
+            }
+            vehicle.SetActive(false);
+
+            yield return MoveDoor(visual, false);
+        }
+
+        // Take-off: legs fold, the base rises with ease-in.
+        if (SoundBank.Instance != null) Audio.Play(SoundBank.Instance.baseEngine, landed);
+        visual.SetThrusters(true);
+        if (cameraFollow != null) cameraFollow.Shake(0.2f, 0.4f);
+        for (float t = 0f; t < dropTime; t += Time.deltaTime)
+        {
+            float k = Mathf.Clamp01(t / dropTime);
+            float height = dropHeight * k * k * k;
+            bt.position = landed + Vector3.up * height;
+            visual.SetLegs(1f - Mathf.Clamp01(t / legTime));
+            visual.Dust(1f - height / DustHeight);
+            yield return null;
+        }
+        bt.position = landed + Vector3.up * dropHeight;
+        visual.SetLegs(0f);
+        visual.Dust(0f);
+        visual.SetThrusters(false);
+    }
+
+    LanderBaseVisual Visual()
+    {
+        var visual = playerBase.GetComponentInChildren<LanderBaseVisual>(true);
+        return visual != null ? visual : playerBase.gameObject.AddComponent<LanderBaseVisual>();
+    }
+
+    // Opens or closes the door over doorTime, with its sound.
+    IEnumerator MoveDoor(LanderBaseVisual visual, bool open)
+    {
+        if (SoundBank.Instance != null) Audio.Play(SoundBank.Instance.baseDoor, playerBase.transform.position, 1f, 0f);
+        for (float t = 0f; t < doorTime; t += Time.deltaTime)
+        {
+            float k = t / doorTime;
+            visual.SetDoor(open ? k : 1f - k);
+            yield return null;
+        }
+        visual.SetDoor(open ? 1f : 0f);
     }
 
     static IEnumerator Wait(float seconds)
@@ -302,7 +475,7 @@ public class BasePlacement : MonoBehaviour
         Vector3 half = footprint.extents;
         float tx = Mathf.Abs(dir.x) > 0.0001f ? half.x / Mathf.Abs(dir.x) : float.MaxValue;
         float tz = Mathf.Abs(dir.z) > 0.0001f ? half.z / Mathf.Abs(dir.z) : float.MaxValue;
-        float dist = Mathf.Min(tx, tz) + vehicleRadius + wallGap * 0.5f;
+        float dist = Mathf.Min(tx, tz) + RampLength + vehicleRadius + wallGap * 0.5f;
         Vector3 pos = spot + dir * dist;
         return new Vector3(pos.x, y, pos.z);
     }
