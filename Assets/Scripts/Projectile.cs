@@ -31,6 +31,7 @@ public class Projectile : MonoBehaviour
     float remainingDistance;
     Team ownerTeam;
     Rigidbody ignoreBody;          // the shooter's own body, never hit by its own bullets
+    Health ignoreHealth;           // a friendly solid thing the bullet flies through (the base, for shots from its roof)
     bool startChecked;
     TrailRenderer[] trails;
 
@@ -97,6 +98,7 @@ public class Projectile : MonoBehaviour
         InPool = true;
         onDamageDealt = null;
         ignoreBody = null;
+        ignoreHealth = null;
     }
 
     // Instead of Destroy: gives the bullet back to the pool.
@@ -113,8 +115,9 @@ public class Projectile : MonoBehaviour
 
     public void Launch(Vector3 dir, float speed, float damage, float range, Team ownerTeam, Rigidbody ignoreBody = null, float knockback = 0f,
                        System.Action<float, Vector3> onDamageDealt = null, float armorPenetration = 0f,
-                       AnimationCurve damageFalloff = null, float size = 1f)
+                       AnimationCurve damageFalloff = null, float size = 1f, Health ignoreHealth = null)
     {
+        this.ignoreHealth = ignoreHealth;
         this.onDamageDealt = onDamageDealt;
         this.armorPenetration = armorPenetration;
         this.damageFalloff = damageFalloff;
@@ -157,7 +160,7 @@ public class Projectile : MonoBehaviour
 
                 // Same team: fly through, unless it is solid for friends (the base). Anything else stops the bullet.
                 bool friendly = health != null && health.team == ownerTeam;
-                if (!friendly || health.blocksFriendlyShots)
+                if ((!friendly || health.blocksFriendlyShots) && (ignoreHealth == null || health != ignoreHealth))
                 {
                     if (!friendly && health != null)
                     {
@@ -203,6 +206,7 @@ public class Projectile : MonoBehaviour
             if (ignoreBody != null && c.attachedRigidbody == ignoreBody) continue;
 
             Health h = c.GetComponentInParent<Health>();
+            if (h != null && h == ignoreHealth) continue;                                 // the base it was fired from
             if (h != null && h.team == ownerTeam && !h.blocksFriendlyShots) continue;     // friendly: ignore
             if (h != null && h.team == ownerTeam) { blocked = true; continue; }          // friendly but solid (the base)
 

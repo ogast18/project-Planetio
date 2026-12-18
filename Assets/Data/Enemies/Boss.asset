@@ -103,4 +103,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ed7abaa164f4e9946abdaa70b781c5b2, type: 2}
   - {fileID: 11400000, guid: ad99a37fd7aad3e4e82fa7fbc096c210, type: 2}
   - {fileID: 11400000, guid: a49527aa75b0b8145ab0c4393e52a86f, type: 2}
+  - {fileID: 11400000, guid: 01d21793f3f890e4dbc0c4dd853e04f2, type: 2}
+  - {fileID: 11400000, guid: 4716a7732e9850545bc452b83820fc44, type: 2}
+  - {fileID: 11400000, guid: ce7f02ea89402284086a0b6baf8b8c71, type: 2}
   secondBlueprintChance: 0.3

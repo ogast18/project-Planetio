@@ -260,6 +260,43 @@ public partial class MainMenu
                 Rebuild();
             });
         }
+        // An attribute is installed into (or taken out of) the same loadout; the base tier decides how many fit.
+        else if (item is BaseAttribute)
+        {
+            Inventory.LoadoutData lo = Inventory.Loadout(Inventory.SelectedLoadout);
+            string id = item.name;
+            bool equipped = lo.attributes.Contains(id);
+            bool full = !equipped && lo.attributes.Count >= Progression.BaseSlots();
+            Button equip = UIKit.NewButton(buttons, equipped ? "UNEQUIP" : full ? "REPLACE" : "EQUIP", equipped ? UIKit.Grey : full ? UIKit.Amber : UIKit.Green, 250f, 80f, 28);
+            equip.interactable = level >= 1;
+            // No free slot: let the player pick which installed attribute to swap out.
+            equip.onClick.AddListener(() => { if (full) OpenReplace(lo, item); else ToggleAttribute(lo, id); });
+        }
+    }
+
+    // Lists what is installed; SWAP puts the new attribute in that one's place.
+    void OpenReplace(Inventory.LoadoutData lo, ScriptableObject item)
+    {
+        RectTransform body = OpenPopup("Replace with " + item.name, false, out RectTransform footer);
+        for (int i = 0; i < lo.attributes.Count; i++)
+        {
+            int index = i;
+            BaseAttribute installed = Progression.Loadout<BaseAttribute>(lo.attributes[i], out _);
+            RectTransform row = UIKit.NewHRow(body, 90f, 24f);
+            if (installed != null) UIKit.Size(AddIcon(row, installed, true, 40).transform, 70f, 70f, 0f);
+            TextMeshProUGUI name = UIKit.NewText(row, lo.attributes[i] + "  T" + (installed != null ? Progression.Tier(installed) : 0), 38, TextAnchor.MiddleLeft);
+            name.color = UIKit.TextSoft;
+            UIKit.Size(name.transform, -1f, -1f, 1f);
+            Button swap = UIKit.NewButton(row, "SWAP", UIKit.Amber, 200f, 80f, 30);
+            swap.onClick.AddListener(() =>
+            {
+                lo.attributes[index] = item.name;
+                Inventory.Save();
+                ClosePopup();
+                Rebuild();
+            });
+        }
+        AddClose(footer, "CANCEL");
     }
 
     // Fills sb with one line per stat: "HP 120 › 135" (only "HP 120" at max level, or when the item is not built:
