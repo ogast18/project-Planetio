@@ -91,6 +91,10 @@ MonoBehaviour:
   visualStages:
   - fromLevel: 1
     visualPrefab: {fileID: 147294137432025919, guid: c5d442d48c4f77c4180f912dcb6dd78c, type: 3}
+  - fromLevel: 11
+    visualPrefab: {fileID: 1139957659663365806, guid: 4991f80953e3c41469a2b1e3ddaadcb0, type: 3}
+  - fromLevel: 21
+    visualPrefab: {fileID: 4305887956178179146, guid: 0c21c3562c6db9840b0053a8dec1fa1c, type: 3}
   milestones:
   - level: 10
     rangeBonus: 1.5
