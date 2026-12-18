@@ -71,7 +71,7 @@ public static class HangarIconBaker
         {
             if (asset is HullStats h) prefab = h.GetVisualPrefab(1);
             else if (asset is TurretStats t) prefab = t.GetVisualPrefab(1);
-            else if (asset is BaseAttribute a) prefab = a.visualPrefab;
+            else if (asset is BaseAttribute a) prefab = a.iconModel != null ? a.iconModel : a.At(1)?.visualPrefab;
         }
         if (prefab == null) { Debug.LogWarning("No model to bake an icon for " + asset.name, asset); return false; }
 
@@ -137,7 +137,25 @@ public static class HangarIconBaker
         Vector3 direction = new Vector3(1f, 0.7f, 1f).normalized;   // the models face +Z
         cam.transform.position = bounds.center + direction * distance;
         cam.transform.LookAt(bounds.center);
+
+        // The 0.8 above crops tall thin models (a mast): back off until every bounds corner is inside the icon.
+        for (int step = 0; step < 12 && !CornersInView(cam, bounds); step++)
+        {
+            distance *= 1.1f;
+            cam.transform.position = bounds.center + direction * distance;
+        }
         cam.nearClipPlane = Mathf.Max(0.01f, distance - radius * 1.2f);
         cam.farClipPlane = distance + radius * 1.2f;
+    }
+
+    static bool CornersInView(Camera cam, Bounds b)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 c = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+            Vector3 v = cam.WorldToViewportPoint(c);
+            if (v.x < 0.02f || v.x > 0.98f || v.y < 0.02f || v.y > 0.98f) return false;
+        }
+        return true;
     }
 }

@@ -6,7 +6,7 @@ public class Blueprint : ScriptableObject
 {
     [Tooltip("Key in the save file. Filled from the asset name; do not change it after release or saved progress is lost")]
     public string id;
-    [Tooltip("A HullStats, TurretStats, BaseStats or BaseAttribute asset (an attribute only has tier 1: the blueprint unlocks it)")]
+    [Tooltip("A HullStats, TurretStats, BaseStats or BaseAttribute asset (an attribute has 3 tiers like the base: one blueprint per tier)")]
     public ScriptableObject item;
     [Range(1, 3)] public int tier = 1;
     [Tooltip("What a duplicate (already owned) blueprint turns into")]

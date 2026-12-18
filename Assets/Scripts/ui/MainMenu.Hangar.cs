@@ -137,15 +137,14 @@ public partial class MainMenu
         }
     }
 
-    // "T2 · Lv14", "Not built", attributes "Unlocked" / "Locked".
+    // "T2 · Lv14", "T2" (base, attributes), "Not built", attributes "Locked".
     string ItemState(ScriptableObject item)
     {
         int level = Progression.Level(item);
-        if (item is BaseAttribute) return level < 1 ? "Locked" : "Unlocked";
-        if (level < 1) return "Not built";
+        if (level < 1) return item is BaseAttribute ? "Locked" : "Not built";
         sb.Clear();
         sb.Append('T').Append(Progression.Tier(item));
-        if (!(item is BaseStats)) sb.Append(" · Lv").Append(level);
+        if (!(item is BaseStats || item is BaseAttribute)) sb.Append(" · Lv").Append(level);
         return sb.ToString();
     }
 
@@ -237,9 +236,8 @@ public partial class MainMenu
         RectTransform buttons = UIKit.NewHRow(panel, 80f);
         UIKit.Anchor(buttons, 0.03f, 0.03f, 0.97f, 0.22f);
 
-        bool isAttribute = item is BaseAttribute;
         Progression.Action action = Progression.NextAction(item);
-        string label = action == Progression.Action.Build ? (isAttribute ? "UNLOCK" : "BUILD")
+        string label = action == Progression.Action.Build ? "BUILD"
                      : action == Progression.Action.LevelUp ? "LEVEL UP"
                      : action == Progression.Action.TierUp ? "TIER UP" : "MAX";
         Button act = UIKit.NewButton(buttons, label, action == Progression.Action.TierUp ? UIKit.Amber : UIKit.Blue, -1f, 80f, 32);
@@ -303,11 +301,17 @@ public partial class MainMenu
         }
         else if (item is BaseAttribute attribute)
         {
-            if (attribute.armorBonus != 0f) sb.Append("Armor +").Append(attribute.armorBonus.ToString("0.#")).Append("%\n");
-            if (!Mathf.Approximately(attribute.maxHealthMultiplier, 1f)) sb.Append("Max HP x").Append(attribute.maxHealthMultiplier.ToString("0.##")).Append('\n');
-            if (attribute.breakRegenBonus != 0f) sb.Append("Repair +").Append(attribute.breakRegenBonus.ToString("0.#")).Append("%/s\n");
-            if (attribute.vehicleRepairBonus != 0f) sb.Append("Vehicle repair +").Append(attribute.vehicleRepairBonus.ToString("0.#")).Append("%/s\n");
-            if (attribute.repairRangeBonus != 0f) sb.Append("Repair range +").Append(attribute.repairRangeBonus.ToString("0.#")).Append('\n');
+            // The numbers of the current tier (tier 1 while not built, to show what building gives).
+            BaseAttribute.Tier t = attribute.At(Mathf.Max(1, Progression.Tier(attribute)));
+            if (t != null)
+            {
+                if (t.armorBonus != 0f) sb.Append("Armor +").Append(t.armorBonus.ToString("0.#")).Append("%\n");
+                if (!Mathf.Approximately(t.maxHealthMultiplier, 1f)) sb.Append("Max HP x").Append(t.maxHealthMultiplier.ToString("0.##")).Append('\n');
+                if (t.breakRegenBonus != 0f) sb.Append("Repair +").Append(t.breakRegenBonus.ToString("0.#")).Append("%/s\n");
+                if (t.vehicleRepairBonus != 0f) sb.Append("Vehicle repair +").Append(t.vehicleRepairBonus.ToString("0.#")).Append("%/s\n");
+                if (t.repairRangeBonus != 0f) sb.Append("Repair range +").Append(t.repairRangeBonus.ToString("0.#")).Append('\n');
+                if (!Mathf.Approximately(t.lootChanceMultiplier, 1f)) sb.Append("Loot chance x").Append(t.lootChanceMultiplier.ToString("0.##")).Append('\n');
+            }
             sb.Append(attribute.description);
         }
     }

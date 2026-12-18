@@ -31,8 +31,8 @@ public class PlayerBase : MonoBehaviour
     HealGlow baseGlow, vehicleGlow;
     float nextVehicleSearch;
     float nextHitHaptic;                    // the base is hit all the time in a fight: buzz at most twice a second
-    readonly Dictionary<BaseAttribute, GameObject> visuals = new Dictionary<BaseAttribute, GameObject>();
-    readonly List<BaseAttribute> removeTemp = new List<BaseAttribute>();
+    readonly Dictionary<GameObject, GameObject> visuals = new Dictionary<GameObject, GameObject>();   // prefab -> instance
+    readonly List<GameObject> removeTemp = new List<GameObject>();
 
     void Awake()
     {
@@ -102,6 +102,9 @@ public class PlayerBase : MonoBehaviour
             RepairDuringBreak(Time.deltaTime);
     }
 
+    // An attribute's level is its tier. A scene attribute with no save level counts as tier 1.
+    static int AttributeTier(BaseAttribute a) => Mathf.Clamp(Progression.Level(a), 1, BaseAttribute.MaxTier);
+
     // The tier's numbers with every installed attribute added on top.
     BaseStats.Resolved Resolve()
     {
@@ -110,11 +113,14 @@ public class PlayerBase : MonoBehaviour
         foreach (BaseAttribute a in attributes)
         {
             if (a == null) continue;
-            r.maxHealth *= a.maxHealthMultiplier;
-            r.armorPercent += a.armorBonus;
-            r.breakRegenPercentPerSecond += a.breakRegenBonus;
-            r.vehicleRepairPercentPerSecond += a.vehicleRepairBonus;
-            r.repairRange += a.repairRangeBonus;
+            BaseAttribute.Tier t = a.At(AttributeTier(a));
+            if (t == null) continue;
+            r.maxHealth *= t.maxHealthMultiplier;
+            r.armorPercent += t.armorBonus;
+            r.breakRegenPercentPerSecond += t.breakRegenBonus;
+            r.vehicleRepairPercentPerSecond += t.vehicleRepairBonus;
+            r.repairRange += t.repairRangeBonus;
+            r.lootChanceMultiplier *= t.lootChanceMultiplier;
         }
 
         r.armorPercent = Mathf.Clamp(r.armorPercent, 0f, 90f);
@@ -156,25 +162,40 @@ public class PlayerBase : MonoBehaviour
 
     // ---- Attribute visuals -----------------------------------------------------
 
-    // Shows the visual of every installed attribute and removes the ones that were taken away.
+    // The visual prefab of an attribute's current tier (null if none).
+    static GameObject CurrentVisual(BaseAttribute a)
+    {
+        if (a == null) return null;
+        BaseAttribute.Tier t = a.At(AttributeTier(a));
+        return t != null ? t.visualPrefab : null;
+    }
+
+    // Shows the visual of every installed attribute's current tier and removes the ones no longer needed
+    // (an attribute taken away, or upgraded to a tier with another look).
     void SyncVisuals()
     {
         Transform parent = visualAnchor != null ? visualAnchor : transform;
 
         foreach (BaseAttribute a in attributes)
         {
-            if (a == null || a.visualPrefab == null || visuals.ContainsKey(a)) continue;
-            visuals[a] = Instantiate(a.visualPrefab, parent);
+            GameObject prefab = CurrentVisual(a);
+            if (prefab == null || visuals.ContainsKey(prefab)) continue;
+            visuals[prefab] = Instantiate(prefab, parent);
         }
 
         removeTemp.Clear();
         foreach (var pair in visuals)
-            if (!attributes.Contains(pair.Key)) removeTemp.Add(pair.Key);
-
-        foreach (BaseAttribute a in removeTemp)
         {
-            Destroy(visuals[a]);
-            visuals.Remove(a);
+            bool wanted = false;
+            foreach (BaseAttribute a in attributes)
+                if (CurrentVisual(a) == pair.Key) { wanted = true; break; }
+            if (!wanted) removeTemp.Add(pair.Key);
+        }
+
+        foreach (GameObject prefab in removeTemp)
+        {
+            Destroy(visuals[prefab]);
+            visuals.Remove(prefab);
         }
     }
 }

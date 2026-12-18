@@ -45,11 +45,12 @@ public class BaseStats : ScriptableObject
     public struct Resolved
     {
         public float maxHealth, armorPercent, breakRegenPercentPerSecond, vehicleRepairPercentPerSecond, repairRange;
+        public float lootChanceMultiplier;
     }
 
     public Resolved AtTier(int tier)
     {
-        if (tiers == null || tiers.Length == 0) return default;
+        if (tiers == null || tiers.Length == 0) return new Resolved { lootChanceMultiplier = 1f };
 
         Tier t = tiers[Mathf.Clamp(tier - 1, 0, tiers.Length - 1)];
         return new Resolved
@@ -58,7 +59,8 @@ public class BaseStats : ScriptableObject
             armorPercent = t.armorPercent,
             breakRegenPercentPerSecond = t.breakRegenPercentPerSecond,
             vehicleRepairPercentPerSecond = t.vehicleRepairPercentPerSecond,
-            repairRange = t.repairRange
+            repairRange = t.repairRange,
+            lootChanceMultiplier = 1f   // the base itself gives no loot bonus
         };
     }
 }

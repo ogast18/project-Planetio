@@ -3,9 +3,8 @@ using UnityEngine;
 
 // The upgrade rules, no UI. Items are HullStats, TurretStats, BaseStats and BaseAttribute assets.
 // Level 0 = not built. Hulls and turrets go 1..30 in tiers of 10 levels (T1 1-10, T2 11-20, T3 21-30).
-// The base has no levels, only tiers 1..3, so its "level" IS its tier (1 level per tier).
-// A base attribute is built once (level 1 = unlocked, tier 1 only).
-// Build (0 to 1) and tier up (10 to 11, 20 to 21, base 1 to 2 to 3) need the blueprint of the target tier plus
+// The base and its attributes have no levels, only tiers 1..3, so their "level" IS their tier (1 level per tier).
+// Build (0 to 1) and tier up (10 to 11, 20 to 21, base or attribute 1 to 2 to 3) need the blueprint of the target tier plus
 // its craft cost. A level up inside a tier costs common materials from LootSettings.
 public static class Progression
 {
@@ -83,7 +82,7 @@ public static class Progression
     public static int LevelsPerTier(ScriptableObject item) => item is HullStats || item is TurretStats ? HullTurretLevelsPerTier : 1;
 
     public static int MaxLevel(ScriptableObject item) =>
-        item is HullStats ? HullStats.MaxLevel : item is TurretStats ? TurretStats.MaxLevel : item is BaseStats ? BaseStats.MaxTier : 1;
+        item is HullStats ? HullStats.MaxLevel : item is TurretStats ? TurretStats.MaxLevel : item is BaseStats ? BaseStats.MaxTier : item is BaseAttribute ? BaseAttribute.MaxTier : 1;
 
     // 0 = not built.
     public static int Tier(ScriptableObject item)

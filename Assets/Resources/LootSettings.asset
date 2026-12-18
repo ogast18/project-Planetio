@@ -55,6 +55,20 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b9188f14864ddc8419423a7479c87cd7, type: 2}
   - {fileID: 11400000, guid: 2f02256a38437c3489aa48a195448cc6, type: 2}
   - {fileID: 11400000, guid: b6fb59a8d0613834682882b204cbf853, type: 2}
+  - {fileID: 11400000, guid: 4efb53098d1ef844791671b86ec755f9, type: 2}
+  - {fileID: 11400000, guid: d485dcdc7dec47841a1a58f5798f884f, type: 2}
+  - {fileID: 11400000, guid: c7ec9938783ea714589b8f63b406cb38, type: 2}
+  - {fileID: 11400000, guid: c6548c260eeedae44bb902b1bfd23f17, type: 2}
+  - {fileID: 11400000, guid: b7a061005dfef5e4e80dc416d65200fb, type: 2}
+  - {fileID: 11400000, guid: fd53b5dd9469fa440a750e6bb43689a6, type: 2}
+  - {fileID: 11400000, guid: ea8be1e2acbc247438a06982c5e34535, type: 2}
+  - {fileID: 11400000, guid: 736cbc41dd21a0a4faadcb8dc16eabfb, type: 2}
+  - {fileID: 11400000, guid: 93188b9990500994c8d950e7c04fcb6c, type: 2}
+  - {fileID: 11400000, guid: 174ffaa3099d4fb4a83e88bf7e065d40, type: 2}
+  - {fileID: 11400000, guid: 39e156bf909763941b0ed84586c553ac, type: 2}
+  - {fileID: 11400000, guid: ed7abaa164f4e9946abdaa70b781c5b2, type: 2}
+  - {fileID: 11400000, guid: ad99a37fd7aad3e4e82fa7fbc096c210, type: 2}
+  - {fileID: 11400000, guid: a49527aa75b0b8145ab0c4393e52a86f, type: 2}
   hullLevelCost:
   - material: {fileID: 11400000, guid: fad5156b7ba119747a8b271e439ac466, type: 2}
     amount: 5

@@ -36,17 +36,20 @@ public class LootPickup : MonoBehaviour
     // (with an amount), one per blueprint.
     public static void Drop(EnemyStats stats, Vector3 position)
     {
+        // Installed base attributes (Salvage Scanner) raise every drop chance.
+        float luck = PlayerBase.Instance != null ? PlayerBase.Instance.Current.lootChanceMultiplier : 1f;
+
         MaterialDrop[] drops = stats.materialDrops;
         if (drops != null)
             for (int i = 0; i < drops.Length; i++)
             {
                 MaterialDrop d = drops[i];
-                if (d == null || d.material == null || Random.value >= d.chance) continue;
+                if (d == null || d.material == null || Random.value >= d.chance * luck) continue;
                 Spawn(position).Setup(d.material, Random.Range(d.min, Mathf.Max(d.min, d.max) + 1));
             }
 
         Blueprint[] list = stats.blueprints;
-        if (list != null && list.Length > 0 && Random.value < stats.blueprintChance)
+        if (list != null && list.Length > 0 && Random.value < stats.blueprintChance * luck)
         {
             // Only blueprints the player can use next (see Progression.CanDrop). Counted first, then picked by
             // index, so nothing is allocated.

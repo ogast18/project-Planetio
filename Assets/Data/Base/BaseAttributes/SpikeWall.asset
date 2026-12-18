@@ -12,10 +12,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f33099f01aefc404fab9d130122c16a4, type: 3}
   m_Name: SpikeWall
   m_EditorClassIdentifier: Assembly-CSharp::BaseAttribute
-  description: A well armored wall keep your base safer from the enemies
-  visualPrefab: {fileID: 0}
-  armorBonus: 15
-  maxHealthMultiplier: 1
-  breakRegenBonus: 0
-  vehicleRepairBonus: 0
-  repairRangeBonus: 0
+  description: Spiked armour plates on the hull. Enemies hit the base for less.
+  icon: {fileID: 21300000, guid: 684687dcf6c4ee1409c32d9a46ad5eb6, type: 3}
+  iconModel: {fileID: 5025362862741096447, guid: 06683f5069222704b8b6d5300bbe5d4d, type: 3}
+  tiers:
+  - visualPrefab: {fileID: 7652136552672338524, guid: 13ee7ba7e4b10b4498229330eb57b844, type: 3}
+    armorBonus: 15
+    maxHealthMultiplier: 1
+    breakRegenBonus: 0
+    vehicleRepairBonus: 0
+    repairRangeBonus: 0
+    lootChanceMultiplier: 1
+  - visualPrefab: {fileID: 7675079878264857757, guid: 32d1ef6264950cd479b130a583906637, type: 3}
+    armorBonus: 22
+    maxHealthMultiplier: 1
+    breakRegenBonus: 0
+    vehicleRepairBonus: 0
+    repairRangeBonus: 0
+    lootChanceMultiplier: 1
+  - visualPrefab: {fileID: 5974877235721805906, guid: 8a26f894b217be540bf057d410c453a5, type: 3}
+    armorBonus: 30
+    maxHealthMultiplier: 1
+    breakRegenBonus: 0
+    vehicleRepairBonus: 0
+    repairRangeBonus: 0
+    lootChanceMultiplier: 1
