@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 // The live 3D part of the HANGAR page: a small stage with the level's ground, the real player vehicle and the real
 // player base, filmed by its own camera that fills a rectangle of the menu UI.
@@ -8,6 +11,7 @@ using UnityEngine;
 //   Hull page:   the vehicle drives a slow circle, the camera follows it.
 //   Turret page: the vehicle stands still, the camera orbits it; a FireButton makes the real turret shoot.
 //   Base page:   the base stands on the ground, the camera orbits it.
+// Dragging over the view turns it (sideways) and tilts it (up and down, as low as the ground); the animation stays still for a while after the finger lifts, then speeds up again.
 public class HangarPreview : MonoBehaviour
 {
     [Header("Assets")]
@@ -35,6 +39,14 @@ public class HangarPreview : MonoBehaviour
     [SerializeField, Tooltip("Radius of the circle the vehicle drives (the input is scaled so every hull drives the same circle)")] float driveRadius = 7f;
     [SerializeField, Tooltip("Degrees per second the driving direction turns clockwise")] float driveTurnRate = 25f;
 
+    [Header("Touch")]
+    [SerializeField, Tooltip("Degrees the view turns for a drag across the whole screen width")] float dragDegrees = 300f;
+    [SerializeField, Tooltip("Smaller = the view follows the finger more tightly")] float dragSmoothTime = 0.12f;
+    [SerializeField, Tooltip("After the finger lifts, the model stays still this long before its animation starts again")] float holdSeconds = 5f;
+    [SerializeField, Tooltip("Seconds the animation takes to speed back up")] float resumeTime = 1f;
+    [SerializeField, Range(30f, 89f), Tooltip("Highest a vertical drag can lift the camera, in degrees looking down")] float maxPitch = 80f;
+    [SerializeField, Tooltip("Lowest the camera can go above the ground, in metres (a vertical drag goes down to here)")] float groundClearance = 0.15f;
+
     enum Mode { None, Hull, Turret, Base }
     Mode mode;
 
@@ -52,14 +64,28 @@ public class HangarPreview : MonoBehaviour
     readonly Vector3[] corners = new Vector3[4];
     Rect lastRect;
 
-    float orbitYaw, driveAngle;
+    float orbitYaw, driveAngle;   // orbitYaw is the camera yaw on every page (the hull page starts at 0)
     Vector3 focus, focusVelocity;
     bool snapCamera;
+
+    float yawTarget, yawVelocity;   // where the (smoothed) camera yaw wants to be; the finger and the auto-orbit move it
+    float auto = 1f;                // 0..1: how much of the animation runs (0 = standing still)
+    float pitchTarget, pitchNow, pitchVelocity;   // same for the camera's look-down angle (vertical drags)
+    float holdUntil, lastX, lastY;
+    bool dragging;
+    PointerEventData pointerData;   // reused by OverControl, so a press allocates nothing
+    readonly List<RaycastResult> hits = new List<RaycastResult>();
 
     // ---- API (called by MainMenu, on clicks only) ----------------------------------
 
     // The UI rectangle the 3D view fills. The camera's viewport follows it, so any screen shape or safe area works.
     public void SetViewArea(RectTransform area) { viewArea = area; }
+
+    // True when a screen point is over the 3D view (the menu uses this to leave drags there to the preview).
+    public bool InView(Vector2 screenPos)
+    {
+        return mode != Mode.None && viewArea != null && RectTransformUtility.RectangleContainsScreenPoint(viewArea, screenPos, null);   // overlay canvas: no camera
+    }
 
     // The turret shoots while this button is held (null = never; there are no enemies here, so it does not auto-fire).
     public void SetFireButton(FireButton button) { if (weapon != null) weapon.fireButton = button; }
@@ -87,6 +113,7 @@ public class HangarPreview : MonoBehaviour
     public void Hide()
     {
         mode = Mode.None;
+        dragging = false;
         viewArea = null;
         if (stage != null) stage.SetActive(false);
     }
@@ -170,7 +197,13 @@ public class HangarPreview : MonoBehaviour
         playerBase.gameObject.SetActive(mode == Mode.Base);
         if (mode != Mode.Base) ResetVehicle();
 
-        orbitYaw = startYaw;
+        orbitYaw = yawTarget = mode == Mode.Hull ? 0f : startYaw;
+        yawVelocity = 0f;
+        pitchNow = pitchTarget = pitch;
+        pitchVelocity = 0f;
+        dragging = false;
+        holdUntil = 0f;
+        auto = 1f;
         snapCamera = true;
         return true;
     }
@@ -207,9 +240,55 @@ public class HangarPreview : MonoBehaviour
         UpdateViewport();
 
         float dt = Time.deltaTime;
+        ReadDrag(dt);
         if (mode == Mode.Hull) Drive(dt);
         else if (mode == Mode.Turret) vehicle.MoveInput = Vector2.zero;
         MoveCamera(dt);
+    }
+
+    // A drag that starts over the view (not over a button or FIRE) turns it. While the finger is down and for holdSeconds
+    // after, the animation is held still; then `auto` ramps back up to 1 so it restarts smoothly.
+    void ReadDrag(float dt)
+    {
+        Pointer p = Pointer.current;
+        if (p == null) dragging = false;
+        else
+        {
+            Vector2 pos = p.position.ReadValue();
+            if (p.press.wasPressedThisFrame)
+            {
+                dragging = InView(pos) && !OverControl(pos);
+                lastX = pos.x;
+                lastY = pos.y;
+                if (dragging) auto = 0f;   // the model stops at once
+            }
+            else if (dragging && p.press.isPressed)
+            {
+                yawTarget += (pos.x - lastX) / Screen.width * dragDegrees;   // finger right = camera yaw up = the near side follows the finger
+                pitchTarget -= (pos.y - lastY) / Screen.width * dragDegrees;  // finger up = camera lower, same speed per pixel as sideways
+                lastX = pos.x;
+                lastY = pos.y;
+            }
+            else dragging = false;
+        }
+
+        if (dragging) holdUntil = Time.time + holdSeconds;
+        bool held = dragging || Time.time < holdUntil;
+        auto = Mathf.MoveTowards(auto, held ? 0f : 1f, dt / Mathf.Max(0.01f, resumeTime));
+    }
+
+    // True when the top UI element under the point is a button (or any Selectable) or the FIRE button.
+    bool OverControl(Vector2 pos)
+    {
+        EventSystem es = EventSystem.current;
+        if (es == null) return false;
+        if (pointerData == null) pointerData = new PointerEventData(es);
+        pointerData.position = pos;
+        hits.Clear();
+        es.RaycastAll(pointerData, hits);
+        if (hits.Count == 0) return false;
+        GameObject top = hits[0].gameObject;
+        return top.GetComponentInParent<Selectable>() != null || top.GetComponentInParent<FireButton>() != null;
     }
 
     // Camera.rect = the view area on screen, in 0..1. Computed from the UI every frame (four corners, no allocation),
@@ -229,12 +308,12 @@ public class HangarPreview : MonoBehaviour
     // that makes a circle of driveRadius at that turn rate, whatever the hull's top speed (a slower hull just drives a smaller one).
     void Drive(float dt)
     {
-        driveAngle += driveTurnRate * dt;
+        driveAngle += driveTurnRate * auto * dt;   // auto 0 = held: no input, the vehicle brakes by its own physics
         float a = driveAngle * Mathf.Deg2Rad;
         float wanted = driveRadius * driveTurnRate * Mathf.Deg2Rad;
         float top = vehicle.stats != null ? vehicle.stats.AtLevel(vehicle.level).maxSpeed : 0f;
         float mag = top > 0.01f ? Mathf.Clamp01(wanted / top) : 0f;
-        vehicle.MoveInput = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * mag;
+        vehicle.MoveInput = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * (mag * auto);
     }
 
     void MoveCamera(float dt)
@@ -246,18 +325,27 @@ public class HangarPreview : MonoBehaviour
             Vector3 goal = vehicle.transform.position + Vector3.up * lookHeight;
             if (snapCamera) { focus = goal; focusVelocity = Vector3.zero; }
             else focus = Vector3.SmoothDamp(focus, goal, ref focusVelocity, followSmoothTime);
-            rot = Quaternion.Euler(pitch, 0f, 0f);   // looks along +Z like the game camera, so the grid shows the motion
+            // Looks along +Z like the game camera (yaw 0), so the grid shows the motion. A drag turns it; it eases back once the animation resumes.
+            yawTarget = Mathf.MoveTowardsAngle(yawTarget, 0f, 90f * auto * dt);
+            orbitYaw = snapCamera ? yawTarget : Mathf.SmoothDampAngle(orbitYaw, yawTarget, ref yawVelocity, dragSmoothTime);
             distance = followDistance;
         }
         else
         {
             // The camera circles the model COUNTER-clockwise seen from above (yaw goes down), which makes the model
             // appear to turn CLOCKWISE on screen.
-            orbitYaw -= rotationSpeed * dt;
+            yawTarget -= rotationSpeed * auto * dt;
+            orbitYaw = Mathf.SmoothDampAngle(orbitYaw, yawTarget, ref yawVelocity, dragSmoothTime);
             focus = stage.transform.position + Vector3.up * lookHeight;
-            rot = Quaternion.Euler(pitch, orbitYaw, 0f);
             distance = mode == Mode.Base ? baseDistance : vehicleDistance;
         }
+
+        // Vertical: from straight above down to just over the ground (the lowest angle is worked out from the height of the
+        // point looked at, so the camera never goes under the floor). Eases back to the normal angle once the animation resumes.
+        float minPitch = Mathf.Asin(Mathf.Clamp((stage.transform.position.y + groundClearance - focus.y) / distance, -1f, 1f)) * Mathf.Rad2Deg;
+        pitchTarget = Mathf.Clamp(Mathf.MoveTowards(pitchTarget, pitch, 40f * auto * dt), minPitch, maxPitch);
+        pitchNow = snapCamera ? pitchTarget : Mathf.Max(minPitch, Mathf.SmoothDamp(pitchNow, pitchTarget, ref pitchVelocity, dragSmoothTime));
+        rot = Quaternion.Euler(pitchNow, orbitYaw, 0f);
         snapCamera = false;
         camTransform.SetPositionAndRotation(focus - rot * Vector3.forward * distance, rot);
     }

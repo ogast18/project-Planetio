@@ -10,9 +10,13 @@ using UnityEngine.UI;
 // (MainMenu.Planets.cs, MainMenu.Hangar.cs, MainMenu.Storage.cs) so a later step can replace one page's body.
 // A page is rebuilt from scratch on every action or tab change, never per frame.
 // The Android Back button (Escape) steps back: popup, zoomed planet, other tab, then asks to quit.
+// A horizontal swipe changes the page (HANGAR | PLANETS | STORAGE); the new page slides in from its side.
 public partial class MainMenu : MonoBehaviour
 {
     const int PageHangar = 0, PagePlanets = 1, PageStorage = 2;
+    const float SwipeFraction = 0.12f;   // of the screen width: how far a finger must travel sideways to count as a swipe
+    const float SlideFraction = 0.25f;   // of the page width: where a new page starts before it slides to place
+    const float SlideSharpness = 14f;    // higher = the slide settles faster
     static readonly string[] PageNames = { "HANGAR", "PLANETS", "STORAGE" };
 
     RectTransform canvasRoot, pageRoot;
@@ -21,6 +25,9 @@ public partial class MainMenu : MonoBehaviour
     GameObject popup;
     HangarPreview preview;   // the 3D view of the hangar pages; lives on this same object
     PlanetView planetView;   // the 3D view of the planets page; same
+    Vector2 swipeStart;
+    bool swipeArmed;
+    float slide;             // current sideways offset of the page, eases to 0
 
     // Reused by the pages (menu code runs on clicks only, but there is no reason to keep allocating).
     readonly StringBuilder sb = new StringBuilder();
@@ -72,6 +79,41 @@ public partial class MainMenu : MonoBehaviour
         // The Input System reports the Android Back button as Escape.
         Keyboard kb = Keyboard.current;
         if (kb != null && kb.escapeKey.wasPressedThisFrame) Back();
+
+        UpdateSwipe();
+
+        if (slide != 0f)
+        {
+            slide = Mathf.Lerp(slide, 0f, 1f - Mathf.Exp(-SlideSharpness * Time.unscaledDeltaTime));
+            if (Mathf.Abs(slide) < 0.5f) slide = 0f;
+            pageRoot.anchoredPosition = new Vector2(slide, 0f);
+        }
+    }
+
+    // Changes the page as soon as the finger has gone far enough, without waiting for release: the old page's
+    // buttons are destroyed by Rebuild, so letting go over them cannot click anything.
+    void UpdateSwipe()
+    {
+        Pointer ptr = Pointer.current;
+        if (ptr == null) return;
+
+        if (ptr.press.wasPressedThisFrame)
+        {
+            swipeStart = ptr.position.ReadValue();
+            // The hangar's 3D view uses horizontal drags to turn the model.
+            swipeArmed = popup == null && !preview.InView(swipeStart);
+        }
+        else if (!ptr.press.isPressed) swipeArmed = false;
+        else if (swipeArmed)
+        {
+            Vector2 d = ptr.position.ReadValue() - swipeStart;
+            if (Mathf.Abs(d.x) > SwipeFraction * Screen.width && Mathf.Abs(d.x) > 1.5f * Mathf.Abs(d.y))
+            {
+                swipeArmed = false;
+                int target = page + (d.x < 0f ? 1 : -1);
+                if (target >= PageHangar && target <= PageStorage) Show(target);
+            }
+        }
     }
 
     void Back()
@@ -97,6 +139,12 @@ public partial class MainMenu : MonoBehaviour
 
     void Show(int newPage)
     {
+        if (newPage != page)
+        {
+            // The new page comes in from the side it lies on.
+            slide = Mathf.Sign(newPage - page) * pageRoot.rect.width * SlideFraction;
+            pageRoot.anchoredPosition = new Vector2(slide, 0f);
+        }
         page = newPage;
         Rebuild();
     }
