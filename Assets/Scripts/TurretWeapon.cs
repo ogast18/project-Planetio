@@ -51,9 +51,6 @@ public class TurretWeapon : MonoBehaviour
     public bool Reloading { get; private set; }
     public float Reload01 { get; private set; }
 
-    // Flame only: how far the flames get straight ahead before a wall stops them.
-    public float FlameReach { get; private set; }
-
     // The range right now, for visuals that want to fit themselves to it.
     public float Range => s.range;
 
@@ -87,6 +84,11 @@ public class TurretWeapon : MonoBehaviour
     [SerializeField, Tooltip("Laser: colour of the splash where the beam hits")] Color beamSplashColor = new Color(0.3f, 0.9f, 1f);
     readonly Dictionary<Health, float> ramp = new Dictionary<Health, float>();   // flame: seconds each target has been in the flames
     readonly List<Health> inFlames = new List<Health>();
+
+    // Flame only: where the flames that a wall turned aside are right now (the flame visual fills it every frame).
+    // They burn too, although they are outside the cone.
+    public readonly List<Vector3> SideFlames = new List<Vector3>(128);
+    const float SideFlameRadius = 0.5f;   // metres; thinner than a wall, so nothing burns through one
     readonly List<Health> rampKeys = new List<Health>();
 
     void Start()
@@ -248,9 +250,23 @@ public class TurretWeapon : MonoBehaviour
         return f.normalized;
     }
 
-    // Distance to the nearest wall along a direction. A wall is anything solid that is not
-    // a Health object (enemies and allies don't cut the cone) and not part of our own vehicle.
-    // A Neutral Health (a breakable wall) counts as a wall: it cuts the cone and hides what is behind it.
+    // A wall is anything solid that is not a Health object (enemies and allies don't cut the cone) and not part of
+    // our own vehicle. A Neutral Health (a breakable wall) counts as a wall: it cuts the cone and hides what is behind it.
+    // ownSolid: our own solid things (the base) cut the cone like a plain wall, but are never hit.
+    bool IsWall(Collider c, Health ignore, out Health owner, out bool ownSolid)
+    {
+        owner = null;
+        ownSolid = false;
+        if (body != null && c.attachedRigidbody == body) return false;
+        owner = c.GetComponentInParent<Health>();
+        ownSolid = owner != null && owner.team == team && owner.blocksFriendlyShots;
+        return owner == null || ownSolid || (owner.team == Team.Neutral && owner != ignore);
+    }
+
+    // For the flame visual: the flames flow around whatever cuts the cone.
+    public bool StopsFlames(Collider c) => !c.isTrigger && IsWall(c, null, out _, out _);
+
+    // Distance to the nearest wall along a direction (see IsWall).
     // ignore: one Health that does not count (the target being tested, so a breakable wall doesn't hide itself).
     // wallHealth is set to the breakable wall that ended the line (null if it ended on a plain wall or nothing),
     // so the beam knows what it hit.
@@ -264,12 +280,7 @@ public class TurretWeapon : MonoBehaviour
         {
             if (hitBuffer[i].distance >= best) continue;
 
-            Collider c = hitBuffer[i].collider;
-            if (body != null && c.attachedRigidbody == body) continue;
-            Health owner = c.GetComponentInParent<Health>();
-            // Our own solid things (the base) cut the cone like a plain wall, but are never hit.
-            bool ownSolid = owner != null && owner.team == team && owner.blocksFriendlyShots;
-            if (owner != null && !ownSolid && (owner.team != Team.Neutral || owner == ignore)) continue;
+            if (!IsWall(hitBuffer[i].collider, ignore, out Health owner, out bool ownSolid)) continue;
 
             best = hitBuffer[i].distance;
             wallHealth = ownSolid ? null : owner;
@@ -427,7 +438,6 @@ public class TurretWeapon : MonoBehaviour
         float dt = Time.deltaTime;
 
         bool want = !Overloaded && !Reloading && (manual || HasTargetInCone());
-        if (want) FlameReach = WallDistance(origin, forward, s.range);   // before SetFiring: the visual reads it at once
         SetFiring(want);
         if (want) AddLoad(dt);
 
@@ -436,7 +446,7 @@ public class TurretWeapon : MonoBehaviour
         if (want)
         {
             foreach (Health h in Health.All)
-                if (EnemyInCone(h, origin, forward, half, true)) inFlames.Add(h);
+                if (EnemyInCone(h, origin, forward, half, true) || InSideFlames(h)) inFlames.Add(h);
         }
 
         UpdateRamp(dt);
@@ -453,6 +463,21 @@ public class TurretWeapon : MonoBehaviour
     }
 
     // Targets in the flames build up their bonus, the others lose it.
+    // Enemies only: a breakable wall already burns through the cone when the flames hit it.
+    bool InSideFlames(Health h)
+    {
+        if (SideFlames.Count == 0 || h.team == team || h.team == Team.Neutral || !h.IsAlive) return false;
+
+        Vector3 at = h.transform.position;
+        float reach = h.radius + SideFlameRadius;
+        for (int i = 0; i < SideFlames.Count; i++)
+        {
+            float x = SideFlames[i].x - at.x, z = SideFlames[i].z - at.z;
+            if (x * x + z * z <= reach * reach) return true;
+        }
+        return false;
+    }
+
     void UpdateRamp(float dt)
     {
         foreach (Health h in inFlames)

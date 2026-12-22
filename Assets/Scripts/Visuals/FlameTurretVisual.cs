@@ -6,6 +6,8 @@ using UnityEngine;
 /// the particle system): it leaves the muzzle and spreads to the width of the aim cone by the end of the turret's range.
 /// While the weapon fires, the flame is kept running: if the particle system stops by itself (a swap in the middle
 /// of firing), it is started again.
+/// The puffs have volume: they are steered by hand so they spread along walls and wrap around solid things.
+/// The weapon does the damage; it is told where the turned puffs are, so they burn too.
 /// </summary>
 public class FlameTurretVisual : TurretVisual
 {
@@ -17,6 +19,23 @@ public class FlameTurretVisual : TurretVisual
     const float FlameSize = 3f;       // metres, at the end of the range
     const float FlameRate = 130f;        // puffs per second
     const float NozzleRadius = 0.03f;
+
+    // Flames against solid things
+    const float PuffStartRadius = 0.15f;    // metres a puff keeps clear of surfaces when it leaves the barrel
+    const float PuffEndRadius = 0.7f;       // the same at the end of its life; less than it looks, so flames lick the surface
+    const float HugDistance = 0.6f;         // a turned puff this close to a surface is still pulled to it
+    const float HugPull = 70f;              // m/s2 towards the surface: bends the flame round corners and rocks
+    const float HugSpeed = FlameSpeed * 0.7f;
+    const float TurnedSpeed = FlameSpeed * 0.75f;   // fresh puffs are faster than this, so slower means "already turned"
+    const float HitLifetime = 0.4f;         // seconds left after a hit, so flames do not run far along a wall
+    const float PushSpeed = 12f;            // metres per second out of a surface, so nothing pops
+    const float InsideStepBack = 1f;        // metres: a fast puff can end a frame inside a wall
+    const float ScanInterval = 0.1f;        // seconds between searches for solid things
+
+    readonly Collider[] obstacles = new Collider[64];
+    int obstacleCount;
+    float nextScan;
+    ParticleSystem.Particle[] particles;
 
     const string CapsulePrefix = "Flame_Capsule";
     const float Stagger = 0.06f;        // share of the reload each capsule starts after the one before
@@ -127,13 +146,134 @@ public class FlameTurretVisual : TurretVisual
         if (Weapon == null) return;
 
         float range = Mathf.Max(1f, Weapon.Range);
-        float lifetime = Mathf.Max(0.5f, Weapon.FlameReach) / FlameSpeed;   // walls stop the flame, like its damage
+        float lifetime = range / FlameSpeed;
         var main = flame.main;
         main.startLifetime = lifetime;
         main.maxParticles = Mathf.CeilToInt(FlameRate * range / FlameSpeed) + 8;
 
         var shape = flame.shape;
         shape.angle = Mathf.Min(Weapon.CurrentConeAngle * 0.5f, 80f);
+    }
+
+    // ---- Flames against solid things ------------------------------------------
+
+    // Not tied to IsFiring: the flames still out after firing stops must not pass through walls either.
+    void LateUpdate()
+    {
+        float dt = Time.deltaTime;
+        if (!flame || Weapon == null || dt <= 0f) return;
+        Weapon.SideFlames.Clear();
+        if (flame.particleCount == 0) return;
+
+        Vector3 from = Muzzle ? Muzzle.position : flame.transform.position;
+        if (Time.time >= nextScan) FindObstacles(from);
+        if (obstacleCount == 0) return;
+
+        int max = flame.main.maxParticles;
+        if (particles == null || particles.Length < max) particles = new ParticleSystem.Particle[max];
+        int count = flame.GetParticles(particles);
+
+        bool changed = false;
+        for (int i = 0; i < count; i++)
+        {
+            ParticleSystem.Particle p = particles[i];
+            if (p.startLifetime <= 0f) continue;
+            float radius = Mathf.Lerp(PuffStartRadius, PuffEndRadius, 1f - p.remainingLifetime / p.startLifetime);
+
+            bool moved = false;
+            for (int j = 0; j < obstacleCount; j++)
+                moved |= FlowAround(ref p, obstacles[j], radius, from.y, dt);
+
+            if (p.velocity.sqrMagnitude < TurnedSpeed * TurnedSpeed) Weapon.SideFlames.Add(p.position);
+            if (!moved) continue;
+            particles[i] = p;
+            changed = true;
+        }
+        if (changed) flame.SetParticles(particles, count);
+    }
+
+    // Solid things near the flame that are tall enough to be in its way (the ground and low things are not).
+    void FindObstacles(Vector3 from)
+    {
+        nextScan = Time.time + ScanInterval;
+        int n = Physics.OverlapSphereNonAlloc(from, Mathf.Max(1f, Weapon.Range) + 2f, obstacles, ~0, QueryTriggerInteraction.Ignore);
+        obstacleCount = 0;
+        for (int i = 0; i < n; i++)
+        {
+            Collider c = obstacles[i];
+            if (c.bounds.max.y >= from.y && Weapon.StopsFlames(c)) obstacles[obstacleCount++] = c;
+        }
+    }
+
+    // Keeps one puff out of one collider and turns it along the surface. True if the puff was changed.
+    static bool FlowAround(ref ParticleSystem.Particle p, Collider c, float radius, float height, float dt)
+    {
+        if (!c || !c.enabled || !c.gameObject.activeInHierarchy) return false;   // broken since the last search
+
+        Vector3 q = p.position;
+        q.y = height;
+        float reach = radius + HugDistance;
+        Bounds bounds = c.bounds;
+        if (bounds.SqrDistance(q) > reach * reach) return false;
+
+        // Collider.ClosestPoint does not work on these two, so their box has to do.
+        bool exact = c is MeshCollider mesh ? mesh.convex : !(c is TerrainCollider);
+        Vector3 closest = exact ? c.ClosestPoint(q) : bounds.ClosestPoint(q);
+        Vector3 velocity = p.velocity;
+        Vector3 normal;
+
+        if ((q - closest).sqrMagnitude < 0.0001f)   // inside: look from where the puff came from
+        {
+            Vector3 travel = new Vector3(velocity.x, 0f, velocity.z).normalized;
+            Vector3 behind = q - travel * InsideStepBack;
+            closest = exact ? c.ClosestPoint(behind) : bounds.ClosestPoint(behind);
+            normal = behind - closest;
+            normal.y = 0f;
+            if (normal.sqrMagnitude < 0.0001f)
+            {
+                // Deep inside the box of a hollow mesh says nothing about where its surface is.
+                if (!exact) return false;
+                normal = -travel;
+                closest = q;
+            }
+        }
+        else
+        {
+            normal = q - closest;
+            normal.y = 0f;
+        }
+        if (normal.sqrMagnitude < 0.0001f) return false;   // straight above or below the puff: not in its way
+        normal.Normalize();
+
+        float distance = Vector3.Dot(q - closest, normal);   // negative when the puff has gone past the surface
+        if (distance < radius)
+        {
+            p.position += normal * Mathf.Min(radius - distance, PushSpeed * dt);
+
+            float into = Vector3.Dot(velocity, normal);
+            if (into < 0f)
+            {
+                Vector3 tangent = velocity - normal * into;
+                // Head-on there is no way along the surface to keep, so half go left and half go right.
+                if (tangent.x * tangent.x + tangent.z * tangent.z <= 0.06f * velocity.sqrMagnitude)
+                    tangent = new Vector3(normal.z, 0f, -normal.x) * ((p.randomSeed & 1) == 0 ? 1f : -1f);
+                else
+                    tangent.y *= 0.5f;
+                p.velocity = tangent.normalized * HugSpeed;
+
+                if (p.remainingLifetime > HitLifetime)
+                {
+                    // Same share of life used as before, or colour and size would jump.
+                    p.startLifetime *= HitLifetime / p.remainingLifetime;
+                    p.remainingLifetime = HitLifetime;
+                }
+            }
+            return true;
+        }
+
+        if (distance >= reach || velocity.sqrMagnitude >= TurnedSpeed * TurnedSpeed) return false;
+        p.velocity = (velocity - normal * (HugPull * dt)).normalized * HugSpeed;
+        return true;
     }
 
     // ---- Capsule reload ------------------------------------------------------
