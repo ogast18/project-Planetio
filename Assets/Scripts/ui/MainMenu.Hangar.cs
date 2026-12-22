@@ -325,6 +325,7 @@ public partial class MainMenu
             Stat("Range", a.range, b.range, hasNext);
             Stat("Cone °", a.coneAngle, b.coneAngle, hasNext);
             if (a.pelletsPerShot > 1 || b.pelletsPerShot > 1) Stat("Pellets", a.pelletsPerShot, b.pelletsPerShot, hasNext);
+            if (a.fireTime > 0f) Stat(turret.manualReload ? "Fuel capsule s" : "Firing time s", a.fireTime, b.fireTime, hasNext);
         }
         else if (item is BaseStats baseStats)
         {

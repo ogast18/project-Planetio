@@ -26,7 +26,7 @@ public class DamageSmoke : MonoBehaviour
     public static DamageSmoke Attach(Health health, float height, float fireSize, float smokeScale = 1f)
     {
         if (health == null) return null;
-        Material mat = Resources.Load<Material>("GroundFx");
+        Material mat = Vfx.SmokeMaterial;
         if (mat == null) return null;
 
         var smoke = health.gameObject.AddComponent<DamageSmoke>();

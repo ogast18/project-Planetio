@@ -78,6 +78,26 @@ public class TurretStats : ScriptableObject
     [Min(0f), Tooltip("Seconds the burn keeps going after the last flame hit")]
     public float burnDuration = 3f;
 
+    [Header("Heat / fuel / battery")]
+    [Min(0f), Tooltip("Seconds of non-stop fire until the weapon is overheated or empty. 0 = no limit")]
+    public float sustainSeconds = 0f;
+    [Min(0.1f), Tooltip("Seconds to recover from a full load back to zero")]
+    public float recoverSeconds = 3f;
+    [Min(0f), Tooltip("Seconds after the last shot before it starts to recover")]
+    public float recoverDelay = 0.4f;
+    [Range(0f, 0.95f), Tooltip("After overheating (or running empty) it fires again once the load is down to this")]
+    public float resumeLoad = 0.4f;
+    [Tooltip("The load never recovers by itself: it is a fuel capsule, refilled only by a reload")]
+    public bool manualReload = false;
+    [Min(0.1f), Tooltip("Seconds a reload takes (only with Manual Reload)")]
+    public float reloadSeconds = 2.4f;
+    [Min(0f), Tooltip("Extra firing time per tier: 0.3 = +30% at tier 2, +60% at tier 3")]
+    public float fireTimePerTier = 0.3f;
+
+    [Header("Muzzle")]
+    [Min(0f), Tooltip("Size in metres of the fireball and smoke at the muzzle per shot. 0 = small flash only")]
+    public float muzzleBlast = 0f;
+
     [Header("Sound (empty = silent)")]
     [Tooltip("Played once per shot (random variation). Not used when Fire Loop is set")]
     public AudioClip[] fireSound;
@@ -123,6 +143,7 @@ public class TurretStats : ScriptableObject
         public FireMode fireMode;
         public float ticksPerSecond, beamWidth, rampTime, rampMaxMultiplier, rampDecayTime,
                      burnDamageFraction, burnDuration;
+        public float fireTime;   // seconds of non-stop fire at this tier, 0 = no limit
     }
 
     public Resolved AtLevel(int level)
@@ -154,7 +175,8 @@ public class TurretStats : ScriptableObject
             rampMaxMultiplier = rampMaxMultiplier,
             rampDecayTime = rampDecayTime,
             burnDamageFraction = burnDamageFraction,
-            burnDuration = burnDuration
+            burnDuration = burnDuration,
+            fireTime = sustainSeconds * (1f + fireTimePerTier * ((level - 1) / Progression.HullTurretLevelsPerTier))
         };
 
         foreach (var m in milestones)

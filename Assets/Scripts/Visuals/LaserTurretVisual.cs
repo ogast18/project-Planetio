@@ -1,8 +1,10 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
 /// Laser model: shows the beam while the weapon is firing, from the muzzle to wherever the beam stops
-/// (a wall or the first enemy). Set the beam's look (material, colour, width) on the LineRenderer in the editor.
+/// (a wall or the first enemy). The glow fades as the battery drains, and small zaps crackle
+/// over the turret while it is overheated. Set the beam's look (material, colour, width) on the LineRenderer in the editor.
 /// </summary>
 public class LaserTurretVisual : TurretVisual
 {
@@ -16,6 +18,17 @@ public class LaserTurretVisual : TurretVisual
 
     float baseWidth = 1f;
 
+    // For DimWithCharge: the glowing material slots of the model and their own colours.
+    List<(MeshRenderer renderer, int slot, Color color)> glowing;
+    MaterialPropertyBlock dimBlock;
+    float shownLoad;
+
+    // Zaps while overheated.
+    const int ZapPoints = 7;
+    static readonly Color ZapColor = new Color(0.75f, 1f, 1f);
+    readonly LineRenderer[] zaps = new LineRenderer[4];
+    float zapTimer;
+
     public override void Initialize(Transform turretRoot)
     {
         base.Initialize(turretRoot);
@@ -26,7 +39,25 @@ public class LaserTurretVisual : TurretVisual
             beam.positionCount = 2;
             baseWidth = beam.widthMultiplier;
             beam.enabled = false;
+            for (int i = 0; i < zaps.Length; i++) zaps[i] = NewZap();
         }
+    }
+
+    LineRenderer NewZap()
+    {
+        var go = new GameObject("Zap");
+        go.layer = beam.gameObject.layer;
+        go.transform.SetParent(transform, false);
+        var line = go.AddComponent<LineRenderer>();
+        line.sharedMaterial = beam.sharedMaterial;
+        line.useWorldSpace = true;
+        line.positionCount = ZapPoints;
+        line.widthMultiplier = 0.012f;
+        line.startColor = line.endColor = ZapColor;
+        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        line.receiveShadows = false;
+        line.enabled = false;
+        return line;
     }
 
     public override void OnFireStop()
@@ -39,7 +70,9 @@ public class LaserTurretVisual : TurretVisual
     protected override void Update()
     {
         base.Update();
+        DimWithCharge();
         if (!beam || Weapon == null) return;
+        Zap();
 
         if (!Weapon.IsFiring)
         {
@@ -59,6 +92,68 @@ public class LaserTurretVisual : TurretVisual
         {
             impact.transform.position = end;
             if (!impact.isPlaying) impact.Play();
+        }
+    }
+
+    // Overheated: short, jagged sparks between random points around the body-to-muzzle line.
+    void Zap()
+    {
+        if (!Weapon.Overloaded)
+        {
+            foreach (LineRenderer z in zaps)
+                if (z.enabled) z.enabled = false;
+            zapTimer = 0f;
+            return;
+        }
+
+        zapTimer -= Time.deltaTime;
+        if (zapTimer > 0f) return;
+        zapTimer = 0.05f;
+
+        Vector3 to = Muzzle ? Muzzle.position : transform.position;
+        Vector3 from = new Vector3(transform.position.x, to.y + 0.15f, transform.position.z);   // above the body, or the zaps would be hidden inside it
+        foreach (LineRenderer z in zaps)
+        {
+            z.enabled = Random.value < 0.6f;
+            if (!z.enabled) continue;
+
+            float a = Random.value, b = Random.value;
+            for (int i = 0; i < ZapPoints; i++)
+                z.SetPosition(i, Vector3.Lerp(from, to, Mathf.Lerp(a, b, i / (ZapPoints - 1f))) + Random.insideUnitSphere * 0.13f);
+        }
+
+        if (Random.value < 0.15f)
+            Vfx.Play(Vfx.Kind.LaserSplash, Vector3.Lerp(from, to, Random.value) + Random.insideUnitSphere * 0.2f, 0.3f);
+    }
+
+    // The glowing parts fade as the battery drains.
+    void DimWithCharge()
+    {
+        if (Weapon == null || Weapon.Load01 == shownLoad) return;
+        shownLoad = Weapon.Load01;
+        if (glowing == null) FindGlowing();
+
+        float k = Mathf.Lerp(0.1f, 1f, 1f - shownLoad);
+        foreach (var g in glowing)
+        {
+            // Full again: drop the block, so the renderer batches normally.
+            if (shownLoad <= 0f) { g.renderer.SetPropertyBlock(null, g.slot); continue; }
+            dimBlock.SetVector(EmissionColorId, g.color * k);   // SetColor would convert the HDR value to linear and change its brightness
+            g.renderer.SetPropertyBlock(dimBlock, g.slot);
+        }
+    }
+
+    // Runs once, the first time something drains. Particles and the beam line are not MeshRenderers.
+    void FindGlowing()
+    {
+        glowing = new List<(MeshRenderer, int, Color)>();
+        dimBlock = new MaterialPropertyBlock();
+        foreach (MeshRenderer r in GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] materials = r.sharedMaterials;
+            for (int i = 0; i < materials.Length; i++)
+                if (materials[i] != null && materials[i].HasProperty(EmissionColorId))
+                    glowing.Add((r, i, materials[i].GetColor(EmissionColorId)));
         }
     }
 }

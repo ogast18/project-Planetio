@@ -11,11 +11,16 @@ Unity mobile game (Android first), solo developer. Scripts live in `Assets/Scrip
 
 ## Model split
 
-- **Planning and decisions: Opus 5.5** (the main session). Reading the code, deciding what to change, designing systems, reviewing, and answering questions all happen in the main session. The user should run the main session on Opus (`/model opus`).
+- **Planning and decisions: Opus** (latest, currently Opus 5.6; the main session). Reading the code, deciding what to change, designing systems, reviewing, and answering questions all happen in the main session. The user should run the main session on Opus (`/model opus`).
 - **Writing code: Sonnet** (latest, currently Sonnet 5.5). When code has to be written or edited, the main session makes the plan and then gives the implementation to a subagent with the Agent tool and `model: "sonnet"`. This counts as an explicit request from the user to use subagents for code writing.
   - Give the subagent a complete brief: the exact files, what to change, the constraints below, and how to check the result. It starts with no context.
   - Small changes (a typo, one line, a value) can be done directly in the main session; spawning a subagent for them costs more than it saves.
   - After the subagent finishes, the main session reads the diff, checks it against the plan, and reports to the user in Greek.
+- **Hardest tasks only: Fable** (currently Fable 5.2), through the Agent tool with `model: "fable"`. It costs a lot of tokens, so avoid it by default.
+  - Use it only when Opus has already tried and failed twice on the same problem (e.g. a bug whose cause is still unknown), or for a design that is very hard to undo and that Opus cannot settle (e.g. the multiplayer or cloud save architecture).
+  - Ask the user first, in one sentence: what the problem is and why Opus is not enough. Without a yes, stay on Opus.
+  - One Fable agent at a time, with a narrow question and the exact files to read. It returns the diagnosis or the plan; Sonnet still writes the code.
+  - Never use it for routine features, UI, models, tests, reviews or searches.
 
 ## How to write code (ponytail)
 

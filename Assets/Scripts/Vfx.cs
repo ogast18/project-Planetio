@@ -8,7 +8,7 @@ using UnityEngine;
 // Particle counts are kept very low on purpose (low-end phones).
 public static class Vfx
 {
-    public enum Kind { Explosion, Death, HitSpark, MuzzleFlash, BossSlamRing, Fireball, Smoke, Debris, LaserSplash, Burn }
+    public enum Kind { Explosion, Death, HitSpark, MuzzleFlash, BossSlamRing, Fireball, Smoke, Debris, LaserSplash, Burn, BarrelSmoke }
 
     struct Recipe
     {
@@ -33,11 +33,13 @@ public static class Vfx
         new Recipe { count = 1,  life = 0.06f, size = 0.6f, speed = 0f,   radius = 0f,    color = new Color(1f, 0.95f, 0.7f) },
         new Recipe { count = 24, life = 0.5f,  size = 0.8f, speed = 2f,   radius = 0.1f,  color = new Color(0.8f, 0.7f, 0.5f), flat = true },
         new Recipe { count = 12, life = 0.35f, size = 1.6f, speed = 2f,   radius = 0.15f, color = new Color(1f, 0.6f, 0.15f), growEnd = 0.7f },
-        new Recipe { count = 10, life = 1.2f,  size = 1.5f, speed = 1.2f, radius = 0.25f, color = new Color(0.16f, 0.15f, 0.13f, 0.8f), smoke = true, gravity = -0.12f, growEnd = 1.6f },
+        new Recipe { count = 10, life = 1.2f,  size = 2f,   speed = 0.8f, radius = 0.25f, color = new Color(0.16f, 0.15f, 0.13f, 0.45f), smoke = true, gravity = -0.12f, growEnd = 1.6f },
         new Recipe { count = 8,  life = 0.5f,  size = 0.2f, speed = 6f,   radius = 0.1f,  color = new Color(1f, 0.8f, 0.3f), gravity = 1.5f },
         // shortcut: sprays in every direction (a sphere), not only away from the surface, upgrade with a hemisphere shape if it looks odd
         new Recipe { count = 12, life = 0.22f, size = 0.3f,  speed = 5f,   radius = 0.05f, color = new Color(0.3f, 0.9f, 1f) },
         new Recipe { life = 0.6f, size = 2.6f, speed = 0.3f, radius = 1f,   color = new Color(1f, 0.5f, 0.1f), loop = true, rate = 22f, gravity = -0.8f, growEnd = 0.3f, fadeTo = new Color(1f, 0.3f, 0.3f, 1f) },
+        // Many faint puffs on top of each other, so they read as one plume from a hot barrel.
+        new Recipe { life = 1.4f, size = 0.6f, speed = 0.2f, radius = 0.04f, color = new Color(0.85f, 0.85f, 0.85f, 0.4f), smoke = true, loop = true, rate = 28f, gravity = -0.12f, growEnd = 2f },
     };
 
     static Transform root;
@@ -56,6 +58,10 @@ public static class Vfx
         materialLoaded = false;
         for (int i = 0; i < templates.Length; i++) { templates[i] = null; free[i] = null; }
     }
+
+    // A loop recipe's own numbers, for callers that scale them while it runs.
+    public static Color DefaultColor(Kind kind) => Recipes[(int)kind].color;
+    public static float DefaultRate(Kind kind) => Recipes[(int)kind].rate;
 
     // The effect's own default colour.
     public static void Play(Kind kind, Vector3 position, float scale = 1f)
@@ -88,6 +94,7 @@ public static class Vfx
 
         ParticleSystem ps = Take((int)kind, Recipes[(int)kind].color, scale);
         ps.transform.SetParent(follow, false);
+        ps.transform.localScale = Vector3.one;   // StopLoop keeps the world scale of the last thing it followed
         ps.transform.localPosition = Vector3.up * (0.3f * scale);   // a little above the centre
         ps.gameObject.SetActive(true);
         ps.Play();
@@ -145,7 +152,8 @@ public static class Vfx
         {
             materialLoaded = true;
             material = Resources.Load<Material>("VfxParticle");
-            smokeMaterial = Resources.Load<Material>("GroundFx");
+            Material soft = Resources.Load<Material>("GroundFx");
+            if (soft != null) smokeMaterial = new Material(soft) { mainTexture = SoftPuff() };
         }
         if (material == null) return false;
 
@@ -155,6 +163,29 @@ public static class Vfx
             for (int i = 0; i < templates.Length; i++) { templates[i] = null; free[i] = new Stack<ParticleSystem>(); }
         }
         return true;
+    }
+
+    // For other scripts that build their own smoke. Null when the material is missing.
+    public static Material SmokeMaterial { get { Ready(); return smokeMaterial; } }
+
+    // A white dot that fades out smoothly. Unity's default particle texture is dark towards its edge, which draws
+    // a rim around every puff, so smoke looks like separate balls instead of one cloud.
+    static Texture2D SoftPuff()
+    {
+        const int n = 64;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+        var px = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                a = a * a * (3f - 2f * a) * Mathf.Lerp(0.6f, 1f, Mathf.PerlinNoise(x * 0.09f, y * 0.09f));   // a little uneven, like smoke
+                px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+        tex.SetPixels32(px);
+        tex.Apply(true, true);   // mipmaps, and no copy kept in RAM
+        return tex;
     }
 
     static ParticleSystem Template(int k)
@@ -212,11 +243,22 @@ public static class Vfx
             ? new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.4f, 1f), new Keyframe(1f, r.growEnd))
             : AnimationCurve.Linear(0f, 1f, 1f, 0f));
 
+        // Smoke puffs are turned and turning, so no two look the same.
+        if (r.smoke)
+        {
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            var spin = ps.rotationOverLifetime;
+            spin.enabled = true;
+            spin.z = new ParticleSystem.MinMaxCurve(-0.5f, 0.5f);
+        }
+
         var fade = ps.colorOverLifetime;
         fade.enabled = true;
         var g = new Gradient();
         g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(r.fadeTo.a > 0f ? r.fadeTo : Color.white, 1f) },
-                  new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+                  r.smoke   // smoke fades in quickly and out slowly, so puffs never pop into view
+                      ? new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0.7f, 0.5f), new GradientAlphaKey(0f, 1f) }
+                      : new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
         fade.color = g;
 
         var rend = go.GetComponent<ParticleSystemRenderer>();

@@ -85,6 +85,14 @@ MonoBehaviour:
   rampDecayTime: 1
   burnDamageFraction: 0.25
   burnDuration: 3
+  sustainSeconds: 0
+  recoverSeconds: 3
+  recoverDelay: 0.4
+  resumeLoad: 0.4
+  manualReload: 0
+  reloadSeconds: 2.4
+  fireTimePerTier: 0.3
+  muzzleBlast: 0.6
   fireSound:
   - {fileID: 8300000, guid: 4b94f6dfb77cfb84ba07bc613c25eeeb, type: 3}
   fireLoop: {fileID: 0}

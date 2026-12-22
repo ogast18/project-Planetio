@@ -34,6 +34,8 @@ public class TurretVisual : MonoBehaviour
     Vector3 restLocalPos, recoilAxisLocal;
     float localDistance, recoil01;
 
+    protected static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
     /// <summary>Called by TurretVisualSlot right after the model is spawned, at rest.</summary>
     public virtual void Initialize(Transform turretRoot)
     {

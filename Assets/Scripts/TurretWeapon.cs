@@ -42,6 +42,18 @@ public class TurretWeapon : MonoBehaviour
     // Beam only: where the laser ends right now (nearest wall or first target), at muzzle height.
     public Vector3 BeamEnd { get; private set; }
 
+    // Heat (minigun), used fuel (flame) or used battery (laser): 0 = fresh, 1 = overheated / empty.
+    public float Load01 { get; private set; }
+    // Set when the load hits 1: nothing fires, not even by hand, until it is down to the stats' resume load.
+    public bool Overloaded { get; private set; }
+
+    // Manual reload turrets (flamethrower): a new capsule is going in. Nothing fires until Reload01 reaches 1.
+    public bool Reloading { get; private set; }
+    public float Reload01 { get; private set; }
+
+    // Flame only: how far the flames get straight ahead before a wall stops them.
+    public float FlameReach { get; private set; }
+
     // The range right now, for visuals that want to fit themselves to it.
     public float Range => s.range;
 
@@ -66,6 +78,8 @@ public class TurretWeapon : MonoBehaviour
     Health wallHealth;                     // see WallDistance
     AudioSource loopSource;                // the looping fire sound (see SetLoop), made on first use
     float loopStopAt;                      // Projectile turrets: the loop stops when no shot came by this time
+    TurretStats loadedStats;               // the turret the load belongs to
+    float lastUseTime;                     // recovery waits a moment after the last use
 
     // Beam / flame state
     float tickTimer;
@@ -98,6 +112,8 @@ public class TurretWeapon : MonoBehaviour
     {
         s = controller.Current;            // read once per frame so Play Mode tuning is live
         UpdateConeAngle();
+        if (fireButton != null && fireButton.ConsumeReload()) StartReload();
+        Recover();
 
         bool manual = fireButton != null && fireButton.IsHeld;
         switch (s.fireMode)
@@ -107,6 +123,12 @@ public class TurretWeapon : MonoBehaviour
             default:             UpdateProjectile(manual); break;
         }
 
+        if (fireButton != null)
+        {
+            // While reloading the bar shows the new capsule filling up.
+            fireButton.ShowCharge(Reloading ? Reload01 : 1f - Load01, Overloaded || Reloading, s.fireTime > 0f);
+            fireButton.ShowReload(controller.stats.manualReload, !Reloading && Load01 > 0f);
+        }
         RefreshCone();
     }
 
@@ -158,6 +180,55 @@ public class TurretWeapon : MonoBehaviour
         else sharpness = Mathf.MoveTowards(sharpness, 0f, dt / Mathf.Max(0.01f, s.loosenTime));
 
         CurrentConeAngle = Mathf.Lerp(s.coneAngle, s.coneAngle * s.stationaryConeMultiplier, sharpness);
+    }
+
+    // ---- Heat / fuel / battery ---------------------------------------------
+
+    public void StartReload()
+    {
+        if (!controller.stats.manualReload || Reloading || Load01 <= 0f) return;
+        Reloading = true;
+        Reload01 = 0f;
+    }
+
+    void Recover()
+    {
+        TurretStats ts = controller.stats;
+        if (ts != loadedStats)   // another turret was equipped (hangar): it starts fresh
+        {
+            loadedStats = ts;
+            Load01 = Reload01 = 0f;
+            Overloaded = Reloading = false;
+        }
+        if (s.fireTime <= 0f) return;
+
+        if (ts.manualReload)
+        {
+            if (Overloaded) StartReload();   // an empty capsule is replaced without being asked
+            if (!Reloading) return;          // the used fuel stays used
+
+            Reload01 = Mathf.MoveTowards(Reload01, 1f, Time.deltaTime / Mathf.Max(0.1f, ts.reloadSeconds));
+            if (Reload01 < 1f) return;
+            Reloading = false;
+            Reload01 = Load01 = 0f;
+            Overloaded = false;
+            return;
+        }
+
+        if (Time.time - lastUseTime >= ts.recoverDelay)
+            Load01 = Mathf.MoveTowards(Load01, 0f, Time.deltaTime / Mathf.Max(0.1f, ts.recoverSeconds));
+        if (Overloaded && Load01 <= ts.resumeLoad) Overloaded = false;
+    }
+
+    // seconds: how much non-stop fire this use counts as.
+    void AddLoad(float seconds)
+    {
+        float sustain = s.fireTime;
+        if (sustain <= 0f) return;
+
+        lastUseTime = Time.time;
+        Load01 = Mathf.Min(1f, Load01 + seconds / sustain);
+        if (Load01 >= 1f) Overloaded = true;
     }
 
     // ---- Walls -------------------------------------------------------------
@@ -280,10 +351,11 @@ public class TurretWeapon : MonoBehaviour
         // A fast turret with a fire loop (minigun) keeps it going between shots and stops it when the shooting stops.
         if (loopSource != null && loopSource.isPlaying && Time.time >= loopStopAt) SetLoop(false);
 
-        if (cooldown <= 0f && (manual || HasTargetInCone()))
+        if (!Overloaded && !Reloading && cooldown <= 0f && (manual || HasTargetInCone()))
         {
             Fire();
             cooldown = 1f / Mathf.Max(0.01f, s.fireRate);
+            AddLoad(cooldown);
         }
     }
 
@@ -296,9 +368,10 @@ public class TurretWeapon : MonoBehaviour
         Vector3 origin = AimOrigin();
         Vector3 dir = FlatForward();
 
-        bool want = manual || HasTargetInCone();
+        bool want = !Overloaded && !Reloading && (manual || HasTargetInCone());
         SetFiring(want);
         if (!want) { tickTimer = 0f; return; }
+        AddLoad(Time.deltaTime);
 
         // Where the beam stops: the nearest wall, or the first enemy in front of it. Neutral things (breakable walls)
         // count here too, since only our own team is skipped: the beam hits them when it is fired.
@@ -353,8 +426,10 @@ public class TurretWeapon : MonoBehaviour
         float half = CurrentConeAngle * 0.5f;
         float dt = Time.deltaTime;
 
-        bool want = manual || HasTargetInCone();
+        bool want = !Overloaded && !Reloading && (manual || HasTargetInCone());
+        if (want) FlameReach = WallDistance(origin, forward, s.range);   // before SetFiring: the visual reads it at once
         SetFiring(want);
+        if (want) AddLoad(dt);
 
         // Who is in the flames this frame.
         inFlames.Clear();
@@ -432,6 +507,11 @@ public class TurretWeapon : MonoBehaviour
         }
         else Audio.Play(ts.fireSound, muzzle.position, ts.fireVolume);
         Vfx.Play(Vfx.Kind.MuzzleFlash, muzzle.position);
+        if (ts.muzzleBlast > 0f)   // the big guns also throw a fireball and smoke
+        {
+            Vfx.Play(Vfx.Kind.Fireball, muzzle.position, ts.muzzleBlast);
+            Vfx.Play(Vfx.Kind.Smoke, muzzle.position, ts.muzzleBlast);
+        }
     }
 
     void FireOne()
