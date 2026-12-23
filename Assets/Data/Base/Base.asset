@@ -21,13 +21,16 @@ MonoBehaviour:
     breakRegenPercentPerSecond: 2
     vehicleRepairPercentPerSecond: 5
     repairRange: 8
+    visualPrefab: {fileID: 1639672097724986001, guid: 6092725e1b008b04f81974394931a9a9, type: 3}
   - maxHealth: 800
     armorPercent: 10
     breakRegenPercentPerSecond: 3
     vehicleRepairPercentPerSecond: 7
     repairRange: 9
+    visualPrefab: {fileID: 4575714862644355472, guid: 2cec43e780ba3924d956b6bf3aa75c2d, type: 3}
   - maxHealth: 1200
     armorPercent: 20
     breakRegenPercentPerSecond: 4
     vehicleRepairPercentPerSecond: 10
     repairRange: 10
+    visualPrefab: {fileID: 653296156831404665, guid: 1df482d52e982ca48821f44d3da6587f, type: 3}

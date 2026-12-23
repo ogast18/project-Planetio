@@ -56,6 +56,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SalvageScanner_T1
       objectReference: {fileID: 0}
+    - target: {fileID: 7296268624812790717, guid: 55fa71c3c4db56f4d902e3822f0f5539, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: f5d4212fd1ae3444b88a5285c5fc4681, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

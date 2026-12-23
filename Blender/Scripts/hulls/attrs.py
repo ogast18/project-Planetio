@@ -1,7 +1,7 @@
 # usage: blender -b --python attrs.py -- OUT SpikeWall|RegenReactor|RepairBay|RepairBeacon|SalvageScanner TIER [quick]
 # Base attribute kit on top of hk.py. Lander base space: metres, front -Y (door), up Z, ground z = 0.
-# Hull: regular octagon, apothem 2.29, walls to z 2.3, roof slope to a flat platform (r ~1.6, z 2.87), glass dome r ~0.85.
-# Legs sit at the 4 diagonals below z 1.46; the stock antenna is at (1.1, 0.99) on the platform.
+# Hull: octagon, apothem 2.2 (diagonal plates 2.26), walls to z 2.2, roof slope to a flat platform (apothem 1.67, z 2.87), dome r .62.
+# Roof attributes plug into the sockets of bases.py; SpikeWall and RepairBay have their own place on the hull.
 # T1 = plain kit, T2 = armoured / bigger, T3 = heaviest with neon cyan (same tier language as hulls and turrets).
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -29,14 +29,11 @@ SPEC = {
 ARM = ("armor", "armor", "armor2")
 
 
-def ring_spot(deg, r=1.25):
-    a = math.radians(deg); return (r * math.cos(a), r * math.sin(a))
-
-
-def pad(x, y, r, T, h=.06):
-    """Mounting pad on the roof platform; T2+ gets a bolt ring."""
-    lathe((x, y, ROOF), UP, [(0, r), (h, r), (h + .015, r - .02)], "dark", 16, (False, True))
-    if T > 1: bolts([(x + r * .8 * math.cos(k * math.pi / 3), y + r * .8 * math.sin(k * math.pi / 3), ROOF + h + .01) for k in range(6)], UP, .014, .012)
+def plug(T, h=.09, r=.345):
+    """Connector that fills the base's roof socket (bases.py): every roof attribute has the same one."""
+    lathe((0, 0, ROOF), UP, [(.02, r), (h, r), (h + .015, r - .025)], "dark", 20, (False, True))
+    lathe((0, 0, ROOF), UP, [(h - .012, r + .004), (h + .004, r - .004)], "amber" if T < 3 else "glow", 20, (False, False))
+    if T > 1: bolts([(r * .88 * math.cos(k * math.pi / 3), r * .88 * math.sin(k * math.pi / 3), ROOF + h + .01) for k in range(6)], UP, .014, .012)
 
 
 # ------------------------------------------------------------------ attributes
@@ -62,10 +59,10 @@ def spike_wall(T, faces=(45, 135, 225, 315)):
 
 
 def regen_reactor(T):
-    """Small reactor on the roof platform (front-left spot) with a green heal glow."""
-    x, y = ring_spot(-42); r = (.24, .28, .31)[T - 1]; h = (.5, .6, .7)[T - 1]
-    pad(x, y, r + .08, T)
-    z = ROOF + .06
+    """Small reactor with a green heal glow."""
+    x = y = 0; r = (.24, .28, .31)[T - 1]; h = (.5, .6, .7)[T - 1]
+    plug(T)
+    z = ROOF + .1
     lathe((x, y, z), UP, [(0, r), (h * .18, r), (h * .2, r * .92), (h * .8, r * .92), (h * .82, r), (h, r), (h + .03, r * .7)], "hullw" if T == 1 else ARM[T - 1], 18, (False, True))
     for k in range((2, 3, 3)[T - 1]):                                                     # heal window bands
         zz = z + h * (.3 + .17 * k)
@@ -74,7 +71,7 @@ def regen_reactor(T):
     if T > 1:                                                                            # coolant pipes down to the platform
         for s in (1, -1):
             a = math.radians(-42 + 90 * s); dx, dy = math.cos(a) * (r + .05), math.sin(a) * (r + .05)
-            tube([(x + dx, y + dy, z + h * .75), (x + dx * 1.5, y + dy * 1.5, z + h * .55), (x + dx * 1.6, y + dy * 1.6, ROOF + .02)], .022, "dark", 6)
+            tube([(x + dx, y + dy, z + h * .75), (x + dx * 1.2, y + dy * 1.2, z + h * .55), (x + dx * .95, y + dy * .95, z + .01)], .022, "dark", 6)
         for k in range(4):                                                               # armour fins
             a = math.radians(45 + 90 * k)
             box((x + math.cos(a) * r, y + math.sin(a) * r, z + h * .5), (.05, .05, h * .78), "dark", .01, rot=(0, 0, 45 + 90 * k))
@@ -88,6 +85,7 @@ def repair_bay(T):
     """Repair crane on the front roof slope, reaching out over the door."""
     y0 = -1.9; zb = 2.4; reach = (.75, .95, 1.1)[T - 1]; top = (3.15, 3.3, 3.42)[T - 1]
     lathe((0, y0, zb), UP, [(0, .2), (.1, .2), (.12, .16), (top - zb - .12, .13), (top - zb, .15)], "hullw" if T == 1 else ARM[T - 1], 16, (False, True))
+    group("Boom")                                                                          # everything that slews, pivot on the column
     lathe((0, y0, top), UP, [(0, .17), (.05, .17)], "dark", 16, (True, True))           # slewing ring
     tip = Vector((0, y0 - reach, top - .05))
     box(((0 + tip.x) / 2, (y0 + tip.y) / 2, top + .08), (.13, reach + .2, .12), "hazard", .015)   # boom
@@ -102,14 +100,15 @@ def repair_bay(T):
     if T == 3:
         lathe((0, tip.y, top - hang - .03), UP, [(0, .025), (-.06, .012)], "glow", 8, (False, True))   # welder tip
         box((0, (y0 + tip.y) / 2, top + .145), (.06, reach * .8, .012), "glow", 0)
-    return {}
+    group("Hull")
+    return dict(piv={"Boom": (0, y0, top)}, muzzle=(0, tip.y, top - hang - .1), on="Boom")
 
 
 def repair_beacon(T):
-    """Repair beacon mast on the roof platform (back-right spot): longer range."""
-    x, y = ring_spot(138); h = (.85, 1.1, 1.3)[T - 1]
-    pad(x, y, .16, T)
-    z = ROOF + .06
+    """Repair beacon mast: longer range."""
+    x = y = 0; h = (.85, 1.1, 1.3)[T - 1]
+    plug(T)
+    z = ROOF + .1
     lathe((x, y, z), UP, [(0, .07), (h * .5, .055), (h, .045)], "steel" if T == 1 else ARM[T - 1], 10, (False, True))
     if T > 1:                                                                               # guy struts
         for k in range(3):
@@ -126,12 +125,13 @@ def repair_beacon(T):
 
 
 def salvage_scanner(T):
-    """Salvage scanner dish on the roof platform (front-right spot): enemies drop loot more often."""
-    x, y = ring_spot(-138); R = (.34, .42, .5)[T - 1]; post = (.34, .4, .46)[T - 1]
-    pad(x, y, .18, T)
-    z = ROOF + .06
+    """Salvage scanner dish: enemies drop loot more often."""
+    x = y = 0; R = (.34, .42, .5)[T - 1]; post = (.34, .4, .46)[T - 1]
+    plug(T)
+    z = ROOF + .1
     lathe((x, y, z), UP, [(0, .075), (post, .06)], "dark", 10, (False, True))
     c = Vector((x, y, z + post + .04)); n = Vector((-.55, -.35, .76)).normalized()          # dish faces out and up
+    group("Dish")                                                                          # turns, pivot on the post
     # closed shell (back face out, then the hollow front back in) so it renders from both sides with back-face culling
     lathe(tuple(c), tuple(n), [(-.03, .05), (0, R * .35), (.06, R * .75), (.1, R), (.112, R * .97), (.075, R * .72), (.016, R * .3), (.004, .04)], "hullw" if T == 1 else ARM[T - 1], 20, (True, True))
     feed = c + n * (R * 1.05)
@@ -139,20 +139,22 @@ def salvage_scanner(T):
         a = 2 * math.pi * k / 3; u = n.cross(Vector((0, 0, 1))).normalized(); v = n.cross(u)
         tube([tuple(c + n * .09 + (u * math.cos(a) + v * math.sin(a)) * R * .9), tuple(feed)], .008, "steel", 5)
     lathe(tuple(feed), tuple(n), [(-.03, .025), (.02, .02)], "glow" if T == 3 else "amber", 8)
+    group("Hull")
     if T > 1:                                                                               # sensor box on the post
         box((x + .06, y + .06, z + .12), (.12, .1, .14), ARM[T - 1], .012)
     if T == 3:
         lathe(tuple(c), tuple(n), [(.1, R + .012), (.1, R + .002), (.11, R + .002)], "glow", 20, (False, False))
         lathe((x, y, z + post * .5), UP, [(0, .058), (.025, .058)], "glow", 10, (False, False))
-    return {}
+    return dict(piv={"Dish": (x, y, z + post)})
 
 
 def base_turret(T):
-    """Defence gun on the back roof slope: a fixed pedestal and a head that turns (group Head, pivot on the axis)."""
+    """Defence gun, tall enough to shoot over the cockpit dome: a fixed pedestal and a head that turns (group Head, pivot on the axis)."""
     from turrets import gun
-    x, y = 0.0, 1.95; pr = (.2, .23, .26)[T - 1]; top = 2.98
-    lathe((x, y, 2.3), UP, [(0, pr + .06), (.1, pr + .06), (.12, pr), (top - 2.3 - .04, pr * .85), (top - 2.3, pr * .95)], "hullw" if T == 1 else ARM[T - 1], 18, (False, True))
-    if T > 1: bolts([(pr * 1.05 * math.cos(a), y + pr * 1.05 * math.sin(a), 2.42) for a in (k * math.pi / 3 for k in range(6))], UP, .016, .012)
+    x = y = 0.0; pr = (.2, .23, .26)[T - 1]; top = 3.3; h = top - ROOF - .1
+    plug(T)
+    lathe((x, y, ROOF + .1), UP, [(0, pr + .05), (.05, pr + .05), (.08, pr), (h - .04, pr * .85), (h, pr * .95)], "hullw" if T == 1 else ARM[T - 1], 18, (False, True))
+    if T > 1: bolts([(pr * 1.05 * math.cos(a), y + pr * 1.05 * math.sin(a), ROOF + .16) for a in (k * math.pi / 3 for k in range(6))], UP, .016, .012)
     if T == 3: lathe((x, y, top - .1), UP, [(0, pr * .87), (.025, pr * .87)], "glow", 18, (False, False))
     group("Head")
     zc = top + (.11, .12, .13)[T - 1]; w = (.40, .48, .54)[T - 1]
@@ -169,12 +171,13 @@ def base_turret(T):
         box((x, y + .03 - .23, zc + .07), (w * .7, .012, .018), "glow", .003, segs=1)
         lathe((x + w * .3, y + .2 - .051, zc + .14), (0, -1, 0), [(0, .025), (.005, .025)], "glow", 10, (False, True))
     group("Hull")
-    return dict(piv={"Head": (x, y, top)}, muzzle=(x, y0 - L, zc))
+    return dict(piv={"Head": (x, y, top)}, muzzle=(x, y0 - L, zc), on="Head")
 
 
 KINDS = {"BaseTurret": base_turret, "SpikeWall": spike_wall, "SpikeWallIcon": lambda T: spike_wall(T, (45,)), "RegenReactor": regen_reactor, "RepairBay": repair_bay, "RepairBeacon": repair_beacon,
          "SalvageScanner": salvage_scanner}
-LANDER = "D:/gitlab_projects/PP/project-Planetio/Blender/LanderBase.blend"
+ROOFTOP = ("RegenReactor", "RepairBeacon", "SalvageScanner", "BaseTurret")      # plug into a socket: origin = the socket centre at roof level
+LANDER = "D:/gitlab_projects/PP/project-Planetio/Blender/LanderBase_T3.blend"
 
 if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:]; out, kind, T = a[0], a[1], int(a[2]); quick = "quick" in a
@@ -189,15 +192,18 @@ if __name__ == "__main__":
             q.data.materials.clear(); q.data.materials.append(m); q.data.polygons.foreach_set("material_index", [0] * len(q.data.polygons))
     for q in R.values():
         if "grp" in q.data.attributes: q.data.attributes.remove(q.data.attributes["grp"])
+    dz = ROOF if kind in ROOFTOP else 0                                                    # built (and painted) at roof height, exported from the socket
+    for q in R.values(): q.location.z -= dz
     root = hk.empty(name, (0, 0, 0))
     for g, q in R.items():
         q.name = q.data.name = name + ("_Mesh" if g == "Hull" else "_" + g); hk.parent_to(q, root)
-    if "muzzle" in B: hk.empty(name + "_Muzzle", B["muzzle"], R["Head"])
+    if "muzzle" in B: hk.empty(name + "_Muzzle", Vector(B["muzzle"]) - Vector((0, 0, dz)), R[B["on"]])
     bpy.context.view_layer.update()
     cs = [q.matrix_world @ v.co for q in R.values() for v in q.data.vertices]
     print("INFO", name, "tris", sum(hk._tris(q.data) for q in R.values()), "min", [round(min(p[i] for p in cs), 2) for i in range(3)], "max", [round(max(p[i] for p in cs), 2) for i in range(3)], flush=True)
     if not quick:
         hk.export(base + ".fbx", root); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=base + ".blend", compress=True)
+    if dz: root.location = (0, 1.2, dz)                                                    # preview in slot 1
     with bpy.data.libraries.load(LANDER) as (src, dst): dst.objects = [n for n in src.objects]   # context only, after export
     for ob in dst.objects:
         if ob: bpy.context.collection.objects.link(ob)

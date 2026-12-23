@@ -38,6 +38,7 @@ public class SoundBank : ScriptableObject
     [Header("Base lander")]
     public AudioClip[] baseEngine;         // lander landing / take-off
     public AudioClip[] baseDoor;           // lander door opening / closing
+    public AudioClip[] baseSiren;          // every 2 s while the vehicle must drive back
 
     [Header("Music (loops)")]
     public AudioClip musicMenu;

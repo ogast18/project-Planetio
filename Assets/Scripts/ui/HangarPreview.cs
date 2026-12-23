@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
 
 // The live 3D part of the HANGAR page: a small stage with the level's ground, the real player vehicle and the real
 // player base, filmed by its own camera that fills a rectangle of the menu UI.
@@ -10,7 +9,7 @@ using UnityEngine.UI;
 // shown and switched off whole (no rendering, no scripts) whenever the hangar's 3D pages are not on screen.
 //   Hull page:   the vehicle drives a slow circle, the camera follows it.
 //   Turret page: the vehicle stands still, the camera orbits it; a FireButton makes the real turret shoot.
-//   Base page:   the base stands on the ground, the camera orbits it.
+//   Base page:   the base stands on the ground, the camera orbits it. In its slots view it only turns by finger.
 // Dragging over the view turns it (sideways) and tilts it (up and down, as low as the ground); the animation stays still for a while after the finger lifts, then speeds up again.
 public class HangarPreview : MonoBehaviour
 {
@@ -32,6 +31,10 @@ public class HangarPreview : MonoBehaviour
     [SerializeField, Tooltip("Height of the point the camera looks at")] float lookHeight = 0.5f;
     [SerializeField] float vehicleDistance = 4f;
     [SerializeField] float baseDistance = 9f;
+    [SerializeField, Tooltip("Base page: height of the point the camera looks at (higher, so the roof modules fit)")] float baseLookHeight = 1f;
+    [SerializeField, Tooltip("Base slots view: camera yaw it glides to (180 = the front of the base)")] float slotsYaw = 180f;
+    [SerializeField, Tooltip("Base slots view: degrees the camera looks down, high enough to see every slot")] float slotsPitch = 38f;
+    [SerializeField, Tooltip("Base slots view: distance to the base")] float slotsDistance = 11f;
     [SerializeField, Tooltip("Hull page: distance to the driving vehicle")] float followDistance = 4.5f;
     [SerializeField, Tooltip("Hull page: smaller = tighter follow")] float followSmoothTime = 0.15f;
 
@@ -73,10 +76,16 @@ public class HangarPreview : MonoBehaviour
     float pitchTarget, pitchNow, pitchVelocity;   // same for the camera's look-down angle (vertical drags)
     float holdUntil, lastX, lastY;
     bool dragging;
+    float dragLength;   // pixels the finger has travelled since the press; a short one is a tap
+    bool still;         // base slots view: no animation, the view stays where it is put
+    Transform slotModel;   // the base model slotPoints was looked up on
+    readonly Transform[] slotPoints = new Transform[BaseStats.MaxTier];
     PointerEventData pointerData;   // reused by OverControl, so a press allocates nothing
     readonly List<RaycastResult> hits = new List<RaycastResult>();
 
-    // ---- API (called by MainMenu, on clicks only) ----------------------------------
+    // ---- API (called by MainMenu on clicks; SlotPoint every frame) ------------------
+
+    public System.Action Tapped;   // a tap on the base (a press on the view that did not drag)
 
     // The UI rectangle the 3D view fills. The camera's viewport follows it, so any screen shape or safe area works.
     public void SetViewArea(RectTransform area) { viewArea = area; }
@@ -101,12 +110,43 @@ public class HangarPreview : MonoBehaviour
         if (Enter(Mode.Turret)) { SetVehicle(hull, hullLevel, turretStats, turretLevel); weapon.showCone = true; }
     }
 
-    public void ShowBase(int tier, List<BaseAttribute> attributes)
+    // still = the slots view: the camera glides to the slots angle and then only the finger moves it.
+    public void ShowBase(int tier, List<BaseAttribute> attributes, bool still)
     {
         if (!Enter(Mode.Base)) return;
+        if (still != this.still)   // called on every menu rebuild, so only a change may move the camera
+        {
+            this.still = still;
+            if (still)
+            {
+                auto = 0f;
+                yawTarget = orbitYaw + Mathf.DeltaAngle(orbitYaw, slotsYaw);   // the short way round
+                pitchTarget = slotsPitch;
+            }
+        }
         playerBase.tier = Mathf.Clamp(tier, 1, BaseStats.MaxTier);   // PlayerBase redraws its attribute visuals every frame
         playerBase.attributes.Clear();
         playerBase.attributes.AddRange(attributes);
+    }
+
+    // Screen position (pixels) of an attribute slot (0 based) on the base model. False while it cannot be shown.
+    public bool SlotPoint(int slot, out Vector2 screen)
+    {
+        screen = default;
+        if (mode != Mode.Base || !cam.enabled || slot < 0 || slot >= slotPoints.Length) return false;
+
+        Transform model = playerBase.Model;
+        if (model != slotModel)   // PlayerBase builds a new model when the tier changes; FindDeep allocates, so cache
+        {
+            slotModel = model;
+            for (int i = 0; i < slotPoints.Length; i++)
+                slotPoints[i] = model != null ? LanderBaseVisual.FindDeep(model, "Base_Slot_" + (i + 1)) : null;
+        }
+        if (slotPoints[slot] == null) return false;
+
+        Vector3 p = cam.WorldToScreenPoint(slotPoints[slot].position);
+        screen = p;
+        return p.z > 0f;
     }
 
     // Switches the whole stage and its camera off.
@@ -114,6 +154,7 @@ public class HangarPreview : MonoBehaviour
     {
         mode = Mode.None;
         dragging = false;
+        still = false;
         viewArea = null;
         if (stage != null) stage.SetActive(false);
     }
@@ -202,6 +243,7 @@ public class HangarPreview : MonoBehaviour
         pitchNow = pitchTarget = pitch;
         pitchVelocity = 0f;
         dragging = false;
+        still = false;
         holdUntil = 0f;
         auto = 1f;
         snapCamera = true;
@@ -248,9 +290,11 @@ public class HangarPreview : MonoBehaviour
 
     // A drag that starts over the view (not over a button or FIRE) turns it. While the finger is down and for holdSeconds
     // after, the animation is held still; then `auto` ramps back up to 1 so it restarts smoothly.
+    // A press that barely moved is a tap.
     void ReadDrag(float dt)
     {
         Pointer p = Pointer.current;
+        bool tapped = false;
         if (p == null) dragging = false;
         else
         {
@@ -260,24 +304,33 @@ public class HangarPreview : MonoBehaviour
                 dragging = InView(pos) && !OverControl(pos);
                 lastX = pos.x;
                 lastY = pos.y;
+                dragLength = 0f;
                 if (dragging) auto = 0f;   // the model stops at once
             }
             else if (dragging && p.press.isPressed)
             {
+                dragLength += new Vector2(pos.x - lastX, pos.y - lastY).magnitude;
                 yawTarget += (pos.x - lastX) / Screen.width * dragDegrees;   // finger right = camera yaw up = the near side follows the finger
                 pitchTarget -= (pos.y - lastY) / Screen.width * dragDegrees;  // finger up = camera lower, same speed per pixel as sideways
                 lastX = pos.x;
                 lastY = pos.y;
             }
-            else dragging = false;
+            else
+            {
+                tapped = dragging && dragLength < 0.02f * Screen.width;
+                dragging = false;
+            }
         }
 
         if (dragging) holdUntil = Time.time + holdSeconds;
         bool held = dragging || Time.time < holdUntil;
-        auto = Mathf.MoveTowards(auto, held ? 0f : 1f, dt / Mathf.Max(0.01f, resumeTime));
+        auto = still ? 0f : Mathf.MoveTowards(auto, held ? 0f : 1f, dt / Mathf.Max(0.01f, resumeTime));
+
+        if (tapped && mode == Mode.Base) Tapped?.Invoke();   // last: it rebuilds the menu, which changes the state above
     }
 
-    // True when the top UI element under the point is a button (or any Selectable) or the FIRE button.
+    // True when any UI takes the touch there (a button, a panel, a popup). The view area, texts and icons are not
+    // raycast targets, so anything hit is something in front of the model.
     bool OverControl(Vector2 pos)
     {
         EventSystem es = EventSystem.current;
@@ -286,9 +339,7 @@ public class HangarPreview : MonoBehaviour
         pointerData.position = pos;
         hits.Clear();
         es.RaycastAll(pointerData, hits);
-        if (hits.Count == 0) return false;
-        GameObject top = hits[0].gameObject;
-        return top.GetComponentInParent<Selectable>() != null || top.GetComponentInParent<FireButton>() != null;
+        return hits.Count > 0;
     }
 
     // Camera.rect = the view area on screen, in 0..1. Computed from the UI every frame (four corners, no allocation),
@@ -336,8 +387,8 @@ public class HangarPreview : MonoBehaviour
             // appear to turn CLOCKWISE on screen.
             yawTarget -= rotationSpeed * auto * dt;
             orbitYaw = Mathf.SmoothDampAngle(orbitYaw, yawTarget, ref yawVelocity, dragSmoothTime);
-            focus = stage.transform.position + Vector3.up * lookHeight;
-            distance = mode == Mode.Base ? baseDistance : vehicleDistance;
+            focus = stage.transform.position + Vector3.up * (mode == Mode.Base ? baseLookHeight : lookHeight);
+            distance = mode != Mode.Base ? vehicleDistance : still ? slotsDistance : baseDistance;
         }
 
         // Vertical: from straight above down to just over the ground (the lowest angle is worked out from the height of the

@@ -22,6 +22,9 @@ public class BaseStats : ScriptableObject
         public float vehicleRepairPercentPerSecond = 5f;
         [Min(0), Tooltip("How close the vehicle must be to the base centre to be repaired")]
         public float repairRange = 8f;
+
+        [Tooltip("The base's model at this tier, with Base_Slot_1..N and Base_Cap_1..N for its N attribute slots")]
+        public GameObject visualPrefab;
     }
 
     [Tooltip("Hangar icon. Baked by Planetio/Bake Hangar Icons")]

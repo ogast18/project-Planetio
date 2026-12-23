@@ -16,6 +16,8 @@ MonoBehaviour:
     breaks.
   icon: {fileID: 21300000, guid: cb8bed2cc184be84f85287f2b4be954b, type: 3}
   iconModel: {fileID: 0}
+  ownSpot: 0
+  idleGlow: 1
   tiers:
   - visualPrefab: {fileID: 2111959257437956580, guid: 57f7f972c497b6343a3916a50ad0fa4b, type: 3}
     armorBonus: 0

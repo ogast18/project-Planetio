@@ -34,6 +34,7 @@ public class BasePlacement : MonoBehaviour
     [SerializeField, Range(0.1f, 1f)] float driveSpeedShare = 0.7f;
 
     public bool IsPlacing { get; private set; }
+    public bool IsDeparting { get; private set; }   // the end-of-level take-off; never reset, the level is over
 
     readonly System.Collections.Generic.List<Vector3> route = new System.Collections.Generic.List<Vector3>();   // reused for the drive back
 
@@ -345,6 +346,7 @@ public class BasePlacement : MonoBehaviour
     // The letterbox stays on: the caller hides it just before the end screen.
     public IEnumerator Depart()
     {
+        IsDeparting = true;
         Cinematic.Show(true);
         Transform bt = playerBase.transform;
         Vector3 landed = bt.position;

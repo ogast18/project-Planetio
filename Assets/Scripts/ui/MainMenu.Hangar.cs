@@ -4,13 +4,19 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // HANGAR page: HULL / TURRET / BASE each have a live 3D preview on top (HangarPreview), an icon grid (3 per row)
-// on the left and the selected item's stats with its action button on the right. LOADOUTS is the loadout editor.
+// on the left and the selected item's stats with its action button on the right. BASE has no grid: only the base, and
+// from it (ATTRIBUTES or a tap on the model) the slots view, a full page base with a square per attribute slot.
+// LOADOUTS is the loadout editor.
 // The page is rebuilt on every action; the 3D preview is one persistent object that is only told what to show.
 public partial class MainMenu
 {
-    const int LoadoutsTab = 3;
+    const int BaseTab = 2, LoadoutsTab = 3;
+    const float SquareSize = 200f;   // a slot square; its caption and TIER UP button hang below it
     static readonly string NextOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(UIKit.Blue) + ">";   // the next value of a stat is cyan
     static readonly string[] HangarTabs = { "HULL", "TURRET", "BASE", "LOADOUTS" };
+    // Centre of each slot square, as fractions of the page: each on its slot's side of the base, so the lines do not cross.
+    // Checked to fit down to a 21:9 screen.
+    static readonly Vector2[] SlotSpots = { new Vector2(0.85f, 0.29f), new Vector2(0.15f, 0.55f), new Vector2(0.85f, 0.70f) };
 
     int hangarTab;
     readonly ScriptableObject[] picked = new ScriptableObject[3];   // the tapped item per 3D tab (null = the equipped one)
@@ -19,6 +25,7 @@ public partial class MainMenu
     readonly List<ScriptableObject> built = new List<ScriptableObject>();
     RectTransform gridContent;   // the icon grid's content from the last build (null once destroyed), to keep its scroll across rebuilds
     int gridTab = -1;            // the tab that grid belonged to
+    bool slotsOpen;              // BASE tab: the slots view instead of the base view
 
     void BuildHangar()
     {
@@ -27,6 +34,8 @@ public partial class MainMenu
         // The old page is only deactivated until the end of the frame, so its grid can still be read. Another tab starts at the top.
         float scrollY = gridContent != null && gridTab == hangarTab ? gridContent.anchoredPosition.y : 0f;
         gridContent = null;
+
+        if (slotsOpen) { BuildSlots(); return; }   // only ever set on the BASE tab
 
         RectTransform bar = UIKit.NewHRow(pageRoot, 80f);
         UIKit.Anchor(bar, 0.03f, 0.88f, 0.97f, 0.98f);
@@ -45,12 +54,7 @@ public partial class MainMenu
             return;
         }
 
-        // Which loadout the previews and EQUIP use.
-        Button prev = UIKit.NewButton(bar, "<", UIKit.Grey, 80f, 80f, 40);
-        prev.onClick.AddListener(() => ChangeLoadout(-1));
-        UIKit.Size(UIKit.NewText(bar, "Loadout " + (Inventory.SelectedLoadout + 1), 30, TextAnchor.MiddleCenter, UIKit.TextRole.Label).transform, 220f, -1f);
-        Button next = UIKit.NewButton(bar, ">", UIKit.Grey, 80f, 80f, 40);
-        next.onClick.AddListener(() => ChangeLoadout(1));
+        AddLoadoutSwitch(bar);
 
         // The 3D camera fills this rect. Nothing opaque may be drawn over it (an overlay canvas is always on top).
         RectTransform area = UIKit.NewPanel(pageRoot, "Preview", Color.clear);
@@ -78,6 +82,12 @@ public partial class MainMenu
         if (selected != null) ShowPreview(selected);
         preview.SetFireButton(fire);   // after ShowPreview: the turret exists by then
 
+        if (hangarTab == BaseTab)   // one item, so no grid
+        {
+            if (selected != null) BuildDetails(selected);
+            return;
+        }
+
         // Icon grid, 3 per row.
         RectTransform grid = UIKit.NewScrollList(pageRoot);
         UIKit.Anchor((RectTransform)grid.parent, 0.03f, 0.02f, 0.55f, 0.38f);
@@ -97,6 +107,16 @@ public partial class MainMenu
         gridTab = hangarTab;
 
         if (selected != null) BuildDetails(selected);
+    }
+
+    // Which loadout the previews and EQUIP use.
+    void AddLoadoutSwitch(RectTransform row)
+    {
+        Button prev = UIKit.NewButton(row, "<", UIKit.Grey, 80f, 80f, 40);
+        prev.onClick.AddListener(() => ChangeLoadout(-1));
+        UIKit.Size(UIKit.NewText(row, "Loadout " + (Inventory.SelectedLoadout + 1), 30, TextAnchor.MiddleCenter, UIKit.TextRole.Label).transform, 220f, -1f);
+        Button next = UIKit.NewButton(row, ">", UIKit.Grey, 80f, 80f, 40);
+        next.onClick.AddListener(() => ChangeLoadout(1));
     }
 
     // The tapped item, else the one the loadout uses (hull / turret), else the first (the base).
@@ -123,7 +143,7 @@ public partial class MainMenu
     // ---- Items -------------------------------------------------------------------
 
     static bool InTab(ScriptableObject item, int tab) =>
-        tab == 0 ? item is HullStats : tab == 1 ? item is TurretStats : item is BaseStats || item is BaseAttribute;
+        tab == 0 ? item is HullStats : tab == 1 ? item is TurretStats : item is BaseStats;
 
     static Sprite IconOf(ScriptableObject item)
     {
@@ -202,16 +222,11 @@ public partial class MainMenu
         }
         else
         {
-            // The base shows the loadout's installed attributes; a tapped attribute is shown alone, so it can be seen.
+            // The base shows the loadout's installed attributes, each in its own slot (null = empty slot).
+            int slots = Progression.BaseSlots();   // = the tier (at least 1)
             previewAttributes.Clear();
-            if (item is BaseAttribute attribute) previewAttributes.Add(attribute);
-            else
-                foreach (string id in lo.attributes)
-                {
-                    BaseAttribute a = Progression.Loadout<BaseAttribute>(id, out _);
-                    if (a != null && previewAttributes.Count < Progression.BaseSlots()) previewAttributes.Add(a);
-                }
-            preview.ShowBase(Progression.BaseSlots(), previewAttributes);   // slots = tier (at least 1)
+            for (int i = 0; i < slots; i++) previewAttributes.Add(Progression.Loadout<BaseAttribute>(lo.AttributeAt(i), out _));
+            preview.ShowBase(slots, previewAttributes, slotsOpen);
         }
     }
 
@@ -220,7 +235,7 @@ public partial class MainMenu
     void BuildDetails(ScriptableObject item)
     {
         RectTransform panel = UIKit.NewGlassPanel(pageRoot, "Details", true);
-        UIKit.Anchor(panel, 0.57f, 0.02f, 0.97f, 0.38f);
+        UIKit.Anchor(panel, item is BaseStats ? 0.03f : 0.57f, 0.02f, 0.97f, 0.38f);   // no grid beside the base
 
         TextMeshProUGUI title = UIKit.NewText(panel, item.name + "   " + ItemState(item), 40, TextAnchor.MiddleLeft, UIKit.TextRole.Value);
         UIKit.Anchor(title.rectTransform, 0.03f, 0.8f, 0.97f, 0.98f);
@@ -260,43 +275,154 @@ public partial class MainMenu
                 Rebuild();
             });
         }
-        // An attribute is installed into (or taken out of) the same loadout; the base tier decides how many fit.
-        else if (item is BaseAttribute)
+        else if (item is BaseStats)
         {
-            Inventory.LoadoutData lo = Inventory.Loadout(Inventory.SelectedLoadout);
-            string id = item.name;
-            bool equipped = lo.attributes.Contains(id);
-            bool full = !equipped && lo.attributes.Count >= Progression.BaseSlots();
-            Button equip = UIKit.NewButton(buttons, equipped ? "UNEQUIP" : full ? "REPLACE" : "EQUIP", equipped ? UIKit.Grey : full ? UIKit.Amber : UIKit.Green, 250f, 80f, 28);
-            equip.interactable = level >= 1;
-            // No free slot: let the player pick which installed attribute to swap out.
-            equip.onClick.AddListener(() => { if (full) OpenReplace(lo, item); else ToggleAttribute(lo, id); });
+            int slots = Progression.BaseSlots();
+            int filled = Inventory.Loadout(Inventory.SelectedLoadout).AttributeCount(slots);
+            Button open = UIKit.NewButton(buttons, "ATTRIBUTES " + filled + "/" + slots, UIKit.Green, 440f, 80f, 30);
+            open.onClick.AddListener(OpenSlots);
         }
     }
 
-    // Lists what is installed; SWAP puts the new attribute in that one's place.
-    void OpenReplace(Inventory.LoadoutData lo, ScriptableObject item)
+    // ---- Base slots view -----------------------------------------------------------
+
+    // Also a tap on the 3D base (HangarPreview.Tapped), so it checks where the menu is.
+    void OpenSlots()
     {
-        RectTransform body = OpenPopup("Replace with " + item.name, false, out RectTransform footer);
-        for (int i = 0; i < lo.attributes.Count; i++)
+        if (page != PageHangar || hangarTab != BaseTab || popup != null || slotsOpen) return;
+        slotsOpen = true;
+        Rebuild();
+    }
+
+    // The base fills the page; a line goes from every slot on the model to its square.
+    void BuildSlots()
+    {
+        RectTransform area = UIKit.NewPanel(pageRoot, "Preview", Color.clear);
+        preview.SetViewArea(area);
+
+        Button back = UIKit.NewButton(pageRoot, "BACK", UIKit.Grey, -1f, 80f, 36);
+        UIKit.Anchor((RectTransform)back.transform, 0.03f, 0.88f, 0.15f, 0.98f);
+        back.onClick.AddListener(Back);
+
+        foreach (ScriptableObject item in Progression.Items)
         {
-            int index = i;
-            BaseAttribute installed = Progression.Loadout<BaseAttribute>(lo.attributes[i], out _);
-            RectTransform row = UIKit.NewHRow(body, 90f, 24f);
-            if (installed != null) UIKit.Size(AddIcon(row, installed, true, 40).transform, 70f, 70f, 0f);
-            TextMeshProUGUI name = UIKit.NewText(row, lo.attributes[i] + "  T" + (installed != null ? Progression.Tier(installed) : 0), 38, TextAnchor.MiddleLeft);
-            name.color = UIKit.TextSoft;
-            UIKit.Size(name.transform, -1f, -1f, 1f);
-            Button swap = UIKit.NewButton(row, "SWAP", UIKit.Amber, 200f, 80f, 30);
-            swap.onClick.AddListener(() =>
-            {
-                lo.attributes[index] = item.name;
-                Inventory.Save();
-                ClosePopup();
-                Rebuild();
-            });
+            if (!(item is BaseStats)) continue;
+            ShowPreview(item);
+            TextMeshProUGUI title = UIKit.NewText(pageRoot, item.name + "   " + ItemState(item), 52, TextAnchor.MiddleLeft, UIKit.TextRole.Title);
+            UIKit.Anchor(title.rectTransform, 0.17f, 0.88f, 0.4f, 0.98f);   // not centred: the model's roof is there
+            break;
+        }
+
+        RectTransform loadoutRow = UIKit.NewHRow(pageRoot, 80f);
+        UIKit.Anchor(loadoutRow, 0.7f, 0.88f, 0.97f, 0.98f);
+        loadoutRow.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.UpperRight;
+        AddLoadoutSwitch(loadoutRow);
+
+        // The lines move with the model, so they get their own canvas (the menu's is not rebatched). Before the squares = under them.
+        var lines = (RectTransform)new GameObject("SlotLines", typeof(RectTransform), typeof(Canvas)).transform;
+        lines.SetParent(pageRoot, false);
+        UIKit.Anchor(lines, 0f, 0f, 1f, 1f);
+
+        Inventory.LoadoutData lo = Inventory.Loadout(Inventory.SelectedLoadout);
+        int slots = Mathf.Min(Progression.BaseSlots(), SlotSpots.Length);
+        for (int i = 0; i < slots; i++)
+        {
+            int slot = i;
+            Vector2 spot = SlotSpots[i];
+            BaseAttribute a = Progression.Loadout<BaseAttribute>(lo.AttributeAt(i), out _);
+
+            // Dark backing, so the outlined buttons read against the bright ground.
+            float below = a == null ? 154f : 232f;
+            PlaceAt(UIKit.NewPanel(pageRoot, "SlotBack", UIKit.Dark, true), spot, (104f - below) * 0.5f, 290f, 104f + below);
+
+            Button square = UIKit.NewButton(pageRoot, a == null ? "+" : "", a == null ? UIKit.Grey : UIKit.Blue, SquareSize, SquareSize, 110);
+            var squareRect = (RectTransform)square.transform;
+            PlaceAt(squareRect, spot, 0f, SquareSize, SquareSize);
+            square.onClick.AddListener(() => OpenSlotPicker(slot));
+            SlotLine.Add(lines, preview, slot, squareRect);
+
+            TextMeshProUGUI caption = UIKit.NewText(pageRoot, a == null ? "Slot " + (i + 1) : a.name + "  " + ItemState(a), 30, TextAnchor.MiddleCenter, UIKit.TextRole.Value);
+            PlaceAt(caption.rectTransform, spot, -128f, 320f, 44f);
+
+            if (a == null) continue;
+            UIKit.Anchor(AddIcon(square.transform, a, true, 90).rectTransform, 0.05f, 0.05f, 0.95f, 0.95f);
+            bool max = Progression.NextAction(a) == Progression.Action.Max;
+            Button up = UIKit.NewButton(pageRoot, max ? "MAX" : "TIER UP", UIKit.Amber, SquareSize, 72f, 30);
+            PlaceAt((RectTransform)up.transform, spot, -192f, SquareSize, 72f);
+            up.interactable = !max;
+            up.onClick.AddListener(() => OpenCraft(a, "TIER UP"));
+        }
+    }
+
+    // A fixed size rect around a point of the page, moved y reference pixels up from it.
+    static void PlaceAt(RectTransform rt, Vector2 anchor, float y, float width, float height)
+    {
+        rt.anchorMin = rt.anchorMax = anchor;
+        rt.sizeDelta = new Vector2(width, height);
+        rt.anchoredPosition = new Vector2(0f, y);
+    }
+
+    // Unlocked attributes first, then the locked ones (tapping those builds them).
+    void OpenSlotPicker(int slot)
+    {
+        Inventory.LoadoutData lo = Inventory.Loadout(Inventory.SelectedLoadout);
+        RectTransform body = OpenPopup("Slot " + (slot + 1), true, out RectTransform footer);
+        for (int pass = 0; pass < 2; pass++)
+            foreach (ScriptableObject item in Progression.Items)
+                if (item is BaseAttribute && (Progression.Level(item) >= 1) == (pass == 0)) AddPickerRow(body, lo, slot, item);
+
+        if (lo.AttributeAt(slot) != null)
+        {
+            Button remove = UIKit.NewButton(footer, "REMOVE", UIKit.Red, -1f, 90f);
+            remove.onClick.AddListener(() => ChangeSlots(() => lo.SetAttribute(slot, null)));
         }
         AddClose(footer, "CANCEL");
+    }
+
+    // The whole row is the button: icon, name and effects, and on the right what tapping does.
+    void AddPickerRow(RectTransform body, Inventory.LoadoutData lo, int slot, ScriptableObject item)
+    {
+        bool unlocked = Progression.Level(item) >= 1;
+        int at = unlocked ? lo.attributes.IndexOf(item.name) : -1;
+        string state = !unlocked ? "BUILD" : at == slot ? "EQUIPPED" : at >= 0 ? "SLOT " + (at + 1) : "EQUIP";
+
+        Button row = UIKit.NewButton(body, state, !unlocked ? UIKit.Grey : at == slot ? UIKit.Green : UIKit.Blue, -1f, 130f, 30);
+        row.interactable = at != slot;
+        TMP_Text label = row.GetComponentInChildren<TMP_Text>();
+        label.alignment = TextAlignmentOptions.Right;
+        UIKit.Anchor(label.rectTransform, 0.78f, 0f, 0.97f, 1f);
+
+        UIKit.Anchor(AddIcon(row.transform, item, unlocked, 56).rectTransform, 0.015f, 0.08f, 0.13f, 0.92f);
+
+        string title = item.name + "   " + ItemState(item);   // before AppendStats: both use sb
+        AppendStats(item, Progression.Level(item));
+        TextMeshProUGUI text = UIKit.NewText(row.transform, title + "\n" + sb.ToString().TrimEnd('\n').Replace("\n", "  ·  "), 32, TextAnchor.MiddleLeft);
+        text.color = unlocked ? UIKit.TextSoft : UIKit.TextDim;
+        text.enableAutoSizing = true;   // long effect texts shrink to stay inside the row
+        text.fontSizeMin = 18f;
+        text.fontSizeMax = 32f;
+        UIKit.Anchor(text.rectTransform, 0.15f, 0.05f, 0.77f, 0.95f);
+
+        string id = item.name;
+        row.onClick.AddListener(() =>
+        {
+            if (!unlocked) OpenCraft(item, "BUILD", () => OpenSlotPicker(slot));   // back to the picker, to equip it
+            else ChangeSlots(() =>
+            {
+                int from = lo.attributes.IndexOf(id);
+                if (from >= 0) lo.SetAttribute(from, lo.AttributeAt(slot));   // installed elsewhere: the two swap
+                lo.SetAttribute(slot, id);
+            });
+        });
+    }
+
+    // A change from the picker: apply, save, close, redraw.
+    void ChangeSlots(System.Action change)
+    {
+        change();
+        Inventory.Save();
+        ClosePopup();
+        Rebuild();
     }
 
     // Fills sb with one line per stat: "HP 120 › 135" (only "HP 120" at max level, or when the item is not built:
@@ -365,7 +491,7 @@ public partial class MainMenu
     // ---- Craft popup -------------------------------------------------------------
 
     // Every requirement as "have/need", green when met. CRAFT only works when everything is met.
-    void OpenCraft(ScriptableObject item, string actionLabel)
+    void OpenCraft(ScriptableObject item, string actionLabel, System.Action crafted = null)
     {
         RectTransform body = OpenPopup(item.name + ": " + actionLabel, false, out RectTransform footer);
 
@@ -387,9 +513,10 @@ public partial class MainMenu
         craft.interactable = canCraft;
         craft.onClick.AddListener(() =>
         {
-            Progression.TryUpgrade(item);
+            bool done = Progression.TryUpgrade(item);
             ClosePopup();
             Rebuild();
+            if (done) crafted?.Invoke();
         });
         AddClose(footer, "CANCEL");
     }
@@ -429,7 +556,7 @@ public partial class MainMenu
                 Button b = UIKit.NewButton(row, id, lo.attributes.Contains(id) ? UIKit.Green : UIKit.Grey, -1f, 100f, 28);
                 b.onClick.AddListener(() => ToggleAttribute(lo, id));
             }
-            UIKit.Size(UIKit.NewText(row, lo.attributes.Count + "/" + slots, 32, TextAnchor.MiddleCenter, UIKit.TextRole.Value).transform, 90f, -1f);
+            UIKit.Size(UIKit.NewText(row, lo.AttributeCount(slots) + "/" + slots, 32, TextAnchor.MiddleCenter, UIKit.TextRole.Value).transform, 90f, -1f);
         }
     }
 
@@ -454,10 +581,14 @@ public partial class MainMenu
 
     void ToggleAttribute(Inventory.LoadoutData lo, string id)
     {
-        if (!lo.attributes.Remove(id))
+        int at = lo.attributes.IndexOf(id);
+        if (at >= 0) lo.SetAttribute(at, null);   // the others stay in their slots
+        else
         {
-            if (lo.attributes.Count >= Progression.BaseSlots()) return;   // no free slot: the base tier decides how many
-            lo.attributes.Add(id);
+            int free = 0;
+            while (free < Progression.BaseSlots() && lo.AttributeAt(free) != null) free++;
+            if (free >= Progression.BaseSlots()) return;   // no free slot: the base tier decides how many
+            lo.SetAttribute(free, id);
         }
         Inventory.Save();
         Rebuild();

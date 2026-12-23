@@ -48,6 +48,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -1419508733696335628, guid: ed79b4962e5f55b42badfa8204fafb42, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 576421e0cfa044646af2a75e7e2234d1, type: 2}
     - target: {fileID: 919132149155446097, guid: ed79b4962e5f55b42badfa8204fafb42, type: 3}
       propertyPath: m_Name
       value: RepairBay_T2

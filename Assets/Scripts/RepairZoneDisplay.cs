@@ -60,6 +60,10 @@ public class RepairZoneDisplay : MonoBehaviour
     float crossRange = -1f;
     bool crossesOn;
 
+    // The level is clear (or a retreat started) and the vehicle must drive back: the amber stripes and the base's siren.
+    public static bool ReturnZoneOn => GameManager.ReturnOpen && GameManager.Instance != null
+                                       && GameManager.Instance.Current == GameManager.State.Playing;
+
     void Awake()
     {
         playerBase = GetComponent<PlayerBase>();
@@ -301,7 +305,7 @@ public class RepairZoneDisplay : MonoBehaviour
         bool repairs = playerBase.stats != null && range > 0f && playerBase.Current.vehicleRepairPercentPerSecond > 0f;
         bool inBreak = WaveManager.Instance != null && WaveManager.Instance.IsBreak;
         bool playing = GameManager.Instance == null || GameManager.Instance.Current == GameManager.State.Playing;
-        bool returning = GameManager.ReturnOpen && GameManager.Instance != null && playing;
+        bool returning = ReturnZoneOn;
         // Once the round has ended (e.g. a retreat during the break) nothing shows, or the green zone would come back.
         bool show = playing && (returning || (repairs && (!onlyDuringBreak || inBreak)));
 

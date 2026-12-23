@@ -46,5 +46,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: bcdb37d90a63be64eabfcd9f475370d9, type: 3}
   baseDoor:
   - {fileID: 8300000, guid: d8a70d70b9c92cb4cb4f0ea6881c69e0, type: 3}
+  baseSiren:
+  - {fileID: 8300000, guid: 314862ac014917845b69d8b3a297e594, type: 3}
   musicMenu: {fileID: 0}
   musicBattle: {fileID: 0}

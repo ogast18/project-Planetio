@@ -11,6 +11,9 @@ public class BaseAttribute : ScriptableObject
 {
     public const int MaxTier = 3;
 
+    // Recognised by BaseAnimator. Set in the asset, so renaming a prefab breaks nothing.
+    public enum IdleGlow { None, Reactor, Beacon }
+
     [Serializable]
     public class Tier
     {
@@ -37,6 +40,11 @@ public class BaseAttribute : ScriptableObject
     public Sprite icon;
     [Tooltip("Optional: the model the icon is baked from, for a visual spread around the base (e.g. spiked plates). Empty = tier 1's visual")]
     public GameObject iconModel;
+
+    [Tooltip("It has its own place on the hull (spiked walls, repair crane), so its roof slot only gets a lid")]
+    public bool ownSpot;
+    [Tooltip("How its glowing parts move: Reactor breathes (brighter while the base heals itself), Beacon blinks")]
+    public IdleGlow idleGlow;
 
     [Tooltip("Tier 1, 2 and 3")]
     public Tier[] tiers = { new Tier(), new Tier(), new Tier() };

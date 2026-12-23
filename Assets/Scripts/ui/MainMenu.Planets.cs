@@ -136,7 +136,13 @@ public partial class MainMenu
     {
         sb.Clear();
         sb.Append(string.IsNullOrEmpty(lo.hull) ? "no hull" : lo.hull).Append(" + ").Append(string.IsNullOrEmpty(lo.turret) ? "no turret" : lo.turret);
-        for (int i = 0; i < lo.attributes.Count; i++) sb.Append(i == 0 ? " + " : ", ").Append(lo.attributes[i]);
+        bool any = false;
+        foreach (string id in lo.attributes)
+        {
+            if (string.IsNullOrEmpty(id)) continue;   // an empty slot
+            sb.Append(any ? ", " : " + ").Append(id);
+            any = true;
+        }
         return sb.ToString();
     }
 

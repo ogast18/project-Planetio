@@ -26,10 +26,31 @@ public static class Inventory
     [Serializable] class PlanetEntry { public string id; public long lastClaim; }
 
     // A loadout: hull + turret (item ids = stats asset names) and the installed base attributes. Call Save after changing one.
+    // In attributes, index = base slot; "" (or a missing index) is an empty slot, so removing one never moves the others.
     [Serializable] public class LoadoutData
     {
         public string hull, turret;
         public List<string> attributes = new List<string>();
+
+        // Null when the slot is empty.
+        public string AttributeAt(int slot) =>
+            slot >= 0 && slot < attributes.Count && !string.IsNullOrEmpty(attributes[slot]) ? attributes[slot] : null;
+
+        // A null or "" id empties the slot.
+        public void SetAttribute(int slot, string id)
+        {
+            while (attributes.Count <= slot) attributes.Add("");
+            attributes[slot] = id ?? "";
+        }
+
+        // How many of the first "slots" slots are filled.
+        public int AttributeCount(int slots)
+        {
+            int n = 0;
+            for (int i = 0; i < slots; i++)
+                if (AttributeAt(i) != null) n++;
+            return n;
+        }
     }
 
     public const int LoadoutCount = 5;

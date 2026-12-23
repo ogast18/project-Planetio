@@ -27,12 +27,22 @@ public class PlayerBase : MonoBehaviour
     // The numbers in use right now: tier + attributes.
     public BaseStats.Resolved Current { get; private set; }
 
+    // What is being repaired this frame, for the animations: the vehicle first, else the base itself, else null.
+    public Health RepairTarget { get; private set; }
+    public bool HealingSelf { get; private set; }
+    // The current tier's model (null if the tier has none).
+    public Transform Model => model != null ? model.transform : null;
+
     Health vehicleHealth;
     HealGlow baseGlow, vehicleGlow;
     float nextVehicleSearch;
     float nextHitHaptic;                    // the base is hit all the time in a fight: buzz at most twice a second
-    readonly Dictionary<GameObject, GameObject> visuals = new Dictionary<GameObject, GameObject>();   // prefab -> instance
-    readonly List<GameObject> removeTemp = new List<GameObject>();
+    BaseAnimator animator;
+    // What is on screen. The three lists follow the slots of "attributes" (a null module = not shown).
+    GameObject model, shownModel;
+    readonly List<GameObject> modules = new List<GameObject>();
+    readonly List<BaseAttribute> shownAttributes = new List<BaseAttribute>();
+    readonly List<GameObject> shownPrefabs = new List<GameObject>();
 
     void Awake()
     {
@@ -46,19 +56,22 @@ public class PlayerBase : MonoBehaviour
         // ...but it is still a solid building: the vehicle can't shoot or aim through it.
         Health.blocksFriendlyShots = true;
 
+        animator = gameObject.AddComponent<BaseAnimator>();
+
         // The tier built in the hangar replaces the scene's one.
         if (stats != null && Progression.Level(stats) >= 1) tier = Mathf.Clamp(Progression.Level(stats), 1, BaseStats.MaxTier);
 
         // The attributes of the chosen loadout replace the scene's list (only unlocked ones, as many as the base has slots).
+        // Index = slot, so an empty slot stays in the list as null.
         if (Progression.HasAttributes())
         {
             attributes.Clear();
             int slots = Progression.BaseSlots();
-            foreach (string id in GameSession.Loadout.attributes)
+            List<string> ids = GameSession.Loadout.attributes;
+            for (int i = 0; i < slots && i < ids.Count; i++)
             {
-                if (attributes.Count >= slots) break;
-                BaseAttribute a = Progression.Loadout<BaseAttribute>(id, out _);
-                if (a != null && !attributes.Contains(a)) attributes.Add(a);
+                BaseAttribute a = Progression.Loadout<BaseAttribute>(ids[i], out _);
+                attributes.Add(attributes.Contains(a) ? null : a);
             }
         }
 
@@ -98,6 +111,8 @@ public class PlayerBase : MonoBehaviour
         Health.Configure(Current.maxHealth, Current.armorPercent);
         SyncVisuals();
 
+        RepairTarget = null;
+        HealingSelf = false;
         if (WaveManager.Instance != null && WaveManager.Instance.IsBreak)
             RepairDuringBreak(Time.deltaTime);
     }
@@ -137,6 +152,8 @@ public class PlayerBase : MonoBehaviour
             Health.Heal(Health.maxHealth * Current.breakRegenPercentPerSecond * 0.01f * dt);
             if (baseGlow == null) baseGlow = HealGlow.For(gameObject);
             baseGlow.Pulse();
+            RepairTarget = Health;
+            HealingSelf = true;
         }
 
         // The vehicle, if it is close enough.
@@ -157,10 +174,11 @@ public class PlayerBase : MonoBehaviour
             vehicleHealth.Heal(vehicleHealth.maxHealth * Current.vehicleRepairPercentPerSecond * 0.01f * dt);
             if (vehicleGlow == null || vehicleGlow.gameObject != vehicleHealth.gameObject) vehicleGlow = HealGlow.For(vehicleHealth.gameObject);
             vehicleGlow.Pulse();
+            RepairTarget = vehicleHealth;
         }
     }
 
-    // ---- Attribute visuals -----------------------------------------------------
+    // ---- Visuals (tier model and attribute modules) -----------------------------
 
     // The visual prefab of an attribute's current tier (null if none).
     static GameObject CurrentVisual(BaseAttribute a)
@@ -170,32 +188,76 @@ public class PlayerBase : MonoBehaviour
         return t != null ? t.visualPrefab : null;
     }
 
-    // Shows the visual of every installed attribute's current tier and removes the ones no longer needed
-    // (an attribute taken away, or upgraded to a tier with another look).
+    GameObject CurrentModel()
+    {
+        if (stats.tiers == null || stats.tiers.Length == 0) return null;
+        return stats.tiers[Mathf.Clamp(tier - 1, 0, stats.tiers.Length - 1)].visualPrefab;
+    }
+
+    // Rebuilds everything when what is shown differs from what is wanted (another tier, or an attribute added, removed,
+    // moved or upgraded). The check itself allocates nothing.
     void SyncVisuals()
     {
-        Transform parent = visualAnchor != null ? visualAnchor : transform;
+        GameObject wanted = CurrentModel();
+        bool same = wanted == shownModel && attributes.Count == shownAttributes.Count;
+        for (int i = 0; same && i < attributes.Count; i++)
+            same = attributes[i] == shownAttributes[i] && CurrentVisual(attributes[i]) == shownPrefabs[i];
+        if (!same) Rebuild(wanted);
+    }
 
-        foreach (BaseAttribute a in attributes)
+    void Rebuild(GameObject wanted)
+    {
+        foreach (GameObject module in modules) Remove(module);
+        Remove(model);
+        modules.Clear();
+        shownAttributes.Clear();
+        shownPrefabs.Clear();
+
+        shownModel = wanted;
+        model = wanted != null ? Instantiate(wanted, transform) : null;
+        Transform modelRoot = model != null ? model.transform : null;
+        Transform anchor = visualAnchor != null ? visualAnchor : transform;
+
+        // Attribute i belongs to slot i (null = empty slot); on a model without that slot it is not shown.
+        for (int i = 0; i < attributes.Count; i++)
         {
+            BaseAttribute a = attributes[i];
             GameObject prefab = CurrentVisual(a);
-            if (prefab == null || visuals.ContainsKey(prefab)) continue;
-            visuals[prefab] = Instantiate(prefab, parent);
+            Transform slot = modelRoot != null ? LanderBaseVisual.FindDeep(modelRoot, "Base_Slot_" + (i + 1)) : null;
+            GameObject module = null;
+            if (prefab != null && slot != null)
+            {
+                if (a.ownSpot) module = Instantiate(prefab, anchor);
+                else
+                {
+                    module = Instantiate(prefab, slot);
+                    module.transform.localPosition = Vector3.zero;
+                }
+            }
+            modules.Add(module);
+            shownAttributes.Add(a);
+            shownPrefabs.Add(prefab);
         }
 
-        removeTemp.Clear();
-        foreach (var pair in visuals)
+        // A lid on the slot of an attribute that sits elsewhere; an unused slot stays open.
+        for (int i = 0; modelRoot != null && i < BaseStats.MaxTier; i++)
         {
-            bool wanted = false;
-            foreach (BaseAttribute a in attributes)
-                if (CurrentVisual(a) == pair.Key) { wanted = true; break; }
-            if (!wanted) removeTemp.Add(pair.Key);
+            Transform cap = LanderBaseVisual.FindDeep(modelRoot, "Base_Cap_" + (i + 1));
+            if (cap != null) cap.gameObject.SetActive(i < attributes.Count && attributes[i] != null && attributes[i].ownSpot);
         }
 
-        foreach (GameObject prefab in removeTemp)
-        {
-            Destroy(visuals[prefab]);
-            visuals.Remove(prefab);
-        }
+        // Others that cache parts of the model.
+        LanderBaseVisual lander = GetComponentInChildren<LanderBaseVisual>(true);
+        if (lander != null) lander.Forget();
+        if (baseGlow != null) baseGlow.Recache();
+        animator.Refresh(modelRoot, modules, shownAttributes);
+    }
+
+    // Hidden at once, because Destroy only happens at the end of the frame.
+    static void Remove(GameObject go)
+    {
+        if (go == null) return;
+        go.SetActive(false);
+        Destroy(go);
     }
 }

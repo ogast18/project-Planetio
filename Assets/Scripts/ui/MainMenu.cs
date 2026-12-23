@@ -9,7 +9,7 @@ using UnityEngine.UI;
 // Three bottom tabs: HANGAR, PLANETS (default), STORAGE. Each page lives in its own part of this class
 // (MainMenu.Planets.cs, MainMenu.Hangar.cs, MainMenu.Storage.cs) so a later step can replace one page's body.
 // A page is rebuilt from scratch on every action or tab change, never per frame.
-// The Android Back button (Escape) steps back: popup, zoomed planet, other tab, then asks to quit.
+// The Android Back button (Escape) steps back: popup, base slots view, other tab, zoomed planet, then asks to quit.
 // A horizontal swipe changes the page (HANGAR | PLANETS | STORAGE); the new page slides in from its side.
 public partial class MainMenu : MonoBehaviour
 {
@@ -41,6 +41,7 @@ public partial class MainMenu : MonoBehaviour
 
         preview = GetComponent<HangarPreview>();
         if (preview == null) preview = gameObject.AddComponent<HangarPreview>();   // without its assets it only logs an error
+        preview.Tapped = OpenSlots;
 
         planetView = GetComponent<PlanetView>();
         if (planetView == null) planetView = gameObject.AddComponent<PlanetView>();   // without its material it falls back to the pipeline default
@@ -119,6 +120,11 @@ public partial class MainMenu : MonoBehaviour
     void Back()
     {
         if (popup != null) ClosePopup();
+        else if (slotsOpen)
+        {
+            slotsOpen = false;
+            Rebuild();
+        }
         else if (page != PagePlanets) Show(PagePlanets);
         else if (planetView.Focus >= 0)
         {
@@ -141,6 +147,7 @@ public partial class MainMenu : MonoBehaviour
     {
         if (newPage != page)
         {
+            slotsOpen = false;
             // The new page comes in from the side it lies on.
             slide = Mathf.Sign(newPage - page) * pageRoot.rect.width * SlideFraction;
             pageRoot.anchoredPosition = new Vector2(slide, 0f);

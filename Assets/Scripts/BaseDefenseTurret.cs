@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // A gun on the roof of the player base: turns toward the nearest enemy in range and shoots it.
-// It lives on a base attribute's visual prefab, which PlayerBase.SyncVisuals spawns under the base.
+// It lives on a base attribute's visual prefab, which PlayerBase spawns under the base.
 // All gun numbers come from a TurretStats asset (the same one a vehicle turret uses) at a fixed level.
 public class BaseDefenseTurret : MonoBehaviour
 {

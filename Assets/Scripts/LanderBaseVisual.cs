@@ -37,14 +37,21 @@ public class LanderBaseVisual : MonoBehaviour
         if (found) return;
         found = true;
 
-        door = FindDeep(transform, "Base_Door");
+        // Only the current tier's model: a replaced one stays in the hierarchy until the end of the frame.
+        PlayerBase owner = GetComponent<PlayerBase>();
+        Transform root = owner != null && owner.Model != null ? owner.Model : transform;
+
+        door = FindDeep(root, "Base_Door");
         if (door != null) doorRest = door.localRotation;
         for (int i = 0; i < legs.Length; i++)
         {
-            legs[i] = FindDeep(transform, LegNames[i]);
+            legs[i] = FindDeep(root, LegNames[i]);
             if (legs[i] != null) legRest[i] = legs[i].localRotation;
         }
     }
+
+    // The model was replaced: look the parts up again on the next call.
+    public void Forget() { found = false; }
 
     // 0 = folded (flight), 1 = deployed (feet on the ground).
     public void SetLegs(float deployed01)
@@ -216,7 +223,7 @@ public class LanderBaseVisual : MonoBehaviour
         return ps;
     }
 
-    static Transform FindDeep(Transform root, string name)
+    internal static Transform FindDeep(Transform root, string name)
     {
         foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
             if (t.name == name) return t;

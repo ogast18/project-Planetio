@@ -4,7 +4,7 @@ using UnityEngine;
 // Makes an object blink green while it is being healed. Whoever heals calls HealGlow.For(go).Pulse() every frame
 // it heals; ~0.25 s after the last pulse the glow ends and the normal colours come back.
 // shortcut: property blocks take these renderers out of SRP batching while they glow, fine for the base and one vehicle.
-// shortcut: renderers are cached on the first pulse, so parts added later (new attribute visuals) do not glow, cache again if that matters.
+// Renderers are cached on the first pulse; call Recache when parts are replaced.
 public class HealGlow : MonoBehaviour
 {
     const float Hold = 0.25f;       // seconds the glow lasts after the last pulse
@@ -35,6 +35,14 @@ public class HealGlow : MonoBehaviour
         enabled = true;
     }
 
+    // Parts were added or removed: look for the renderers again on the next pulse.
+    public void Recache()
+    {
+        Clear();
+        slots.Clear();
+        cached = false;
+    }
+
     void Cache()
     {
         cached = true;
@@ -62,6 +70,7 @@ public class HealGlow : MonoBehaviour
         {
             Slot s = slots[i];
             if (s.renderer == null) continue;
+            s.renderer.GetPropertyBlock(block, s.index);   // keeps the emission BaseAnimator may have set
             block.SetColor(BaseColorId, Color.Lerp(s.color, Green, mix));
             s.renderer.SetPropertyBlock(block, s.index);
         }

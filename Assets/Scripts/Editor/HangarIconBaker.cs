@@ -12,7 +12,6 @@ public static class HangarIconBaker
 {
     const int Size = 256;
     const string Folder = "Assets/Art/Icons";
-    const string BasePrefabPath = "Assets/Prefabs/Player/PlayerBase.prefab";
 
     [MenuItem("Planetio/Bake Hangar Icons")]
     static void BakeAll()
@@ -41,14 +40,13 @@ public static class HangarIconBaker
         try
         {
             foreach (string guid in AssetDatabase.FindAssets("t:HullStats"))
-                done += BakeAsset(AssetDatabase.LoadAssetAtPath<HullStats>(AssetDatabase.GUIDToAssetPath(guid)), null, scene, cam, rt) ? 1 : 0;
+                done += BakeAsset(AssetDatabase.LoadAssetAtPath<HullStats>(AssetDatabase.GUIDToAssetPath(guid)), scene, cam, rt) ? 1 : 0;
             foreach (string guid in AssetDatabase.FindAssets("t:TurretStats"))
-                done += BakeAsset(AssetDatabase.LoadAssetAtPath<TurretStats>(AssetDatabase.GUIDToAssetPath(guid)), null, scene, cam, rt) ? 1 : 0;
+                done += BakeAsset(AssetDatabase.LoadAssetAtPath<TurretStats>(AssetDatabase.GUIDToAssetPath(guid)), scene, cam, rt) ? 1 : 0;
             foreach (string guid in AssetDatabase.FindAssets("t:BaseAttribute"))
-                done += BakeAsset(AssetDatabase.LoadAssetAtPath<BaseAttribute>(AssetDatabase.GUIDToAssetPath(guid)), null, scene, cam, rt) ? 1 : 0;
+                done += BakeAsset(AssetDatabase.LoadAssetAtPath<BaseAttribute>(AssetDatabase.GUIDToAssetPath(guid)), scene, cam, rt) ? 1 : 0;
             foreach (string guid in AssetDatabase.FindAssets("t:BaseStats"))
-                done += BakeAsset(AssetDatabase.LoadAssetAtPath<BaseStats>(AssetDatabase.GUIDToAssetPath(guid)),
-                                  AssetDatabase.LoadAssetAtPath<GameObject>(BasePrefabPath), scene, cam, rt) ? 1 : 0;
+                done += BakeAsset(AssetDatabase.LoadAssetAtPath<BaseStats>(AssetDatabase.GUIDToAssetPath(guid)), scene, cam, rt) ? 1 : 0;
         }
         finally
         {
@@ -63,21 +61,23 @@ public static class HangarIconBaker
         Debug.Log("Hangar icons baked: " + done);
     }
 
-    // The model comes from the asset's level 1 look (or from "prefab" when given). Returns false if there is none.
-    static bool BakeAsset(ScriptableObject asset, GameObject prefab, Scene scene, Camera cam, RenderTexture rt)
+    // The model comes from the asset's level 1 (base: tier 1) look. Returns false if there is none.
+    static bool BakeAsset(ScriptableObject asset, Scene scene, Camera cam, RenderTexture rt)
     {
         if (asset == null) return false;
-        if (prefab == null)
-        {
-            if (asset is HullStats h) prefab = h.GetVisualPrefab(1);
-            else if (asset is TurretStats t) prefab = t.GetVisualPrefab(1);
-            else if (asset is BaseAttribute a) prefab = a.iconModel != null ? a.iconModel : a.At(1)?.visualPrefab;
-        }
+        GameObject prefab = null;
+        if (asset is HullStats h) prefab = h.GetVisualPrefab(1);
+        else if (asset is TurretStats t) prefab = t.GetVisualPrefab(1);
+        else if (asset is BaseAttribute a) prefab = a.iconModel != null ? a.iconModel : a.At(1)?.visualPrefab;
+        else if (asset is BaseStats b && b.tiers != null && b.tiers.Length > 0) prefab = b.tiers[0].visualPrefab;
         if (prefab == null) { Debug.LogWarning("No model to bake an icon for " + asset.name, asset); return false; }
 
         var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
         try
         {
+            // The base's lids are hidden, so its open slot shows.
+            foreach (Transform part in model.GetComponentsInChildren<Transform>(true))
+                if (part.name.StartsWith("Base_Cap_")) part.gameObject.SetActive(false);
             Frame(cam, model);
 
             // URP: render through a render request (Camera.Render is only a fallback for pipelines without it).
