@@ -5,8 +5,10 @@ using UnityEngine.UI;
 // The live 3D part of the PLANETS page: the planets as spheres in space, filmed by its own camera that fills a rectangle
 // of the menu UI. Put it on the same object as MainMenu and drag in the material below (MainMenu adds it by itself if missing).
 // Overview: all planets side by side, turning slowly. Tap a planet and the camera glides to it, the planet turns its
-// front to the camera and its levels appear as small markers (grey = locked, orange = available, green = completed).
-// Tap a marker to select that level. The stage is switched off whole (no rendering, no scripts) when the page is not shown.
+// front to the camera and its levels appear as bullets joined into a route:
+// disc with a check = completed, thick ring with a dot (pulsing) = the current one, thin ring with a padlock = locked.
+// A solid line leads into a completed level, a dashed line into the current one, none further on.
+// Tap a bullet to select that level. The stage is switched off whole (no rendering, no scripts) when the page is not shown.
 // Look: each planet wears its ground material, with a soft glow of its colour behind it (the atmosphere),
 // in front of a field of stars. Glow and stars use the shared additive VfxParticle material: no extra assets.
 // The zoom state and the selected level live here, so they survive the page being rebuilt (CLAIM, Settings, ...).
@@ -35,13 +37,15 @@ public class PlanetView : MonoBehaviour
     [SerializeField] Vector2 starSizeRange = new Vector2(0.2f, 0.7f);
 
     [Header("Level markers")]
-    [SerializeField] float markerSize = 0.4f;
+    [SerializeField, Tooltip("Diameter of a level bullet, in world units")] float bulletSize = 0.55f;
     [SerializeField, Tooltip("Tap radius around a marker, in world units (bigger than the marker so a finger can hit it)")] float touchRadius = 0.5f;
-    [SerializeField, Range(20f, 80f), Tooltip("Markers spread over a cap of the planet this many degrees wide (seen from its centre)")] float capAngle = 60f;
+    [SerializeField, Range(0f, 60f), Tooltip("The route runs from this many degrees left of the planet's middle to as many degrees right")] float routeAngle = 36f;
+    [SerializeField, Range(0f, 40f), Tooltip("Bullets sit this many degrees below and above the middle in turn, so the route zigzags")] float routeZigzag = 14f;
+    [SerializeField, Tooltip("Width of the line between two levels, in world units")] float lineWidth = 0.08f;
     [SerializeField] float selectedScale = 1.5f;
-    [SerializeField, Tooltip("Available markers swell and shrink by this fraction")] float pulseAmount = 0.2f;
+    [SerializeField, Tooltip("The current level's bullet swells and shrinks by this fraction")] float pulseAmount = 0.2f;
     [SerializeField] float pulseSpeed = 4f;
-    [SerializeField] Color lockedColor = new Color(0.4f, 0.4f, 0.45f);
+    [SerializeField] Color lockedTint = new Color(0.72f, 0.76f, 0.82f);
     [SerializeField] Color availableColor = new Color(1f, 0.65f, 0.15f);
     [SerializeField] Color completedColor = new Color(0.25f, 0.8f, 0.4f);
 
@@ -60,6 +64,11 @@ public class PlanetView : MonoBehaviour
 
     static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
+    const float MarkerLift = 0.05f, LineLift = 0.04f;   // above the surface, so nothing sinks into the planet
+    const float DashPeriod = 0.22f;                     // one dash and its gap, in world units
+    const int LinePoints = 16;                          // enough for a smooth arc between two levels
+    const int SpriteSize = 128;
+
     GameObject stage;
     Camera cam;
     Transform camTransform;
@@ -67,11 +76,14 @@ public class PlanetView : MonoBehaviour
 
     PlanetDef[] planets;
     Transform[] roots, bodies, markerRoots;
-    Renderer[][] markers;
+    SpriteRenderer[][] markers;
+    LineRenderer[][] lines;        // lines[p][i] joins level i and i + 1
+    Sprite doneSprite, currentSprite, lockedSprite;
+    Material solidLine, dashedLine;
     bool[][] available;
     float[] spin;
     MaterialPropertyBlock block;   // made in Build: Unity forbids creating it in a field initializer
-    readonly System.Collections.Generic.List<Object> owned = new System.Collections.Generic.List<Object>();   // runtime materials and the star mesh
+    readonly System.Collections.Generic.List<Object> owned = new System.Collections.Generic.List<Object>();   // runtime materials, textures, sprites and the star mesh
 
     RectTransform viewArea;
     readonly Vector3[] corners = new Vector3[4];
@@ -87,7 +99,7 @@ public class PlanetView : MonoBehaviour
 
     // ---- API (called by MainMenu, on clicks only) ----------------------------------
 
-    // Switches the stage on, fills the given UI rectangle with the camera and recolours the markers.
+    // Switches the stage on, fills the given UI rectangle with the camera and updates the bullets and lines.
     // The area gets an invisible child that catches taps; build the UI that must stay clickable AFTER it, so it is drawn on top.
     public void Show(RectTransform area, PlanetDef[] list)
     {
@@ -107,12 +119,23 @@ public class PlanetView : MonoBehaviour
             markerRoots[p].gameObject.SetActive(p == Focus);
             if (p != Focus) continue;
             PlanetDef def = planets[p];
+            bool previousDone = false;
             for (int l = 0; l < markers[p].Length; l++)
             {
                 bool unlocked = Campaign.IsUnlocked(def, l);
                 bool done = Inventory.IsCompleted(def.levels[l]);
                 available[p][l] = unlocked && !done;
-                Tint(markers[p][l], done ? completedColor : unlocked ? availableColor : lockedColor);
+                markers[p][l].sprite = done ? doneSprite : unlocked ? currentSprite : lockedSprite;
+                markers[p][l].color = done ? completedColor : unlocked ? availableColor : lockedTint;
+
+                if (l > 0)
+                {
+                    LineRenderer line = lines[p][l - 1];
+                    line.enabled = done || previousDone;
+                    line.sharedMaterial = done ? solidLine : dashedLine;
+                    line.startColor = line.endColor = done ? completedColor : availableColor;
+                }
+                previousDone = done;
             }
         }
     }
@@ -137,6 +160,7 @@ public class PlanetView : MonoBehaviour
         Material mat = FindMaterial();
         Material glow = Resources.Load<Material>("VfxParticle");   // additive, soft round texture
         block = new MaterialPropertyBlock();
+        BuildMarkerSprites();
 
         stage = new GameObject("PlanetStage");
         stage.SetActive(false);   // nothing renders until Show
@@ -144,7 +168,7 @@ public class PlanetView : MonoBehaviour
 
         int n = list.Length;
         roots = new Transform[n]; bodies = new Transform[n]; markerRoots = new Transform[n];
-        markers = new Renderer[n][]; available = new bool[n][]; spin = new float[n];
+        markers = new SpriteRenderer[n][]; lines = new LineRenderer[n][]; available = new bool[n][]; spin = new float[n];
         for (int p = 0; p < n; p++)
         {
             roots[p] = new GameObject("Planet" + p).transform;
@@ -183,15 +207,14 @@ public class PlanetView : MonoBehaviour
             markerRoots[p] = new GameObject("Markers").transform;
             markerRoots[p].SetParent(roots[p], false);
             int count = list[p].levels != null ? list[p].levels.Length : 0;
-            markers[p] = new Renderer[count];
+            markers[p] = new SpriteRenderer[count];
             available[p] = new bool[count];
-            for (int l = 0; l < count; l++)
-            {
-                Renderer m = NewSphere("Level" + l, markerRoots[p], mat, lockedColor);
-                m.transform.localPosition = MarkerDirection(l, count) * planetRadius;
-                m.GetComponent<SphereCollider>().radius = touchRadius / markerSize;   // the scale shrinks it to touchRadius in the world
-                markers[p][l] = m;
-            }
+            for (int l = 0; l < count; l++) markers[p][l] = NewMarker("Level" + l, markerRoots[p], MarkerDirection(l, count));
+
+            lines[p] = new LineRenderer[Mathf.Max(0, count - 1)];
+            if (lines[p].Length > 0 && solidLine == null) BuildLineMaterials(markers[p][0].sharedMaterial);
+            for (int l = 0; l < lines[p].Length; l++)
+                lines[p][l] = NewLine("Path" + l, markerRoots[p], MarkerDirection(l, count), MarkerDirection(l + 1, count));
         }
 
         if (glow != null) BuildStars(glow);
@@ -277,7 +300,6 @@ public class PlanetView : MonoBehaviour
         if (mat != null) r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
-        go.transform.localScale = Vector3.one * markerSize;   // markers; the planet body overrides this
         Tint(r, color);
         return r;
     }
@@ -288,14 +310,124 @@ public class PlanetView : MonoBehaviour
         r.SetPropertyBlock(block);
     }
 
-    // Level i of n on the front of the planet (the side that faces -Z, towards the camera): level 1 in the middle, the others
-    // in a spiral around it (golden angle), so any count spreads evenly and the same level always gets the same spot.
+    // ---- Level route -----------------------------------------------------------------
+
+    // Level i of n on the front of the planet (the side that faces -Z, towards the camera): a zigzag from left to right,
+    // so the lines between levels never cross and the same level always gets the same spot.
     Vector3 MarkerDirection(int i, int n)
     {
-        float polar = Mathf.Sqrt(i / (float)n) * capAngle * Mathf.Deg2Rad;
-        float around = i * 2.39996f;
-        float s = Mathf.Sin(polar);
-        return new Vector3(s * Mathf.Cos(around), s * Mathf.Sin(around), -Mathf.Cos(polar));
+        float yaw = n > 1 ? Mathf.Lerp(-routeAngle, routeAngle, i / (float)(n - 1)) * Mathf.Deg2Rad : 0f;
+        float pitch = n > 1 ? (i % 2 == 0 ? -routeZigzag : routeZigzag) * Mathf.Deg2Rad : 0f;
+        return new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), -Mathf.Cos(yaw) * Mathf.Cos(pitch));
+    }
+
+    // A flat sprite lying on the planet, facing outward. Its local +Z points into the planet, so it is not mirrored.
+    SpriteRenderer NewMarker(string name, Transform parent, Vector3 direction)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = direction * (planetRadius + MarkerLift);
+        go.transform.localRotation = Quaternion.LookRotation(-direction, Vector3.up);
+        go.transform.localScale = Vector3.one * bulletSize;
+        var r = go.AddComponent<SpriteRenderer>();
+        r.sprite = lockedSprite;
+        r.sortingOrder = 2;   // over the lines
+        go.AddComponent<SphereCollider>().radius = touchRadius / bulletSize;   // the scale shrinks it to touchRadius in the world
+        return r;
+    }
+
+    // An arc over the surface from one level to the next, cut short at both ends so it stops at the bullets' edges.
+    LineRenderer NewLine(string name, Transform parent, Vector3 from, Vector3 to)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var line = go.AddComponent<LineRenderer>();
+        line.useWorldSpace = false;
+        line.widthMultiplier = lineWidth;
+        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        line.receiveShadows = false;
+        line.sortingOrder = 1;
+        line.textureMode = LineTextureMode.Tile;                       // only the dashed material has a texture to repeat
+        line.textureScale = new Vector2(1f / DashPeriod, 1f);          // the sprite shader ignores material tiling
+
+        float radius = planetRadius + LineLift;
+        // shortcut: trimmed for the normal bullet size; a selected or pulsing bullet covers the line's ends.
+        float trim = Mathf.Min(0.45f, bulletSize * 0.5f / (Vector3.Angle(from, to) * Mathf.Deg2Rad * radius));
+        line.positionCount = LinePoints;
+        for (int i = 0; i < LinePoints; i++)
+            line.SetPosition(i, Vector3.Slerp(from, to, Mathf.Lerp(trim, 1f - trim, i / (LinePoints - 1f))) * radius);
+        return line;
+    }
+
+    // Solid lines share the sprite material. Dashed ones share one copy of it with a repeating dash texture (60% on).
+    void BuildLineMaterials(Material spriteMaterial)
+    {
+        const int width = 32;
+        var pixels = new Color32[width * 2];
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 255, 255, (byte)(i % width < 19 ? 255 : 0));
+        var tex = new Texture2D(width, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat };
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);
+        owned.Add(tex);
+
+        solidLine = spriteMaterial;
+        dashedLine = new Material(spriteMaterial) { mainTexture = tex };
+        owned.Add(dashedLine);
+    }
+
+    // The three bullet shapes, drawn once from signed distances (in texels from the centre, negative = inside).
+    void BuildMarkerSprites()
+    {
+        // A disc with a dark check mark.
+        doneSprite = NewMarkerSprite(q => Mathf.Max(Disc(q, 56f),
+            -Mathf.Min(Segment(q, new Vector2(-26f, 0f), new Vector2(-8f, -18f)), Segment(q, new Vector2(-8f, -18f), new Vector2(27f, 20f))) + 8f));
+
+        // A thick ring with a dot.
+        currentSprite = NewMarkerSprite(q => Mathf.Min(Ring(q, 47f, 9f), Disc(q, 20f)));
+
+        // A thin ring with a padlock: a rounded box for the body, an arch on two legs for the shackle.
+        lockedSprite = NewMarkerSprite(q =>
+        {
+            Vector2 d = new Vector2(Mathf.Abs(q.x) - 15f, Mathf.Abs(q.y + 10f) - 10f);   // body half size 19 x 14, corners 4
+            float body = Vector2.Max(d, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(d.x, d.y), 0f) - 4f;
+            float shackle = (q.y > 10f ? Mathf.Abs((q - new Vector2(0f, 10f)).magnitude - 11f)
+                                       : Segment(new Vector2(Mathf.Abs(q.x), q.y), new Vector2(11f, 0f), new Vector2(11f, 10f))) - 3.5f;
+            return Mathf.Min(Ring(q, 52f, 4f), Mathf.Min(body, shackle));
+        });
+    }
+
+    static float Disc(Vector2 q, float radius) => q.magnitude - radius;
+    static float Ring(Vector2 q, float radius, float halfWidth) => Mathf.Abs(q.magnitude - radius) - halfWidth;
+    static float Segment(Vector2 q, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        return (q - a - ab * Mathf.Clamp01(Vector2.Dot(q - a, ab) / ab.sqrMagnitude)).magnitude;
+    }
+
+    // The white shape (tinted by the renderer) over a dark see-through disc, which stays dark when tinted
+    // and keeps the bullet readable on bright ground. One world unit wide, so the scale is the diameter.
+    Sprite NewMarkerSprite(System.Func<Vector2, float> shape)
+    {
+        const float center = (SpriteSize - 1) * 0.5f, backing = 0.7f;
+        const byte dark = 20;
+        var pixels = new Color32[SpriteSize * SpriteSize];
+        for (int y = 0; y < SpriteSize; y++)
+            for (int x = 0; x < SpriteSize; x++)
+            {
+                var q = new Vector2(x - center, y - center);
+                float white = Mathf.Clamp01(0.5f - shape(q));                           // one texel of smoothing
+                float under = Mathf.Clamp01(0.5f - Disc(q, 63f)) * backing * (1f - white);
+                float alpha = white + under;
+                byte v = alpha > 0f ? (byte)((white * 255f + under * dark) / alpha) : dark;
+                pixels[y * SpriteSize + x] = new Color32(v, v, v, (byte)(alpha * 255f));
+            }
+        var tex = new Texture2D(SpriteSize, SpriteSize, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+        tex.SetPixels32(pixels);
+        tex.Apply(true, true);   // mipmaps, because the bullets are small on screen; no readable copy kept in memory
+        var sprite = Sprite.Create(tex, new Rect(0f, 0f, SpriteSize, SpriteSize), new Vector2(0.5f, 0.5f), SpriteSize, 0, SpriteMeshType.FullRect);
+        owned.Add(tex);
+        owned.Add(sprite);
+        return sprite;
     }
 
     // ---- Taps ------------------------------------------------------------------------
@@ -308,7 +440,7 @@ public class PlanetView : MonoBehaviour
         Transform t = hit.transform;
         if (Focus >= 0)
         {
-            Renderer[] list = markers[Focus];
+            SpriteRenderer[] list = markers[Focus];
             for (int l = 0; l < list.Length; l++)
                 if (list[l].transform == t) { SelectedLevel = l; Changed?.Invoke(); return; }
         }
@@ -325,9 +457,13 @@ public class PlanetView : MonoBehaviour
         UpdateViewport();
         float dt = Time.deltaTime;
 
+        // The zoomed planet sits left of the camera's middle, so its front must turn by this angle to look at the camera.
+        float side = (0.5f - planetScreenX) * 2f * zoomDistance * Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect;
+        float faceAngle = -Mathf.Atan2(side, zoomDistance) * Mathf.Rad2Deg;
+
         for (int p = 0; p < roots.Length; p++)
         {
-            spin[p] = p == Focus ? Mathf.MoveTowardsAngle(Mathf.Repeat(spin[p], 360f), 0f, faceSpeed * dt)
+            spin[p] = p == Focus ? Mathf.MoveTowardsAngle(Mathf.Repeat(spin[p], 360f), faceAngle, faceSpeed * dt)
                                  : spin[p] + spinSpeed * dt;
             roots[p].localRotation = Quaternion.Euler(0f, spin[p], 0f);
         }
@@ -335,18 +471,14 @@ public class PlanetView : MonoBehaviour
         if (Focus >= 0)
         {
             float pulse = 1f + pulseAmount * Mathf.Sin(Time.time * pulseSpeed);
-            Renderer[] list = markers[Focus];
+            SpriteRenderer[] list = markers[Focus];
             for (int l = 0; l < list.Length; l++)
-                list[l].transform.localScale = Vector3.one * (markerSize * (l == SelectedLevel ? selectedScale : 1f) * (available[Focus][l] ? pulse : 1f));
+                list[l].transform.localScale = Vector3.one * (bulletSize * (l == SelectedLevel ? selectedScale : 1f) * (available[Focus][l] ? pulse : 1f));
         }
 
         // The camera looks along +Z; zooming only moves it. The zoomed planet is shifted left, so the side panel fits on the right.
         Vector3 goal;
-        if (Focus >= 0)
-        {
-            float halfWidth = zoomDistance * Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect;
-            goal = roots[Focus].position + new Vector3((0.5f - planetScreenX) * 2f * halfWidth, 0f, -zoomDistance);
-        }
+        if (Focus >= 0) goal = roots[Focus].position + new Vector3(side, 0f, -zoomDistance);
         else goal = stage.transform.position + new Vector3(0f, 0f, -overviewDistance);
 
         Vector3 pos = snap ? goal : Vector3.SmoothDamp(camTransform.position, goal, ref camVelocity, glideTime);

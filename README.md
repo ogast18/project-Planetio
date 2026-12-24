@@ -45,7 +45,8 @@ Earth is abandoned. A small group of mechanics lives on a space station and trav
 - If the vehicle is destroyed there is **no respawn**. A special attribute or ability might allow it later.
 - **Winning a round:** defeat every enemy of the last wave. The level is not over yet: the area is clear, so you can keep driving and collect the remaining loot (drops stop expiring). The round ends with **victory** when your vehicle drives back to the base.
 - **Base under attack:** if the base is hit while it is off screen, a "BASE UNDER ATTACK!" message shows and the screen edges glow red until the attack stops.
-- **Losing a round** (vehicle or base destroyed, you retreat): you keep **half of the loot** you collected and lose all **blueprints**. Then repair your base and try again.
+- **Losing a round** (vehicle or base destroyed, or you quit during a wave): you keep **half of the materials** you collected and lose all **blueprints**. Then try again.
+- **Retreating:** during a break between waves you can retreat. You keep **all the loot**, blueprints included, but the level is not completed and starts again from wave 1.
 - **Breaks:** each break lasts around 10 or 30 seconds and can be skipped. The base opens and restores some of the vehicle's health, or you can simply take a real-life break.
 
 ### Map
@@ -77,10 +78,10 @@ Each turret has its own firing cone (see Controls).
 
 ## Base
 
-Every soul needs a cozy place, so you and your vehicle won't go solo on a foreign planet. The base repairs your vehicle during the level, stores the loot from enemies and offers help during the level. You have to protect it, otherwise you must retreat, repair the base and try again.
+Every soul needs a cozy place, so you and your vehicle won't go solo on a foreign planet. The base repairs your vehicle during the level, stores the loot from enemies and offers help during the level. You have to protect it, otherwise you lose the round and have to try again.
 
-- **Storage:** limited space that you upgrade over time.
-- **Vehicle section:** your own space. You can upgrade it to give special help, such as repairing your vehicle, boosting fire rate and damage, adding storage with a better loot collector so you get more loot, or an AI drone that helps defeat enemies.
+- **Storage:** keeps all your materials, with no space limit.
+- **Vehicle section:** your own space. You can upgrade it to give special help, such as repairing your vehicle, boosting fire rate and damage, adding a better loot collector so you get more loot, or an AI drone that helps defeat enemies.
 
 ## Enemies
 
