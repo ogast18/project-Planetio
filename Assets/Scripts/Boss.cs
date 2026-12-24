@@ -27,10 +27,14 @@ public class Boss : MonoBehaviour
     [Min(0.1f), Tooltip("Seconds between summons")] public float summonInterval = 12f;
     [Min(1), Tooltip("Enemies per summon")] public int summonCount = 2;
     [Tooltip("Enemy prefabs to pick from at random (e.g. Warrior, Detonator)")] public GameObject[] summonPrefabs;
-    [Min(0f), Tooltip("Summoned enemies appear this far around the boss")] public float summonRadius = 3f;
+    [Min(0f), Tooltip("Summoned enemies appear on a circle this far from the boss's centre (never inside its body)")] public float summonRadius = 3f;
     [Min(1), Tooltip("No new summons while this many of its summons are alive")] public int maxSummons = 4;
     [Min(0f), Tooltip("Only summons when the vehicle or the base edge is this close")] public float summonRange = 12f;
     [Range(0.1f, 1f), Tooltip("Summons get this share of the health a normal enemy has in this level")] public float summonHealthFactor = 0.5f;
+
+    [Header("Body")]
+    [Min(1f), Tooltip("Rigidbody mass. Far heavier than a normal enemy (1), so small ones cannot hold the boss back")]
+    public float bodyMass = 50f;
 
     [Header("Phases (share of health left)")]
     [Range(0f, 1f), Tooltip("Summons start only once health is at or below this")] public float summonBelow = 0.75f;
@@ -61,6 +65,8 @@ public class Boss : MonoBehaviour
     {
         controller = GetComponent<EnemyController>();
         health = GetComponent<Health>();
+        // Only physics contacts feel this: shoves use Health.Pushed or VelocityChange, which ignore mass.
+        GetComponent<Rigidbody>().mass = bodyMass;
 
         // Flat red disc, not parented: the boss prefab is scaled, and this one needs a world size.
         GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -246,14 +252,17 @@ public class Boss : MonoBehaviour
 
         Audio.Play(SoundBank.Instance.summon, transform.position);
 
+        // Spread evenly on a ring, from a random side. ClearSpawn keeps them out of the body and everything else.
+        float start = Random.value * Mathf.PI * 2f;
         for (int n = 0; n < summonCount && summons.Count < maxSummons; n++)
         {
             GameObject prefab = summonPrefabs[Random.Range(0, summonPrefabs.Length)];
             if (prefab == null) continue;
 
-            Vector2 o = Random.insideUnitCircle * summonRadius;
-            Vector3 pos = new Vector3(transform.position.x + o.x, prefab.transform.position.y, transform.position.z + o.y);
-            GameObject go = GameObjectPool.Get(prefab, EnemySpawner.ClearOfPlayer(pos, prefab), Quaternion.identity);
+            float a = start + n * Mathf.PI * 2f / summonCount;
+            Vector3 pos = new Vector3(transform.position.x + Mathf.Cos(a) * summonRadius, prefab.transform.position.y,
+                                      transform.position.z + Mathf.Sin(a) * summonRadius);
+            GameObject go = GameObjectPool.Get(prefab, EnemySpawner.ClearSpawn(pos, prefab), Quaternion.identity);
 
             if (go.TryGetComponent(out EnemyController ec)) ec.SetScaling(controller.healthMultiplier * summonHealthFactor, controller.damageMultiplier);
 

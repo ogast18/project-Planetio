@@ -35,10 +35,10 @@ public static class UIKit
     static readonly string[] FontPaths =
         { "Fonts/Barlow-Regular SDF", "Fonts/Barlow-Light SDF", "Fonts/Barlow-SemiBold SDF", "Fonts/BarlowCondensed-SemiBold SDF" };
     static readonly TMP_FontAsset[] fonts = new TMP_FontAsset[4];
-    static Sprite gear, buttonSprite, panelSprite;
+    static Sprite gear, buttonSprite, panelSprite, arrowSprite;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { System.Array.Clear(fonts, 0, fonts.Length); gear = buttonSprite = panelSprite = null; }
+    static void ResetStatics() { System.Array.Clear(fonts, 0, fonts.Length); gear = buttonSprite = panelSprite = arrowSprite = null; }
 
     static TMP_FontAsset FontOf(TextRole role)
     {
@@ -260,6 +260,41 @@ public static class UIKit
         tex.Apply(false, true);   // no readable copy kept in memory
         gear = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
         return gear;
+    }
+
+    // A white up arrow with a near-black rim, drawn once in code. Tinted by the Image: white turns into the tint,
+    // the rim stays dark, so it reads on any icon. Never destroyed (lives as long as the app).
+    public static Sprite ArrowSprite()
+    {
+        if (arrowSprite != null) return arrowSprite;
+        const int size = 64;
+        const float rim = 6f;
+        Vector2[] corners =   // texels, from the bottom left; the tip first, then clockwise
+        {
+            new Vector2(32f, 62f), new Vector2(62f, 31f), new Vector2(45f, 31f), new Vector2(45f, 2f),
+            new Vector2(19f, 2f), new Vector2(19f, 31f), new Vector2(2f, 31f),
+        };
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                // Distance to the outline, negative inside (a ray to the right crosses it an odd number of times).
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                float d = float.MaxValue;
+                bool inside = false;
+                for (int i = 0, j = corners.Length - 1; i < corners.Length; j = i++)
+                {
+                    Vector2 a = corners[j], edge = corners[i] - a, to = p - a;
+                    d = Mathf.Min(d, (to - edge * Mathf.Clamp01(Vector2.Dot(to, edge) / edge.sqrMagnitude)).magnitude);
+                    if (a.y > p.y != corners[i].y > p.y && to.x < edge.x * to.y / edge.y) inside = !inside;
+                }
+                if (inside) d = -d;
+
+                byte shade = (byte)Mathf.Lerp(16f, 255f, Mathf.Clamp01(-rim - d + 0.5f));   // one texel of smoothing on both edges
+                pixels[y * size + x] = new Color32(shade, shade, shade, (byte)(Mathf.Clamp01(0.5f - d) * 255f));
+            }
+        arrowSprite = MakeSprite(pixels, size, 100f, 0);
+        return arrowSprite;
     }
 
     // White 9-sliced outline: opaque 3 texel border, ~14% opaque centre. Tinted by the button colour.

@@ -202,6 +202,22 @@ PrefabInstance:
       propertyPath: stats
       value: 
       objectReference: {fileID: 11400000, guid: edffa039275989d4bb463c161f5f4ee0, type: 2}
+    - target: {fileID: 8865578445743647893, guid: 87e3ba04c69de7b48a2eca1856f8e6a7, type: 3}
+      propertyPath: m_Size.x
+      value: 1.4285715
+      objectReference: {fileID: 0}
+    - target: {fileID: 8865578445743647893, guid: 87e3ba04c69de7b48a2eca1856f8e6a7, type: 3}
+      propertyPath: m_Size.y
+      value: 3.142857
+      objectReference: {fileID: 0}
+    - target: {fileID: 8865578445743647893, guid: 87e3ba04c69de7b48a2eca1856f8e6a7, type: 3}
+      propertyPath: m_Size.z
+      value: 1.4285715
+      objectReference: {fileID: 0}
+    - target: {fileID: 8865578445743647893, guid: 87e3ba04c69de7b48a2eca1856f8e6a7, type: 3}
+      propertyPath: m_Center.y
+      value: 1.0714285
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects:
     - {fileID: 3479453558700437015, guid: 87e3ba04c69de7b48a2eca1856f8e6a7, type: 3}

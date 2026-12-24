@@ -237,7 +237,7 @@ public class WaveManager : MonoBehaviour
 
         Vector3 pos = first.transform.position;
         pos.y = prefab.transform.position.y;   // keep the height saved in the prefab
-        GameObject go = GameObjectPool.Get(prefab, EnemySpawner.ClearOfPlayer(pos, prefab), Quaternion.identity);
+        GameObject go = GameObjectPool.Get(prefab, EnemySpawner.ClearSpawn(pos, prefab), Quaternion.identity);
 
         if (go.TryGetComponent(out EnemyController ec)) ec.SetScaling(health, damage);
 

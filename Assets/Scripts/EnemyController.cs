@@ -13,6 +13,7 @@ using UnityEngine;
 public class EnemyController : MonoBehaviour
 {
     static readonly List<EnemyController> All = new List<EnemyController>();
+    const float BigEnough = 1.5f;           // this many times wider than another enemy = not pushed aside by it
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { All.Clear(); }
@@ -476,19 +477,25 @@ public class EnemyController : MonoBehaviour
     }
 
     // Pushes away from other enemies that are too close, so they spread out instead of piling up.
+    // The real sizes count, so small ones keep clear of the boss, and a much bigger one does not give way to them.
     Vector3 Separation(Vector3 pos)
     {
         Vector3 push = Vector3.zero;
+        float mine = health != null ? health.radius : 0.6f;
         for (int i = 0; i < All.Count; i++)
         {
             EnemyController e = All[i];
             if (e == this) continue;
 
+            float theirs = e.health != null ? e.health.radius : 0.6f;
+            if (mine > theirs * BigEnough) continue;
+
             Vector3 d = pos - e.transform.position;
             d.y = 0f;
             float m = d.magnitude;
-            if (m > 0.001f && m < separationRadius)
-                push += d / m * (1f - m / separationRadius);
+            float range = Mathf.Max(separationRadius, mine + theirs);
+            if (m > 0.001f && m < range)
+                push += d / m * (1f - m / range);
         }
         return push;
     }

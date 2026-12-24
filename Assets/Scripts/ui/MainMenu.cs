@@ -21,6 +21,7 @@ public partial class MainMenu : MonoBehaviour
 
     RectTransform canvasRoot, pageRoot;
     Button[] tabs;
+    GameObject hangarArrow;   // on the HANGAR tab: something in the hangar can be built or upgraded
     int page = PagePlanets;
     GameObject popup;
     HangarPreview preview;   // the 3D view of the hangar pages; lives on this same object
@@ -68,6 +69,7 @@ public partial class MainMenu : MonoBehaviour
             tabs[i] = UIKit.NewButton(bar, PageNames[i], UIKit.Grey, -1f, 100f, 44);
             tabs[i].onClick.AddListener(() => Show(index));
         }
+        hangarArrow = UpgradeArrow.Add(tabs[PageHangar].transform);   // the bar stays, so Rebuild only switches it
 
         pageRoot = UIKit.NewPanel(safe, "Page", Color.clear);
         UIKit.Anchor(pageRoot, 0f, 0.11f, 1f, 1f);
@@ -159,6 +161,7 @@ public partial class MainMenu : MonoBehaviour
     void Rebuild()
     {
         for (int i = 0; i < tabs.Length; i++) UIKit.SetColor(tabs[i], i == page ? UIKit.Blue : UIKit.Grey);
+        hangarArrow.SetActive(CanUpgradeAnything());   // crafting and claimed income both end up here
 
         for (int i = pageRoot.childCount - 1; i >= 0; i--)
         {

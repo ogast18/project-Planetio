@@ -44,6 +44,7 @@ public partial class MainMenu
             int index = i;
             Button b = UIKit.NewButton(bar, HangarTabs[i], i == hangarTab ? UIKit.Blue : UIKit.Grey, -1f, 80f, 36);
             b.onClick.AddListener(() => { hangarTab = index; Rebuild(); });
+            if (index != LoadoutsTab && CanUpgradeInTab(index)) UpgradeArrow.Add(b.transform);
         }
 
         if (!is3D)
@@ -145,6 +146,31 @@ public partial class MainMenu
     static bool InTab(ScriptableObject item, int tab) =>
         tab == 0 ? item is HullStats : tab == 1 ? item is TurretStats : item is BaseStats;
 
+    // ---- What can be built or upgraded now (the amber arrows) ------------------------
+
+    static bool CanUpgradeAnything()
+    {
+        foreach (ScriptableObject item in Progression.Items)
+            if (Progression.CanUpgrade(item)) return true;
+        return false;
+    }
+
+    // HULL, TURRET or BASE (not LOADOUTS). BASE counts its attributes too: they are reached through it.
+    static bool CanUpgradeInTab(int tab)
+    {
+        if (tab == BaseTab && CanUpgradeAttribute(false)) return true;
+        foreach (ScriptableObject item in Progression.Items)
+            if (InTab(item, tab) && Progression.CanUpgrade(item)) return true;
+        return false;
+    }
+
+    static bool CanUpgradeAttribute(bool unbuiltOnly)
+    {
+        foreach (ScriptableObject item in Progression.Items)
+            if (item is BaseAttribute && (!unbuiltOnly || Progression.Level(item) < 1) && Progression.CanUpgrade(item)) return true;
+        return false;
+    }
+
     static Sprite IconOf(ScriptableObject item)
     {
         switch (item)
@@ -182,6 +208,7 @@ public partial class MainMenu
     }
 
     // The baked icon, or a coloured square with the first letter when there is none yet. Dimmed while not owned.
+    // It carries the arrow when the item can be built or upgraded now.
     static Image AddIcon(Transform parent, ScriptableObject item, bool owned, int letterSize)
     {
         var go = new GameObject("Icon", typeof(RectTransform), typeof(Image));
@@ -201,6 +228,7 @@ public partial class MainMenu
             TextMeshProUGUI letter = UIKit.NewText(go.transform, char.ToUpper(item.name[0]).ToString(), letterSize, TextAnchor.MiddleCenter, UIKit.TextRole.Value);
             UIKit.Anchor(letter.rectTransform, 0f, 0f, 1f, 1f);
         }
+        if (Progression.CanUpgrade(item)) UpgradeArrow.AddToIcon(image);
         return image;
     }
 
@@ -258,6 +286,7 @@ public partial class MainMenu
         Button act = UIKit.NewButton(buttons, label, action == Progression.Action.TierUp ? UIKit.Amber : UIKit.Blue, -1f, 80f, 32);
         act.interactable = action != Progression.Action.Max;
         act.onClick.AddListener(() => OpenCraft(item, label));
+        if (Progression.CanUpgrade(item)) UpgradeArrow.Add(act.transform);
 
         // EQUIP puts a built hull / turret into the loadout being edited (< > on top).
         if (item is HullStats || item is TurretStats)
@@ -281,6 +310,7 @@ public partial class MainMenu
             int filled = Inventory.Loadout(Inventory.SelectedLoadout).AttributeCount(slots);
             Button open = UIKit.NewButton(buttons, "ATTRIBUTES " + filled + "/" + slots, UIKit.Green, 440f, 80f, 30);
             open.onClick.AddListener(OpenSlots);
+            if (CanUpgradeAttribute(false)) UpgradeArrow.Add(open.transform);
         }
     }
 
@@ -344,7 +374,12 @@ public partial class MainMenu
             TextMeshProUGUI caption = UIKit.NewText(pageRoot, a == null ? "Slot " + (i + 1) : a.name + "  " + ItemState(a), 30, TextAnchor.MiddleCenter, UIKit.TextRole.Value);
             PlaceAt(caption.rectTransform, spot, -128f, 320f, 44f);
 
-            if (a == null) continue;
+            if (a == null)
+            {
+                // Tapping the empty slot leads to the picker, where a new attribute can be built.
+                if (CanUpgradeAttribute(true)) UpgradeArrow.Add(square.transform);
+                continue;
+            }
             UIKit.Anchor(AddIcon(square.transform, a, true, 90).rectTransform, 0.05f, 0.05f, 0.95f, 0.95f);
             bool max = Progression.NextAction(a) == Progression.Action.Max;
             Button up = UIKit.NewButton(pageRoot, max ? "MAX" : "TIER UP", UIKit.Amber, SquareSize, 72f, 30);

@@ -132,12 +132,25 @@ Enemies drop materials and blueprints depending on their type. Tanky enemies dro
 
 What is left for the demo, in order:
 
-1. **Ending screen** after the final boss: planet captured, passive income, end of the demo.
-2. **Richer environment** (see below).
-3. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.
-4. **Auto-aim** option in the settings.
-5. **Build cleanup:** remove `SampleScene` and unused assets from the build, add an app icon.
-6. **Full playthrough on a phone:** FPS, balance and bugs.
+1. **Bug fixes:** enemies stuck inside the Warlord when he summons them, bullets flying over Detonators.
+2. **Menu:** base attributes in the blueprint list, and an amber arrow on everything that can be built or upgraded now.
+3. **First phone test:** FPS with the new ground, boulders and scrap, before heavier graphics are added.
+4. **Better graphics** (see below), one step at a time, with FPS measured on a phone after each step.
+5. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.
+6. **Auto-aim** option in the settings.
+7. **Build cleanup:** remove `SampleScene` and unused assets from the build, add an app icon.
+8. **Full playthrough on a phone:** FPS, balance and bugs.
+
+Done: ending screen, ground cover, boulders and scrap heaps.
+
+### Better graphics, in order
+
+1. **Light and picture:** soft directional shadows (shadow mapping), HDR with a soft bloom, film-like color grading, ambient occlusion on HIGH.
+2. **PBR materials:** roughness, metal and occlusion maps for ground, rocks, walls and scrap.
+3. **Walls and the world outside the map:** much stronger noise displacement on walls and borders. The land goes on past the border, so the map is not a sandbox: big irregular mountains, giant scrap heaps, canyons and cliffs. Visual only, out of the player's reach.
+4. **Liquids:** one animated shader for water, mud, acid (glows green), lava (glows orange) and ice, with reflections. Real planar reflections draw the scene twice, so only on HIGH and only where a level has a lake; elsewhere a baked reflection.
+5. **Air and weather:** height fog and light shafts (cheap versions, not true volumetrics, except where HIGH can afford it), dust, rain and snow, chosen per level.
+6. **Trees**, and grass that sways in the wind.
 
 ### Richer environment
 
@@ -149,11 +162,11 @@ Goal: a dense, hyperrealistic world (materials, light, shadows, reflections) at 
 - **Scrap:** broken robots, metal plates, pipes and crashed ship parts, to tell the story of the planet. Small pieces are visual only.
 - **Atmosphere:** drifting dust, a light distance haze, slow cloud shadows, and grass that sways in the wind.
 - **Light and shadows:** softer shadows, contact shadows under props, and one light, haze and sky setup per planet.
-- **Reflections:** a baked reflection image per planet for metal, wet mud and ice. No real-time reflections: they cost too much on a phone.
+- **Reflections:** a baked reflection image per planet for metal, wet mud and ice. Real-time planar reflections only for lakes, on HIGH.
 - **Performance rules:** everything repeated is drawn with GPU instancing, small props cast no real-time shadows, and the amount follows the graphics setting (LOW, MEDIUM, HIGH).
 - **Built per planet:** props, density, colours and light live in the planet's data, placed by a fixed seed, so a new planet needs new data and not new code.
 
-Steps: ground cover and pebbles first, then rocks and scrap, then trees, then light, haze and reflections. FPS is measured on a phone after each step.
+The order of the steps is in "Better graphics" above.
 
 ### Planet themes (after the demo)
 

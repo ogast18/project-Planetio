@@ -35,7 +35,7 @@ public class NavGrid : MonoBehaviour
     public float cellSize = 0.2f;          // smaller = finer routes, more cells to search
     public float agentRadius = 0.5f;     // obstacles are grown by this much so enemies keep clear of walls
     public float checkBottom = 0.3f;     // height band above the ground that counts as "in the way"
-    public float checkTop = 1.0f;
+    public float checkTop = 2.2f;         // as tall as the enemies' colliders
     public bool drawGizmos = true;
     public bool drawLearning = true;     // show what the enemies have learned (needs the NavGrid selected)
 

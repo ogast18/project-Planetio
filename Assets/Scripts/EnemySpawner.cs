@@ -12,7 +12,7 @@ public class EnemySpawner : MonoBehaviour
     public static readonly List<EnemySpawner> All = new List<EnemySpawner>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { All.Clear(); }
+    static void ResetStatics() { All.Clear(); map = null; }
 
     [System.Serializable]
     public class EnemyType
@@ -155,24 +155,86 @@ public class EnemySpawner : MonoBehaviour
         return last;   // only reached by rounding at the very end
     }
 
-    // Moves a spawn point out of the vehicle and the base. An enemy that appears inside the vehicle gets stuck in it,
-    // because its chase keeps pushing it back in faster than the physics can push the two apart.
-    public static Vector3 ClearOfPlayer(Vector3 pos, GameObject prefab)
+    const float SpawnGap = 0.5f;            // free space left between a new unit and the others
+    const int ClearPasses = 4;              // moving out of one unit can move the point into another
+    const int SpawnTries = 24;              // spots tried around the requested one; between walls most of them fail
+    static readonly Collider[] spawnHits = new Collider[32];
+    static MapBuilder map;
+
+    // Moves a spawn point so the new unit does not appear inside the vehicle, the base, another enemy, the boss,
+    // a wall or an obstacle, or outside the map. Units that start inside each other push against each other (both set
+    // their velocity every step) and neither can move.
+    // Call it before GameObjectPool.Get: the new unit is still off then, so it is not in Health.All and cannot count
+    // against itself.
+    public static Vector3 ClearSpawn(Vector3 pos, GameObject prefab)
     {
         float own = prefab.TryGetComponent(out Health ph) ? ph.radius : 0.6f;
-        foreach (Health h in Health.All)
+        Vector3 candidate = pos;
+        Vector3 fallback = pos;
+        bool haveFallback = false;
+
+        for (int i = 0; i < SpawnTries; i++)
         {
-            if (h == null || h.team != Team.Player) continue;
-            Vector3 d = pos - h.transform.position;
-            d.y = 0f;
-            float clear = h.radius + own + 0.5f;
-            if (d.sqrMagnitude >= clear * clear) continue;
-            if (d.sqrMagnitude < 0.0001f) { Vector2 r = Random.insideUnitCircle.normalized; d = new Vector3(r.x, 0f, r.y); }
-            Vector3 p = h.transform.position + d.normalized * clear;
-            pos.x = p.x;
-            pos.z = p.z;
+            bool clearOfUnits = PushOutOfUnits(ref candidate, own);
+            if (IsOpenGround(candidate, own))
+            {
+                if (clearOfUnits) return candidate;
+                // Crowded but not in a wall: units can be pushed apart, a wall cannot.
+                if (!haveFallback) { fallback = candidate; haveFallback = true; }
+            }
+
+            // Try somewhere else around the requested point, a bit farther each time.
+            Vector2 r = Random.insideUnitCircle.normalized * (own + 0.25f * (i + 1));
+            candidate = new Vector3(pos.x + r.x, pos.y, pos.z + r.y);
         }
-        return pos;
+        return fallback;
+    }
+
+    // False if it was still overlapping something after the last pass.
+    static bool PushOutOfUnits(ref Vector3 pos, float own)
+    {
+        for (int pass = 0; pass < ClearPasses; pass++)
+        {
+            bool moved = false;
+            for (int i = 0; i < Health.All.Count; i++)
+            {
+                Health h = Health.All[i];
+                if (h.team == Team.Neutral || !h.IsAlive) continue;   // breakable walls are handled as walls
+
+                Vector3 d = pos - h.transform.position;
+                d.y = 0f;
+                float clear = h.radius + own + SpawnGap;
+                if (d.sqrMagnitude >= clear * clear) continue;
+                if (d.sqrMagnitude < 0.0001f) { Vector2 r = Random.insideUnitCircle.normalized; d = new Vector3(r.x, 0f, r.y); }
+
+                // A hair farther than needed, so rounding does not count it as still overlapping.
+                Vector3 p = h.transform.position + d.normalized * (clear + 0.01f);
+                pos.x = p.x;
+                pos.z = p.z;
+                moved = true;
+            }
+            if (!moved) return true;
+        }
+        return false;
+    }
+
+    // Inside the map and not touching anything fixed (no Rigidbody: walls, obstacles, the base).
+    static bool IsOpenGround(Vector3 pos, float own)
+    {
+        if (map == null) map = FindFirstObjectByType<MapBuilder>();
+        if (map != null)
+        {
+            Vector3 c = map.transform.position;
+            if (Mathf.Abs(pos.x - c.x) > map.Size.x * 0.5f - own || Mathf.Abs(pos.z - c.z) > map.Size.y * 0.5f - own) return false;
+        }
+
+        // From 0.2 to 1.8 m, so the ground (its top is at y = 0) does not count.
+        int n = Physics.OverlapBoxNonAlloc(new Vector3(pos.x, 1f, pos.z), new Vector3(own, 0.8f, own), spawnHits,
+                                           Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+        if (n == spawnHits.Length) return false;   // too crowded to tell
+        for (int i = 0; i < n; i++)
+            if (spawnHits[i].attachedRigidbody == null) return false;
+        return true;
     }
 
     void Spawn()
@@ -189,7 +251,7 @@ public class EnemySpawner : MonoBehaviour
                                   prefab.transform.position.y,   // keep the height saved in the prefab
                                   p.position.z + offset.y);
 
-        GameObject enemy = GameObjectPool.Get(prefab, ClearOfPlayer(pos, prefab), Quaternion.identity);
+        GameObject enemy = GameObjectPool.Get(prefab, ClearSpawn(pos, prefab), Quaternion.identity);
 
         // Later waves are stronger.
         if (waveControlled)

@@ -9,6 +9,7 @@ public class Projectile : MonoBehaviour
     [SerializeField, Tooltip("How long the bullet trail lasts, in seconds")] float trailTime = 0.3f;
 
     static readonly Collider[] overlapBuffer = new Collider[16];
+    static readonly RaycastHit[] sweepBuffer = new RaycastHit[16];
     static Material trailMaterial;   // shared by every bullet trail
 
     Vector3 direction;
@@ -151,28 +152,39 @@ public class Projectile : MonoBehaviour
 
         float step = speed * Time.deltaTime;
 
-        if (Physics.SphereCast(transform.position, hitRadius, direction, out RaycastHit hit, step,
-                               ~0, QueryTriggerInteraction.Ignore))
+        // Every hit along the step, not only the first: if the first is something the bullet flies through (the shooter,
+        // a friend), an enemy right behind it must not be skipped. Colliders the bullet is already inside (an enemy that
+        // walked into it between frames) come back too, at distance 0.
+        int n = Physics.SphereCastNonAlloc(transform.position, hitRadius, direction, sweepBuffer, step,
+                                           ~0, QueryTriggerInteraction.Ignore);
+        int nearest = -1;
+        Health health = null;
+        for (int i = 0; i < n; i++)
         {
-            if (ignoreBody == null || hit.collider.attachedRigidbody != ignoreBody)
-            {
-                Health health = hit.collider.GetComponentInParent<Health>();
+            if (nearest >= 0 && sweepBuffer[i].distance >= sweepBuffer[nearest].distance) continue;
 
-                // Same team: fly through, unless it is solid for friends (the base). Anything else stops the bullet.
-                bool friendly = health != null && health.team == ownerTeam;
-                if ((!friendly || health.blocksFriendlyShots) && (ignoreHealth == null || health != ignoreHealth))
-                {
-                    if (!friendly && health != null)
-                    {
-                        float dealt = DamageNow();
-                        health.TakeDamage(dealt, direction, knockback, armorPenetration);
-                        onDamageDealt?.Invoke(dealt, launchPosition);
-                    }
-                    Impact(health, transform.position + direction * hit.distance, visualSize);
-                    Despawn();
-                    return;
-                }
+            Collider c = sweepBuffer[i].collider;
+            if (ignoreBody != null && c.attachedRigidbody == ignoreBody) continue;
+
+            // Same team: fly through, unless it is solid for friends (the base). Anything else stops the bullet.
+            Health h = c.GetComponentInParent<Health>();
+            if (h != null && (h == ignoreHealth || (h.team == ownerTeam && !h.blocksFriendlyShots))) continue;
+
+            nearest = i;
+            health = h;
+        }
+
+        if (nearest >= 0)
+        {
+            if (health != null && health.team != ownerTeam)
+            {
+                float dealt = DamageNow();
+                health.TakeDamage(dealt, direction, knockback, armorPenetration);
+                onDamageDealt?.Invoke(dealt, launchPosition);
             }
+            Impact(health, transform.position + direction * sweepBuffer[nearest].distance, visualSize);
+            Despawn();
+            return;
         }
 
         transform.position += direction * step;

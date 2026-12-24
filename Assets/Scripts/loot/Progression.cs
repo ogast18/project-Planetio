@@ -170,10 +170,14 @@ public static class Progression
         return true;
     }
 
+    // True if the next action (build, level up, tier up) can be done right now: not at max, blueprint owned, cost in stock.
+    public static bool CanUpgrade(ScriptableObject item) =>
+        HasBlueprintForNext(item) && GetCost(item, costTemp) && CanAfford(costTemp);
+
     // Checks everything, takes the materials, raises the level by one and saves.
     public static bool TryUpgrade(ScriptableObject item)
     {
-        if (!HasBlueprintForNext(item) || !GetCost(item, costTemp) || !CanAfford(costTemp)) return false;
+        if (!CanUpgrade(item)) return false;   // also leaves the cost in costTemp
         foreach (MaterialAmount m in costTemp) Inventory.Spend(m.material, m.amount);
         Inventory.SetLevel(item.name, Level(item) + 1);
         Inventory.Save();

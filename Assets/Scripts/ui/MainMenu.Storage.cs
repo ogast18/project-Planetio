@@ -8,6 +8,8 @@ public partial class MainMenu
 {
     static readonly string[] RarityNames = { "COMMON", "RARE", "EPIC" };
     static readonly Color[] RarityColors = { UIKit.Common, UIKit.Rare, UIKit.Epic };
+    static readonly string[] BlueprintGroups = { "HULLS", "TURRETS", "BASE", "ATTRIBUTES" };
+    const int AttributeGroup = 3;
 
     void BuildStorage()
     {
@@ -89,20 +91,21 @@ public partial class MainMenu
         UIKit.Anchor(count.rectTransform, 0.27f, 0.08f, 0.97f, 0.55f);
     }
 
-    // Every blueprint of the game, grouped HULLS / TURRETS / BASE: one row per item with its icon and a badge per tier,
-    // green = owned, grey = locked.
+    // Every blueprint of the game, grouped HULLS / TURRETS / BASE / ATTRIBUTES: one row per item with its icon and a badge
+    // per tier, green = owned, grey = locked.
     void OpenBlueprints()
     {
         RectTransform body = OpenPopup("Blueprints", true, out RectTransform footer);
-        for (int tab = 0; tab < 3; tab++)
+        // Groups 0..2 are the hangar's 3D tabs; the last one is the base attributes (not the LOADOUTS tab, also 3).
+        for (int group = 0; group < BlueprintGroups.Length; group++)
         {
-            TextMeshProUGUI header = UIKit.NewText(body, tab == 0 ? "HULLS" : tab == 1 ? "TURRETS" : "BASE", 36, TextAnchor.MiddleLeft, UIKit.TextRole.Label);
+            TextMeshProUGUI header = UIKit.NewText(body, BlueprintGroups[group], 36, TextAnchor.MiddleLeft, UIKit.TextRole.Label);
             header.color = UIKit.Amber;
             UIKit.Size(header.transform, -1f, 50f);
 
             foreach (ScriptableObject item in Progression.Items)
             {
-                if (!InTab(item, tab)) continue;
+                if (group == AttributeGroup ? !(item is BaseAttribute) : !InTab(item, group)) continue;
                 RectTransform row = UIKit.NewHRow(body, 80f, 12f);
 
                 bool any = false;
