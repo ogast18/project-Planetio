@@ -41,7 +41,7 @@ Always follow C# and Unity best practices. The goal is the best possible perform
 - **Memory:** pool objects that spawn often (bullets, effects, damage numbers) instead of `Instantiate`/`Destroy`. Destroy runtime-created meshes, materials and textures when they are no longer needed. Avoid lists and dictionaries that only grow.
 - **Storage / build size:** no new packages or assets unless they are really needed. Remove unused packages and assets. Use compressed textures and audio with sizes that fit a phone.
 - **Rendering:** keep draw calls and overdraw low (shared materials, no needless transparent layers, shadows only where they matter). UI: split canvases that change often from static ones, and set `raycastTarget = false` on graphics that are not clicked.
-- When there is a trade-off between a clever feature and performance, say so to the user and recommend the faster option.
+- When there is a trade-off between a clever feature and performance, say so to the user and recommend the faster option. Exception: for graphics, prefer the more realistic look as long as the frame rate stays stable, and scale it down on LOW and MEDIUM.
 
 ## Explaining changes to the user
 
@@ -56,7 +56,7 @@ Keep it short and clear, as if explaining to someone who did not see the code. A
 
 ## Project conventions
 
-- Mobile performance matters (target 120 FPS): see "Best practices and performance" above.
+- Hyperrealistic graphics come first, at a stable 60 FPS on a mid-range phone (120 FPS is no longer a target). Low-end phones use the LOW graphics setting. See "Best practices and performance" above.
 - Tunable numbers go in the stats assets (`Assets/Scripts/stats`), not hard-coded in behaviour scripts.
 - Scripts set themselves up in code where possible (Rigidbody settings, UI, singletons that create themselves), so the scene needs little manual wiring. Keep it that way.
 - Statics must be reset with `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` (Enter Play Mode without domain reload).

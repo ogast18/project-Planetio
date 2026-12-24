@@ -13,10 +13,10 @@ public class PerformanceSettings : MonoBehaviour
         set => PlayerPrefs.SetInt("ShowFps", value ? 1 : 0);
     }
 
-    // The player's choice (60 or 120 in the menu settings), kept between runs. 120 until chosen.
+    // The player's choice (60 or 120 in the menu settings), kept between runs. 60 until chosen.
     public static int TargetFps
     {
-        get => PlayerPrefs.GetInt("TargetFps", 120);
+        get => PlayerPrefs.GetInt("TargetFps", 60);
         set { PlayerPrefs.SetInt("TargetFps", value); Application.targetFrameRate = value; }
     }
 
@@ -26,6 +26,9 @@ public class PerformanceSettings : MonoBehaviour
         get => Mathf.Clamp(PlayerPrefs.GetInt("Graphics", 1), 0, 2);
         set { PlayerPrefs.SetInt("Graphics", value); ApplyGraphics(); }
     }
+
+    // Graphics without the PlayerPrefs lookup, for code that reads it every frame.
+    public static int CurrentGraphics { get; private set; } = 1;
 
     // Per level (LOW, MEDIUM, HIGH). All quality levels share one URP asset, so the asset itself is changed.
     static readonly float[] RenderScales = { 0.7f, 0.85f, 1f };
@@ -50,6 +53,7 @@ public class PerformanceSettings : MonoBehaviour
     // Clones the active URP asset once, makes the clone the active one, then applies the chosen level to it.
     static void ApplyGraphics()
     {
+        CurrentGraphics = Graphics;
         if (urp == null)
         {
             var source = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;

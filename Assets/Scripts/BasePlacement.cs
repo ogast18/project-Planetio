@@ -47,6 +47,8 @@ public class BasePlacement : MonoBehaviour
     const float VehicleInsideDistance = 0.4f;  // how far from the base centre the vehicle waits, towards the door
     const float CavityFloor = 0.35f;           // the base's cavity floor is this far above the ground
     const float RampLength = 1.6f;             // the open door reaches this far out, so the vehicle waits past it
+    const float RampWidth = 2.4f;              // the 2 m door and a little more
+    const float CoverMargin = 0.6f;            // ground cover is cleared this much wider than the footprint
     const float DustHeight = 5f;               // below this height the engines blow dust off the ground
     const float FloorClearance = 0.1f;     // the ground collider's top is at y = 0; start the check just above it
     static readonly Color Valid = new Color(0.3f, 1f, 0.4f, 0.4f);
@@ -258,6 +260,16 @@ public class BasePlacement : MonoBehaviour
 
         // Bounds from the known footprint, not re-read: collider bounds can be stale right after a move.
         RebuildNav(new Bounds(spot, footprint.size));
+
+        // No grass or stones poking through the base floor or the door ramp.
+        GroundCover cover = map != null ? map.GetComponent<GroundCover>() : null;
+        if (cover != null)
+        {
+            cover.Clear(new Bounds(spot, footprint.size + Vector3.one * CoverMargin));
+            float edge = Mathf.Abs(dir.x) > 0.5f ? footprint.extents.x : footprint.extents.z;
+            Vector3 ramp = Mathf.Abs(dir.x) > 0.5f ? new Vector3(RampLength, 1f, RampWidth) : new Vector3(RampWidth, 1f, RampLength);
+            cover.Clear(new Bounds(spot + dir * (edge + RampLength * 0.5f), ramp));
+        }
 
         Destroy(uiRoot);
         Destroy(ghost);

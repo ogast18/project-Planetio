@@ -1,5 +1,50 @@
 using UnityEngine;
 
+// One kind of small scenery on the ground (grass, pebbles, ...), drawn by GroundCover. Purely visual.
+[System.Serializable]
+public class GroundCoverType
+{
+    public string name;
+    [Tooltip("Variants of this kind")]
+    public Mesh[] meshes;
+    [Tooltip("One URP Lit material with GPU instancing on")]
+    public Material material;
+    [Min(0f), Tooltip("Items per square metre on HIGH graphics")]
+    public float perSquareMetre = 0.1f;
+    public Vector2 scale = new Vector2(1f, 1.5f);
+    [Tooltip("Grows only where the patch noise allows, so it leaves bare ground between")]
+    public bool patches;
+    [Min(1), Tooltip("Most items that grow together in one tuft")]
+    public int clump = 1;
+    [Range(0f, 1f), Tooltip("Share that gathers around items of the first kind in the list (pebbles around stones)")]
+    public float gatherShare;
+    [Range(0f, 45f), Tooltip("Random tilt in degrees")]
+    public float tilt;
+    [Range(0f, 90f), Tooltip("Turns the model over before anything else: 90 lays an upright branch flat")]
+    public float layAngle;
+    [Range(0f, 0.6f), Tooltip("Share of the height that is buried")]
+    public float sink = 0.1f;
+    [Min(1), Tooltip("Variants used in one map chunk. Each costs one draw call per chunk")]
+    public int variantsPerChunk = 1;
+}
+
+// One kind of solid prop (boulder, scrap heap), placed by Obstacles. Part of the gameplay.
+[System.Serializable]
+public class ObstacleType
+{
+    [Tooltip("Root has the renderer and a convex MeshCollider, no Rigidbody")]
+    public GameObject prefab;
+    [Min(0), Tooltip("How many in each level; fewer when there is no room")]
+    public int amount = 1;
+    public Vector2 scale = new Vector2(0.9f, 1.2f);
+    [Range(0f, 0.5f), Tooltip("Share of the height that is buried")]
+    public float sink = 0.08f;
+    [Tooltip("Small ones may join it, forming a group (big boulders)")]
+    public bool gathers;
+    [Tooltip("Placed touching one that gathers. List it after those")]
+    public bool small;
+}
+
 // A planet: a list of levels played in order. Winning the last one captures the planet,
 // and a captured planet produces its materials every real-time hour (see Campaign).
 [CreateAssetMenu(fileName = "NewPlanet", menuName = "Planetio/Planet")]
@@ -19,6 +64,12 @@ public class PlanetDef : ScriptableObject
     public Color groundColor = new Color(0.62f, 0.52f, 0.38f);
     [Tooltip("Border wall around the map (textured URP Lit). Empty = the plain coloured border")]
     public Material wallMaterial;
+    [Tooltip("Small scenery on the ground of the levels. The first kind is what gatherShare gathers around. Empty = bare ground")]
+    public GroundCoverType[] groundCover;
+    [Tooltip("Solid props of the levels, placed in this order (big ones first). Empty = none")]
+    public ObstacleType[] obstacles;
+    [Tooltip("Another number gives every level of this planet another obstacle layout")]
+    public int obstacleSeed;
 
     [Tooltip("In play order. Level n unlocks when level n-1 is won")]
     public LevelDef[] levels;

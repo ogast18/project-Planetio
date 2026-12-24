@@ -53,6 +53,8 @@ public class GameManager : MonoBehaviour
 
     TextMeshProUGUI hudText;
     GameObject endScreen;
+    RectTransform uiRoot;
+    PlanetDef captured;     // set when this win takes a planet for the first time: it gets its own end screen
     TextMeshProUGUI endTitle, endSubtitle, endLoot;
     string endLootText;
     int lastRemaining = -2;
@@ -211,7 +213,11 @@ public class GameManager : MonoBehaviour
         {
             Inventory.Complete(level);
             PlanetDef planet = GameSession.Planet;
-            if (planet != null && planet.levels.Length > 0 && planet.levels[planet.levels.Length - 1] == level) Inventory.Capture(planet);
+            if (planet != null && planet.levels.Length > 0 && planet.levels[planet.levels.Length - 1] == level)
+            {
+                if (!Inventory.IsCaptured(planet)) captured = planet;
+                Inventory.Capture(planet);
+            }
         }
         RoundLoot.Commit(keepAll);
         StartCoroutine(ShowEndScreen(title, subtitle));
@@ -221,13 +227,20 @@ public class GameManager : MonoBehaviour
     {
         // Let the game run for a moment so you can see what happened.
         yield return new WaitForSecondsRealtime(endScreenDelay);
+        Time.timeScale = 0f;     // freeze the game behind the screen
+
+        if (captured != null)
+        {
+            hudText.text = "";
+            CaptureScreen.Show(uiRoot, captured, endLootText, Continue);
+            yield break;
+        }
 
         endTitle.text = title;
         endSubtitle.text = subtitle;
         endLoot.text = endLootText;
         endTitle.color = Current == State.Won ? UIKit.Blue : Current == State.Retreated ? UIKit.Amber : UIKit.Red;
         endScreen.SetActive(true);
-        Time.timeScale = 0f;     // freeze the game behind the screen
     }
 
     public void Restart()
@@ -263,6 +276,7 @@ public class GameManager : MonoBehaviour
     {
         var canvasGo = new GameObject("GameUI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         canvasGo.transform.SetParent(transform, false);
+        uiRoot = (RectTransform)canvasGo.transform;
 
         var canvas = canvasGo.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;

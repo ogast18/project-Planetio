@@ -13,7 +13,7 @@ The **demo** is a solo project made to experiment and understand how the systems
 - **Orientation:** Landscape (lots of action on screen)
 - **Team:** Everything is made by one person for now
 - **Perspective:** 3D, camera diagonal, above the vehicle
-- **Art style:** Realistic environment with a cartoon look
+- **Art style:** Hyperrealistic environment, with a stable 60 FPS on a mid-range phone
 
 ## Plot
 
@@ -128,6 +128,43 @@ Enemies drop materials and blueprints depending on their type. Tanky enemies dro
 - Loot, blueprints and the upgrade system.
 - Start and end of the game, so the demo can be played through.
 
+## Roadmap
+
+What is left for the demo, in order:
+
+1. **Ending screen** after the final boss: planet captured, passive income, end of the demo.
+2. **Richer environment** (see below).
+3. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.
+4. **Auto-aim** option in the settings.
+5. **Build cleanup:** remove `SampleScene` and unused assets from the build, add an app icon.
+6. **Full playthrough on a phone:** FPS, balance and bugs.
+
+### Richer environment
+
+Goal: a dense, hyperrealistic world (materials, light, shadows, reflections) at a stable 60 FPS on a mid-range phone. Low-end phones get a lighter version through the LOW graphics setting.
+
+- **Ground cover (visual only):** grass tufts, dry bushes, pebbles, cracks and sand drifts. No colliders, so they never touch the vehicle, the bullets or the enemies' paths.
+- **Ground variety:** a second ground texture blended in with large soft patches, so the tiling does not show.
+- **Big props (real obstacles):** irregular rocks, trees and wrecks. They have simple colliders and count in the `NavGrid`, so enemies walk around them.
+- **Scrap:** broken robots, metal plates, pipes and crashed ship parts, to tell the story of the planet. Small pieces are visual only.
+- **Atmosphere:** drifting dust, a light distance haze, slow cloud shadows, and grass that sways in the wind.
+- **Light and shadows:** softer shadows, contact shadows under props, and one light, haze and sky setup per planet.
+- **Reflections:** a baked reflection image per planet for metal, wet mud and ice. No real-time reflections: they cost too much on a phone.
+- **Performance rules:** everything repeated is drawn with GPU instancing, small props cast no real-time shadows, and the amount follows the graphics setting (LOW, MEDIUM, HIGH).
+- **Built per planet:** props, density, colours and light live in the planet's data, placed by a fixed seed, so a new planet needs new data and not new code.
+
+Steps: ground cover and pebbles first, then rocks and scrap, then trees, then light, haze and reflections. FPS is measured on a phone after each step.
+
+### Planet themes (after the demo)
+
+Each planet gets its own look, effects and a rule that changes the strategy. First ideas:
+
+- **Desert (the demo planet):** open ground, mud lakes slow you down. Sandstorms cut the view.
+- **Ice:** slippery ground, so wheels slide and tracks hold better. Weapons overheat more slowly.
+- **Toxic jungle:** dense trees block shots and the view, acid pools hurt whoever stands in them. Fire clears a path.
+- **Volcanic:** lava splits the map into narrow paths. Weapons overheat faster.
+- **Scrapyard:** metal cover everywhere that breaks, with more scrap to collect.
+
 ## After the demo
 
 - Vehicle abilities.
@@ -139,7 +176,7 @@ Enemies drop materials and blueprints depending on their type. Tanky enemies dro
 - Vehicle respawn as a special attribute or ability.
 - Monetization: ads, subscriptions, gems and the daily shop.
 - Replayability: star ratings per level, a harder mode, an endless mode or daily challenges.
-- Planet hazards such as acid pools, storms or low visibility.
+- Planet hazards such as acid pools, storms or low visibility (see Planet themes).
 - In-level pickups (repair kits, damage boosts) and crew members who unlock base upgrades.
 - Tutorial and extra game feel polish (screen shake, damage numbers, hit effects, haptics, sound).
 - iOS version.

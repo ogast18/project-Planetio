@@ -204,7 +204,7 @@ public class PlanetView : MonoBehaviour
         if (list == null || list.Length == 0) { buildFailed = true; return false; }
 
         planets = list;
-        Material mat = FindMaterial();
+        Material mat = FindMaterial(list);
         Material glow = Resources.Load<Material>("VfxParticle");   // additive, soft round texture
         block = new MaterialPropertyBlock();
 
@@ -324,10 +324,11 @@ public class PlanetView : MonoBehaviour
     }
 
     // The assigned material, else the render pipeline's default (editor only), like MapBuilder does.
-    Material FindMaterial()
+    // It only shows on planets without a ground material of their own, so only they make its absence a problem.
+    Material FindMaterial(PlanetDef[] list)
     {
         if (planetMaterial != null) return planetMaterial;
-        if (!Application.isEditor)
+        if (!Application.isEditor && System.Array.Exists(list, p => p.groundMaterial == null))
             Debug.LogError("PlanetView has no Planet Material assigned, so the planets may be pink in this build. Drag a URP Lit material into the slot.", this);
         var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
         return pipeline != null ? pipeline.defaultMaterial : null;
@@ -686,7 +687,7 @@ public class PlanetView : MonoBehaviour
         if (!shown) return;
 
         UpdateViewport();
-        float dt = Time.deltaTime;
+        float dt = Time.unscaledDeltaTime;   // unscaled here and below: the capture screen shows the planet over a paused game
 
         // The zoomed planet sits left of the camera's middle, so its front must turn by this angle to look at the camera.
         float side = (0.5f - planetScreenX) * 2f * zoomDistance * Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect;
@@ -702,7 +703,7 @@ public class PlanetView : MonoBehaviour
         if (Focus >= 0)
         {
             if (SelectedLevel != styledSelected) StyleRings();
-            Quaternion turn = Quaternion.Euler(0f, 0f, -35f * Time.time);
+            Quaternion turn = Quaternion.Euler(0f, 0f, -35f * Time.unscaledTime);
             Bullet[] list = markers[Focus];
             for (int l = 0; l < list.Length; l++)
             {
@@ -717,7 +718,7 @@ public class PlanetView : MonoBehaviour
         if (Focus >= 0) goal = roots[Focus].position + new Vector3(side, 0f, -zoomDistance);
         else goal = stage.transform.position + new Vector3(0f, 0f, -overviewDistance);
 
-        Vector3 pos = snap ? goal : Vector3.SmoothDamp(camTransform.position, goal, ref camVelocity, glideTime);
+        Vector3 pos = snap ? goal : Vector3.SmoothDamp(camTransform.position, goal, ref camVelocity, glideTime, Mathf.Infinity, dt);
         if (snap) camVelocity = Vector3.zero;
         snap = false;
         camTransform.SetPositionAndRotation(pos, Quaternion.identity);
@@ -743,14 +744,14 @@ public class PlanetView : MonoBehaviour
     // The moving parts: the light in the lines, and the radar pulse on the current level.
     void AnimateRoute()
     {
-        flowLine.SetTextureOffset(BaseMap, new Vector2(-Mathf.Repeat(Time.time * FlowSpeed, 1f), 0f));     // towards the later level
-        dashedLine.SetTextureOffset(BaseMap, new Vector2(-Mathf.Repeat(Time.time * DashSpeed, 1f), 0f));
+        flowLine.SetTextureOffset(BaseMap, new Vector2(-Mathf.Repeat(Time.unscaledTime * FlowSpeed, 1f), 0f));     // towards the later level
+        dashedLine.SetTextureOffset(BaseMap, new Vector2(-Mathf.Repeat(Time.unscaledTime * DashSpeed, 1f), 0f));
         if (current < 0) return;
 
         Transform at = markers[Focus][current].root;
         float size = at.localScale.x;
 
-        float wave = Mathf.Repeat(Time.time * pulseSpeed / (2f * Mathf.PI), 1f);
+        float wave = Mathf.Repeat(Time.unscaledTime * pulseSpeed / (2f * Mathf.PI), 1f);
         Transform ring = pulseRing.transform;
         ring.SetPositionAndRotation(at.position, at.rotation);
         ring.localScale = Vector3.one * (size * Mathf.Lerp(1.2f, 2.3f, wave));

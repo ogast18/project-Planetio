@@ -182,6 +182,7 @@ public class HangarPreview : MonoBehaviour
         var map = ground.AddComponent<MapBuilder>();
         map.size = groundSize;
         map.baseMaterial = groundMaterial;
+        map.scenery = false;   // the stage stays bare, so the models read clearly
 
         GameObject v = Instantiate(vehiclePrefab, stage.transform);
         Place(v.transform);

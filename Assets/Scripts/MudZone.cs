@@ -14,7 +14,7 @@ public class MudZone : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { All.Clear(); }
 
-    float radiusSq;
+    float radius, radiusSq;
 
     void Awake()
     {
@@ -26,20 +26,21 @@ public class MudZone : MonoBehaviour
     void OnEnable()
     {
         All.Add(this);
-        float r = 0.5f * transform.lossyScale.x;
-        radiusSq = r * r;   // shortcut: measured once, so mud that is moved or scaled at runtime is not followed
+        radius = 0.5f * transform.lossyScale.x;
+        radiusSq = radius * radius;   // shortcut: measured once, so mud that is moved or scaled at runtime is not followed
     }
 
     void OnDisable() { All.Remove(this); }
 
-    // True if the position (X/Z only) is inside any mud zone.
-    public static bool IsMud(Vector3 pos)
+    // True if the position (X/Z only) is inside any mud zone, or within margin metres of one.
+    public static bool IsMud(Vector3 pos, float margin = 0f)
     {
         for (int i = 0; i < All.Count; i++)
         {
             Vector3 c = All[i].transform.position;
             float dx = pos.x - c.x, dz = pos.z - c.z;
-            if (dx * dx + dz * dz <= All[i].radiusSq) return true;
+            float r = All[i].radius + margin;
+            if (dx * dx + dz * dz <= (margin == 0f ? All[i].radiusSq : r * r)) return true;
         }
         return false;
     }

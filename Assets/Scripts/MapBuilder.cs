@@ -21,6 +21,7 @@ public class MapBuilder : MonoBehaviour
     [Header("Material (needed for phone builds)")]
     [Tooltip("A Lit material from your project (Universal Render Pipeline/Lit in a URP project). Without it the map can turn pink in a build")]
     public Material baseMaterial;
+    [HideInInspector] public bool scenery = true;   // ground cover and obstacles; the hangar stage turns it off
 
     public Vector2 Size => size;
 
@@ -50,6 +51,13 @@ public class MapBuilder : MonoBehaviour
             BuildGrid();
         }
         BuildBorder();
+
+        // Both place themselves in Start, when the walls and mud of the level exist: first the obstacles, then the cover.
+        if (!scenery || planet == null) return;
+        if (planet.obstacles != null && planet.obstacles.Length > 0)
+            gameObject.AddComponent<Obstacles>().Init(planet.obstacles, size, planet.obstacleSeed);
+        if (planet.groundCover != null && planet.groundCover.Length > 0)
+            gameObject.AddComponent<GroundCover>().Init(planet.groundCover, size);
     }
 
     // The planet chosen in the menu. A level opened straight in the editor, and the hangar stage, use the first planet.

@@ -19,6 +19,135 @@ MonoBehaviour:
   groundTileSize: 8
   groundColor: {r: 0.7016623, g: 0.5931498, b: 0.44519964, a: 1}
   wallMaterial: {fileID: 2100000, guid: 8296391a66ea3dc46a1d2e4fdee95e54, type: 2}
+  groundCover:
+  - name: Stones
+    meshes:
+    - {fileID: 2649995349246831342, guid: 70e843b42adf14e41aae2ecccfdfbd79, type: 3}
+    - {fileID: 1617438343633297580, guid: 70e843b42adf14e41aae2ecccfdfbd79, type: 3}
+    - {fileID: -101496668972229048, guid: 70e843b42adf14e41aae2ecccfdfbd79, type: 3}
+    - {fileID: 7998580582834682927, guid: 70e843b42adf14e41aae2ecccfdfbd79, type: 3}
+    material: {fileID: 2100000, guid: b86ab01d1c5ca6a49bb74e4213022125, type: 2}
+    perSquareMetre: 0.06
+    scale: {x: 1, y: 2.4}
+    patches: 0
+    clump: 1
+    gatherShare: 0
+    tilt: 15
+    layAngle: 0
+    sink: 0.2
+    variantsPerChunk: 2
+  - name: Pebbles
+    meshes:
+    - {fileID: 2305815609832433502, guid: 63db39928f6e45e429913882d69d2c79, type: 3}
+    - {fileID: -3784150171973032830, guid: 63db39928f6e45e429913882d69d2c79, type: 3}
+    - {fileID: -8165718974196252641, guid: 63db39928f6e45e429913882d69d2c79, type: 3}
+    - {fileID: 8109480697092685743, guid: 63db39928f6e45e429913882d69d2c79, type: 3}
+    - {fileID: 5977237971243169270, guid: 63db39928f6e45e429913882d69d2c79, type: 3}
+    material: {fileID: 2100000, guid: ad2ec397991783844b10539621ab7bbb, type: 2}
+    perSquareMetre: 0.42
+    scale: {x: 1, y: 2.2}
+    patches: 0
+    clump: 1
+    gatherShare: 0.45
+    tilt: 20
+    layAngle: 0
+    sink: 0.2
+    variantsPerChunk: 2
+  - name: Dry grass
+    meshes:
+    - {fileID: -4099415766749746972, guid: 22a0fc0d6492c9647814300c5de9cc65, type: 3}
+    - {fileID: -8055563185624932068, guid: 22a0fc0d6492c9647814300c5de9cc65, type: 3}
+    - {fileID: 4553639701868992803, guid: 22a0fc0d6492c9647814300c5de9cc65, type: 3}
+    material: {fileID: 2100000, guid: 84cc8b81ac410ed42a5e8f1dfb3ac81f, type: 2}
+    perSquareMetre: 0.12
+    scale: {x: 1.2, y: 1.9}
+    patches: 1
+    clump: 5
+    gatherShare: 0
+    tilt: 6
+    layAngle: 0
+    sink: 0.04
+    variantsPerChunk: 2
+  - name: Iceplant
+    meshes:
+    - {fileID: 9082133108706024856, guid: 1eb00538c1de05a4f880a46d4dafb6d2, type: 3}
+    - {fileID: -594038858958701432, guid: 1eb00538c1de05a4f880a46d4dafb6d2, type: 3}
+    - {fileID: -1886630380344481093, guid: 1eb00538c1de05a4f880a46d4dafb6d2, type: 3}
+    material: {fileID: 2100000, guid: 976f418dc03cdcc4d92fcd56761e3556, type: 2}
+    perSquareMetre: 0.016
+    scale: {x: 1.4, y: 2.2}
+    patches: 1
+    clump: 3
+    gatherShare: 0
+    tilt: 4
+    layAngle: 0
+    sink: 0.1
+    variantsPerChunk: 1
+  - name: Succulent
+    meshes:
+    - {fileID: -491175778179973207, guid: e7a52ed6489f5a54da81f72b84bae9c5, type: 3}
+    - {fileID: 3200556031673544997, guid: e7a52ed6489f5a54da81f72b84bae9c5, type: 3}
+    material: {fileID: 2100000, guid: f230712371bee764a8407d8ab7fd13d5, type: 2}
+    perSquareMetre: 0.004
+    scale: {x: 1.3, y: 2}
+    patches: 1
+    clump: 1
+    gatherShare: 0
+    tilt: 5
+    layAngle: 0
+    sink: 0.08
+    variantsPerChunk: 1
+  - name: Dead branch
+    meshes:
+    - {fileID: -635334551918059199, guid: 552f611536db2bd4aaec272a4f8c3b25, type: 3}
+    material: {fileID: 2100000, guid: 6bb63eeebb2d3e748a8bd6fd4b0eb60c, type: 2}
+    perSquareMetre: 0.005
+    scale: {x: 1.4, y: 2.4}
+    patches: 0
+    clump: 1
+    gatherShare: 0.3
+    tilt: 8
+    layAngle: 85
+    sink: 0.15
+    variantsPerChunk: 1
+  obstacles:
+  - prefab: {fileID: 8035737913804579763, guid: 077ad069104ba0c4685db77819a86fed, type: 3}
+    amount: 2
+    scale: {x: 0.95, y: 1.2}
+    sink: 0.1
+    gathers: 1
+    small: 0
+  - prefab: {fileID: 4009643193836082085, guid: 5eafe4b0e2e60ec44ad39b63f12b460f, type: 3}
+    amount: 1
+    scale: {x: 0.95, y: 1.2}
+    sink: 0.1
+    gathers: 1
+    small: 0
+  - prefab: {fileID: 1758970779092679663, guid: 9080953f30be1d649913780879f99d4c, type: 3}
+    amount: 1
+    scale: {x: 1.1, y: 1.2}
+    sink: 0.02
+    gathers: 0
+    small: 0
+  - prefab: {fileID: 9198211722324350004, guid: 2ccf3437d3407684c80a0eb10f18ee68, type: 3}
+    amount: 1
+    scale: {x: 1.05, y: 1.15}
+    sink: 0.02
+    gathers: 0
+    small: 0
+  - prefab: {fileID: 2895373074583326743, guid: 9d6e0d87bc3de6744a3b74b85fa03b41, type: 3}
+    amount: 2
+    scale: {x: 0.9, y: 1.3}
+    sink: 0.12
+    gathers: 0
+    small: 1
+  - prefab: {fileID: 8622724312681654067, guid: 799a3359dc72f8d4299a74a063ea2777, type: 3}
+    amount: 3
+    scale: {x: 0.9, y: 1.3}
+    sink: 0.12
+    gathers: 0
+    small: 1
+  obstacleSeed: 395
   levels:
   - {fileID: 11400000, guid: a944b265046179249a40d6f861159fc9, type: 2}
   - {fileID: 11400000, guid: 8829a752d261ddb448a2e4c2a2ab6bec, type: 2}

@@ -1,0 +1,6 @@
+Models and textures from Poly Haven (https://polyhaven.com), CC0 1.0 (public domain), reduced for mobile in Blender:
+  Rocks: namaqualand_rocks_01. Pebbles: namaqualand_stones_01. Iceplant: crystalline_iceplant.
+  Succulent: cheiridopsis_succulent. DeadBranch: dead_quiver_branch_01.
+dry_grass.png: cut from "Foliage 002", "Foliage 003" and "Foliage 005" by ambientCG (https://ambientcg.com), CC0 1.0, recoloured.
+  Boulders: namaqualand_boulder_03, _04, _05, _06 (Poly Haven, CC0).
+  Scrap: barrel_03 (repainted as rust), old_tyre, rusted_wheel_rim_01, modular_industrial_pipes_01 (Poly Haven, CC0), joined into heaps.
