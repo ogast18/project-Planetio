@@ -10,8 +10,9 @@ using UnityEngine.UI;
 // A continuous line with light running along it leads into a completed level, flowing dashes into the current one,
 // none further on.
 // Tap a bullet to select that level. The stage is switched off whole (no rendering, no scripts) when the page is not shown.
-// Look: each planet wears its ground material, with a soft glow of its colour behind it (the atmosphere),
-// in front of a field of stars. Glow and stars use the shared additive VfxParticle material: no extra assets.
+// Look: each planet is a smooth sphere wearing its ground material, ringed by a soft glow of its colour (the atmosphere),
+// in front of a field of stars. Mesh and glow are made in code, and glow and stars draw with the shared additive
+// VfxParticle material: no extra assets.
 // The zoom state and the selected level live here, so they survive the page being rebuilt (CLAIM, Settings, ...).
 public class PlanetView : MonoBehaviour
 {
@@ -27,7 +28,7 @@ public class PlanetView : MonoBehaviour
     [SerializeField, Tooltip("Distance between two planet centres in the overview")] float planetSpacing = 7f;
     [SerializeField, Tooltip("Degrees per second a planet turns in the overview")] float spinSpeed = 6f;
     [SerializeField, Tooltip("How many times the ground texture repeats around (x) and pole to pole (y)")] Vector2 surfaceTiling = new Vector2(3f, 1.5f);
-    [SerializeField, Tooltip("Size of the atmosphere glow compared with the planet")] float atmosphereScale = 3f;
+    [SerializeField, Range(1.2f, 3f), Tooltip("How far the atmosphere's glow reaches, as a multiple of the planet's size")] float atmosphereScale = 1.8f;
     [SerializeField, Range(0f, 1f)] float atmosphereStrength = 0.9f;
     [SerializeField, Tooltip("Degrees per second a planet turns its front to the camera when zoomed")] float faceSpeed = 180f;
 
@@ -71,6 +72,7 @@ public class PlanetView : MonoBehaviour
     const float FlowPeriod = 0.6f, DashPeriod = 0.18f;   // length of one repeat of the two line textures, in world units
     const float FlowSpeed = 0.9f, DashSpeed = 0.8f;     // repeats per second
     const int LinePoints = 24;                          // enough for a smooth arc between two levels
+    const int Meridians = 96, Parallels = 48;           // enough that the planet's outline looks round
 
     // Layers of a bullet, and the order everything see-through is drawn in.
     const float PlateSize = 1.3f, RingSize = 1.55f;     // quads relative to the bullet's diameter (room for shadow and arcs)
@@ -90,12 +92,12 @@ public class PlanetView : MonoBehaviour
     bool buildFailed, shown, snap;
 
     PlanetDef[] planets;
-    Transform[] roots, bodies, markerRoots;
+    Transform[] roots, bodies, markerRoots, halos;
     Bullet[][] markers;
     LineRenderer[][] lines;        // lines[p][i] joins level i and i + 1
     LevelState[][] states;
-    Material plateArt, ringArt, checkArt, chevronArt, lockArt, pulseArt, flowLine, dashedLine;
-    Mesh quad;
+    Material plateArt, ringArt, checkArt, chevronArt, lockArt, pulseArt, flowLine, dashedLine, airArt;
+    Mesh quad, sphere;
     Renderer pulseRing;            // only one: there is only ever one current level on the focused planet
     int current = -1;              // that level on the focused planet (-1 = all completed)
     int styledSelected;            // the selection the rings are coloured for (MainMenu may set it after Show)
@@ -211,11 +213,13 @@ public class PlanetView : MonoBehaviour
         stage.transform.position = stagePosition;
 
         BuildArt();
+        if (glow != null) airArt = NewArt(glow, 256, 256, false, AirTexel);
+        sphere = NewSphereMesh();
         pulseRing = NewQuad("Pulse", stage.transform, pulseArt, PulseOrder);
         pulseRing.enabled = false;
 
         int n = list.Length;
-        roots = new Transform[n]; bodies = new Transform[n]; markerRoots = new Transform[n];
+        roots = new Transform[n]; bodies = new Transform[n]; markerRoots = new Transform[n]; halos = new Transform[n];
         markers = new Bullet[n][]; lines = new LineRenderer[n][]; states = new LevelState[n][]; spin = new float[n];
         for (int p = 0; p < n; p++)
         {
@@ -234,22 +238,13 @@ public class PlanetView : MonoBehaviour
             body.transform.localScale = Vector3.one * (planetRadius * 2f);
             bodies[p] = body.transform;
 
-            // The atmosphere: a soft additive disc just behind the planet, so only its rim shows around the edge.
-            // A child of the stage, not of the spinning root, so it always faces the camera (which never rotates).
-            if (glow != null)
+            // The atmosphere: a see-through quad in front of the planet, placed against the camera every frame (PlaceHalos).
+            if (airArt != null)
             {
-                GameObject halo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                halo.name = "Atmosphere" + p;
-                Destroy(halo.GetComponent<Collider>());   // taps must reach the planet
-                halo.transform.SetParent(stage.transform, false);
-                halo.transform.localPosition = roots[p].localPosition + new Vector3(0f, 0f, planetRadius);
-                halo.transform.localScale = Vector3.one * (planetRadius * 2f * atmosphereScale);
-                Renderer hr = halo.GetComponent<Renderer>();
-                hr.sharedMaterial = glow;
-                hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                hr.receiveShadows = false;
+                Renderer halo = NewQuad("Atmosphere" + p, stage.transform, airArt, 0);   // under the lines and bullets
                 Color c = list[p].color;
-                Tint(hr, new Color(c.r, c.g, c.b, atmosphereStrength));
+                Tint(halo, new Color(c.r, c.g, c.b, atmosphereStrength));
+                halos[p] = halo.transform;
             }
 
             markerRoots[p] = new GameObject("Markers").transform;
@@ -343,12 +338,46 @@ public class PlanetView : MonoBehaviour
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         go.name = name;
         go.transform.SetParent(parent, false);
+        go.GetComponent<MeshFilter>().sharedMesh = sphere;   // the built-in one shows corners this close; its collider stays
         Renderer r = go.GetComponent<Renderer>();
         if (mat != null) r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
         Tint(r, color);
         return r;
+    }
+
+    // A sphere of radius 0.5 like the built-in one, only finer. The texture wraps the same way (u = 0.25 faces -Z, v = 1
+    // is the north pole), and the tangents let the ground's normal map work.
+    Mesh NewSphereMesh()
+    {
+        const int row = Meridians + 1;   // the first and last column share a place but not a u
+        var verts = new Vector3[row * (Parallels + 1)];
+        var normals = new Vector3[verts.Length];
+        var tangents = new Vector4[verts.Length];
+        var uvs = new Vector2[verts.Length];
+        var tris = new int[Meridians * Parallels * 6];
+        int t = 0;
+        for (int y = 0; y <= Parallels; y++)
+            for (int x = 0; x <= Meridians; x++)
+            {
+                int i = y * row + x;
+                float u = x / (float)Meridians, v = y / (float)Parallels;
+                float around = u * 2f * Mathf.PI, up = (v - 0.5f) * Mathf.PI;
+                float cos = Mathf.Cos(around), sin = Mathf.Sin(around);
+                normals[i] = new Vector3(-cos * Mathf.Cos(up), Mathf.Sin(up), -sin * Mathf.Cos(up));
+                verts[i] = normals[i] * 0.5f;
+                tangents[i] = new Vector4(sin, 0f, -cos, -1f);
+                uvs[i] = new Vector2(u, v);
+                if (x == Meridians || y == Parallels) continue;
+                tris[t++] = i; tris[t++] = i + row; tris[t++] = i + row + 1;
+                tris[t++] = i; tris[t++] = i + row + 1; tris[t++] = i + 1;
+            }
+        var mesh = new Mesh { name = "PlanetSphere" };
+        mesh.vertices = verts; mesh.normals = normals; mesh.tangents = tangents; mesh.uv = uvs; mesh.triangles = tris;
+        mesh.RecalculateBounds();
+        owned.Add(mesh);
+        return mesh;
     }
 
     void Tint(Renderer r, Color c)
@@ -577,6 +606,27 @@ public class PlanetView : MonoBehaviour
         return Mathf.Min(Mathf.Max(body, -keyhole), shackle);
     }
 
+    // The atmosphere seen from outside: clear over most of the planet, thickening towards its edge, brightest right on
+    // the edge, then a thin bright layer and a wide faint glow that reaches exactly zero inside the quad. The brightness
+    // is stored gamma-encoded in the colour, which keeps the faint tail free of visible steps.
+    Color AirTexel(Vector2 q)
+    {
+        float r = q.magnitude / 128f * atmosphereScale;   // in planet radii, as seen: 1 = the planet's edge
+        float end = atmosphereScale * 0.97f, a = 0f;
+        if (r <= 1f)
+        {
+            float t = Mathf.Clamp01((r - 0.78f) / 0.22f);
+            a = t * t * t;
+        }
+        else if (r < end)
+        {
+            float fade = (end - r) / (end - 1f);
+            a = (0.55f * Mathf.Exp((1f - r) / 0.045f) + 0.45f * Mathf.Exp((1f - r) / 0.22f)) * fade * fade;
+        }
+        float v = Mathf.Pow(a * 0.7f, 1f / 2.2f);
+        return new Color(v, v, v, 1f);
+    }
+
     // A thin circle with a short trail inside it.
     static Color PulseTexel(Vector2 q)
     {
@@ -671,6 +721,23 @@ public class PlanetView : MonoBehaviour
         if (snap) camVelocity = Vector3.zero;
         snap = false;
         camTransform.SetPositionAndRotation(pos, Quaternion.identity);
+        PlaceHalos(pos);
+    }
+
+    // Each atmosphere quad faces the camera at the planet's nearest point, sized so that the planet's outline, as the
+    // perspective camera sees it, falls exactly on the texture's edge circle. So the glow is even wherever the planet
+    // is on screen. The camera never gets closer than zoomDistance - planetRadius, far beyond its near plane.
+    void PlaceHalos(Vector3 eye)
+    {
+        for (int p = 0; p < halos.Length; p++)
+        {
+            if (halos[p] == null) continue;
+            Vector3 to = roots[p].position - eye;
+            float distance = to.magnitude, front = distance - planetRadius;
+            float outline = front * planetRadius / Mathf.Sqrt(distance * distance - planetRadius * planetRadius);   // its radius there
+            halos[p].SetPositionAndRotation(eye + to * (front / distance), Quaternion.LookRotation(to));
+            halos[p].localScale = Vector3.one * (2f * outline * atmosphereScale);
+        }
     }
 
     // The moving parts: the light in the lines, and the radar pulse on the current level.
