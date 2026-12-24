@@ -172,7 +172,7 @@ public class EnemyController : MonoBehaviour
 
     void ExplodeOnContact(Collision c)
     {
-        if (stats == null || exploded || s.attackType != EnemyStats.AttackType.Kamikaze) return;
+        if (!enabled || stats == null || exploded || s.attackType != EnemyStats.AttackType.Kamikaze) return;
 
         Health other = c.collider.GetComponentInParent<Health>();
         // Neutral things (breakable walls) don't set it off: only the vehicle and the base do. The blast itself
@@ -405,7 +405,7 @@ public class EnemyController : MonoBehaviour
         for (int i = Health.All.Count - 1; i >= 0; i--)
         {
             Health h = Health.All[i];
-            if (h == health || h.team == MyTeam || !h.IsAlive) continue;
+            if (h == health || h.team == MyTeam || !h.IsAlive || h.untouchable) continue;
 
             Vector3 d = h.transform.position - center;
             d.y = 0f;

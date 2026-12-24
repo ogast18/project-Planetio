@@ -14,9 +14,9 @@ public class MapBuilder : MonoBehaviour
     public float borderThickness = 1.5f;
     public float wallHeight = 1.5f;
 
-    [Header("Outline and land of this level")]
-    [Tooltip("Empty = a rectangle of this size with border walls")]
-    public MapLand land;
+    // The outline and land of this level, from its LevelDef (the hangar stage sets it before Awake).
+    // Null = a rectangle of this size with border walls.
+    [System.NonSerialized] public MapLand land;
 
     // Built-in "Ignore Raycast": the barrier above a drop. Bullets and lines of sight pass, bodies do not.
     public const int OpenEdgeLayer = 2;
@@ -29,7 +29,7 @@ public class MapBuilder : MonoBehaviour
     [Header("Material (needed for phone builds)")]
     [Tooltip("A Lit material from your project (Universal Render Pipeline/Lit in a URP project). Without it the map can turn pink in a build")]
     public Material baseMaterial;
-    [HideInInspector] public bool scenery = true;   // ground cover and obstacles; the hangar stage turns it off
+    [HideInInspector] public bool scenery = true;   // light, ground cover and obstacles; the hangar stage turns it off and adds its own
 
     public Vector2 Size => size;
 
@@ -49,7 +49,12 @@ public class MapBuilder : MonoBehaviour
     {
         Material baseMat = FindBaseMaterial();
 
-        PlanetDef planet = CurrentPlanet();
+        if (land == null && scenery)
+        {
+            LevelDef level = Campaign.LevelOfScene(gameObject.scene.name);
+            if (level != null) land = level.LoadLand();
+        }
+        PlanetDef planet = land != null ? land.planet : CurrentPlanet();
         bool textured = planet != null && planet.groundMaterial != null;
         if (textured)
         {
@@ -86,13 +91,8 @@ public class MapBuilder : MonoBehaviour
             gameObject.AddComponent<GroundCover>().Init(planet.groundCover, size);
     }
 
-    // The planet chosen in the menu. A level opened straight in the editor, and the hangar stage, use the first planet.
-    public static PlanetDef CurrentPlanet()
-    {
-        if (GameSession.Planet != null) return GameSession.Planet;
-        PlanetDef[] all = LootSettings.Instance != null ? LootSettings.Instance.planets : null;
-        return all != null && all.Length > 0 ? all[0] : null;
-    }
+    // The planet chosen in the menu, else the one the player is on.
+    public static PlanetDef CurrentPlanet() => Campaign.CurrentPlanet();
 
     // The material every box is copied from. An assigned material always works, because the build
     // includes everything the scene points at. The automatic ways below work in the editor, but a phone

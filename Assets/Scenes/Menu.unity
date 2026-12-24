@@ -272,11 +272,9 @@ MonoBehaviour:
   vehiclePrefab: {fileID: 4866840252019581989, guid: 85828ab5765842849a7ab5857c3189c3, type: 3}
   basePrefab: {fileID: 4411355422313494867, guid: 0e6d823adda7d6d499a6aec910e34f8b, type: 3}
   groundMaterial: {fileID: 2100000, guid: 934cd860da56a4142bc851c159869437, type: 2}
-  stagePosition: {x: 500, y: 0, z: 0}
-  groundSize: {x: 40, y: 40}
   backgroundColor: {r: 0.08, g: 0.1, b: 0.14, a: 1}
   fieldOfView: 40
-  pitch: 20
+  pitch: 14
   rotationSpeed: 12
   startYaw: 150
   lookHeight: 0.5

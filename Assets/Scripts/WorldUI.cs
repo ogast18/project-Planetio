@@ -310,7 +310,7 @@ public class WorldUI : MonoBehaviour
 
             // A pooled enemy that died is only switched off, not destroyed: hide its bar until it comes back.
             Vector3 sp = cam.WorldToScreenPoint(b.health.transform.position);
-            bool visible = sp.z > 0f && b.health.isActiveAndEnabled;
+            bool visible = sp.z > 0f && b.health.isActiveAndEnabled && !b.health.untouchable;
             if (visible != b.shown)
             {
                 b.shown = visible;

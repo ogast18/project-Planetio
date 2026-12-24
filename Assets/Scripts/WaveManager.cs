@@ -235,11 +235,15 @@ public class WaveManager : MonoBehaviour
             if (s != null) { first = s; break; }
         if (first == null) return;
 
+        // Out of the level's big cave; without one, at the first spawner.
+        Entrance cave = Entrance.BigCave;
         Vector3 pos = first.transform.position;
         pos.y = prefab.transform.position.y;   // keep the height saved in the prefab
-        GameObject go = GameObjectPool.Get(prefab, EnemySpawner.ClearSpawn(pos, prefab), Quaternion.identity);
+        pos = cave != null ? cave.StartPoint(pos.y) : EnemySpawner.ClearSpawn(pos, prefab);
+        GameObject go = GameObjectPool.Get(prefab, pos, Quaternion.identity);
 
         if (go.TryGetComponent(out EnemyController ec)) ec.SetScaling(health, damage);
+        if (cave != null) Emerger.For(go).Walk(cave, true);
 
         if (go.TryGetComponent(out Health h))
         {

@@ -134,18 +134,20 @@ Enemies drop materials and blueprints depending on their type. Tanky enemies dro
 What is left for the demo, in order:
 
 1. **Better graphics** (see below), one step at a time.
-2. **Natural enemy spawning**, right after the new map edges. Every entrance gives a short warning (dust, shaking, sound), and enemies neither take nor deal damage until they are out.
+2. **The world in the menus (done):** the hangar stands in the land of the level the player is at, with the same light. The planet on the PLANETS page gets its own map from orbit, with seas, mountain ranges, canyons and drifting dust storms that match its levels, at a realistic scale.
+3. **Natural enemy spawning**, right after the new map edges. Every entrance gives a short warning (dust, shaking, sound), and enemies neither take nor deal damage until they are out.
    - **Cave** in a mountain or cliff face: the main entrance, for Warriors and Throwers. The Warlord comes out of a big cave with a camera shake.
    - **Scrap heap** that shakes and bursts open: Detonators.
    - **Drop pods** with a growing shadow on the ground: the enemies the Warlord calls.
    - Later planets: burrowing out of the ground, climbing over a cliff edge, a transport with a ramp, coming out of the sea, organic nests.
-3. **Camera look-ahead:** the camera shifts a little towards where the turret points, slowly and smoothly, so the player sees more of what they aim at. It stays inside the map limits. Shift distance and speed are tunable.
-4. **First phone test:** FPS on a real phone, as soon as the user wants a build. Until then all numbers are from the PC.
-5. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.
+4. **Safe save file:** a crash, a kill or a full disk while saving must not lose progress. Write to a temporary file first, then swap it in and keep the previous save as a backup. If the save cannot be read, load the backup instead of starting over.
+5. **Camera look-ahead:** the camera shifts a little towards where the turret points, slowly and smoothly, so the player sees more of what they aim at. It stays inside the map limits. Shift distance and speed are tunable.
+6. **First phone test:** FPS on a real phone, as soon as the user wants a build. Until then all numbers are from the PC.
+7. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.
    - **Sound variations**, once all the sounds are in: 3-4 versions of every sound effect that differ in length, bass, pitch and character, so repeated shots, hits and explosions do not sound the same. The game picks one at random and never the same one twice in a row.
-6. **Auto-aim** option in the settings.
-7. **Build cleanup:** remove `SampleScene` and unused assets from the build, add an app icon.
-8. **Full playthrough on a phone:** FPS, balance and bugs.
+8. **Auto-aim** option in the settings.
+9. **Build cleanup:** remove `SampleScene` and unused assets from the build, add an app icon.
+10. **Full playthrough on a phone:** FPS, balance and bugs.
 
 Done: ending screen, ground cover, boulders and scrap heaps, Warlord and Detonator fixes, attributes in the blueprint list, upgrade arrows, light and picture (graphics step 1).
 

@@ -94,6 +94,48 @@ public class PlanetLandscape
     [Tooltip("Rock shapes the bake thins out and buries along the edge")]
     public Mesh[] rocks;
     public LandProp[] scrap;
+    [Header("Enemy entrances (see MapLand.entrances)")]
+    [Tooltip("Cave mouth models: they hold the normal mesh and the _Low one")]
+    public GameObject caveMouth;
+    public GameObject caveMouthBig;
+    public GameObject scrapNest;
+    [Tooltip("The boss's summons land in it")]
+    public GameObject dropPod;
+    [Tooltip("Planetio/Sky material: the sky behind the hangar. Its horizon colour is also the haze. Empty = plain background colour")]
+    public Material sky;
+    [Min(0f), Tooltip("Exponential (squared) fog density in the hangar; 0.01 = a light haze at 40 m, gone by 200 m")]
+    public float haze = 0.01f;
+}
+
+// How a planet looks from orbit (the PLANETS page). PlanetBaker paints its maps from the upper part; after changing
+// that, run Planetio > Bake Planet Maps. The air settings work at once.
+[System.Serializable]
+public class PlanetOrbit
+{
+    [Tooltip("Off = no baked map: the planet is a ball of its ground texture")]
+    public bool hasMap;
+    [Header("Surface (bake again after a change)")]
+    [Tooltip("Another number gives other continents, ranges and storms")]
+    public int seed = 4;
+    [Range(0f, 0.8f), Tooltip("Share of the globe under water (the levels add their own coasts)")]
+    public float seaShare = 0.14f;
+    [Range(0f, 1f)] public float mountains = 0.9f;
+    [Range(0f, 1f)] public float canyons = 0.9f;
+    [Range(0f, 1f)] public float dunes = 0.8f;
+    public Color sand = new Color(0.72f, 0.55f, 0.36f);
+    public Color sandDark = new Color(0.58f, 0.38f, 0.23f);
+    public Color rock = new Color(0.4f, 0.26f, 0.18f);
+    public Color basalt = new Color(0.3f, 0.23f, 0.19f);
+    public Color salt = new Color(0.8f, 0.72f, 0.6f);
+    public Color shallow = new Color(0.13f, 0.34f, 0.36f);
+    public Color deep = new Color(0.025f, 0.13f, 0.26f);
+    [Header("Air (no bake needed)")]
+    public Color atmosphere = new Color(0.93f, 0.68f, 0.48f);
+    public Color dustColor = new Color(0.9f, 0.7f, 0.47f);
+    [Range(0f, 1.5f)] public float dust = 1.1f;
+    [Range(0f, 1.5f)] public float clouds = 0.45f;
+    [Tooltip("Degrees per second the clouds and storms drift over the ground")]
+    public float drift = 0.7f;
 }
 
 // A planet: a list of levels played in order. Winning the last one captures the planet,
@@ -125,6 +167,8 @@ public class PlanetDef : ScriptableObject
 
     [Tooltip("Materials and rocks of the land around the levels (used when baking MapLand assets)")]
     public PlanetLandscape landscape;
+    [Tooltip("The planet as seen on the PLANETS page")]
+    public PlanetOrbit orbit;
 
     [Tooltip("In play order. Level n unlocks when level n-1 is won")]
     public LevelDef[] levels;

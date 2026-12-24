@@ -10,9 +10,9 @@ using UnityEngine.UI;
 // A continuous line with light running along it leads into a completed level, flowing dashes into the current one,
 // none further on.
 // Tap a bullet to select that level. The stage is switched off whole (no rendering, no scripts) when the page is not shown.
-// Look: each planet is a smooth sphere wearing its ground material, ringed by a soft glow of its colour (the atmosphere),
-// in front of a field of stars. Mesh and glow are made in code, and glow and stars draw with the shared additive
-// VfxParticle material: no extra assets.
+// Look: a planet with baked maps (PlanetBaker) is a globe seen from orbit, lit by one sun, with drifting clouds and dust
+// on a second, slightly larger sphere and a thin atmosphere. One without is a sphere wearing its ground material with a
+// glow of its colour. Both in front of a field of stars; mesh, glow and stars are made in code.
 // The zoom state and the selected level live here, so they survive the page being rebuilt (CLAIM, Settings, ...).
 public class PlanetView : MonoBehaviour
 {
@@ -30,6 +30,8 @@ public class PlanetView : MonoBehaviour
     [SerializeField, Tooltip("How many times the ground texture repeats around (x) and pole to pole (y)")] Vector2 surfaceTiling = new Vector2(3f, 1.5f);
     [SerializeField, Range(1.2f, 3f), Tooltip("How far the atmosphere's glow reaches, as a multiple of the planet's size")] float atmosphereScale = 1.8f;
     [SerializeField, Range(0f, 1f)] float atmosphereStrength = 0.9f;
+    [SerializeField, Range(1.05f, 1.8f), Tooltip("The same for a planet with baked maps: its air is thin")] float thinAtmosphereScale = 1.25f;
+    [SerializeField, Tooltip("World direction towards the sun of the baked planets (the camera looks along +Z): from the upper left, in front")] Vector3 sunDirection = new Vector3(-0.38f, 0.42f, -0.82f);
     [SerializeField, Tooltip("Degrees per second a planet turns its front to the camera when zoomed")] float faceSpeed = 180f;
 
     [Header("Stars")]
@@ -41,8 +43,6 @@ public class PlanetView : MonoBehaviour
     [Header("Level markers")]
     [SerializeField, Tooltip("Diameter of a level bullet, in world units")] float bulletSize = 0.55f;
     [SerializeField, Tooltip("Tap radius around a marker, in world units (bigger than the marker so a finger can hit it)")] float touchRadius = 0.5f;
-    [SerializeField, Range(0f, 60f), Tooltip("The route runs from this many degrees left of the planet's middle to as many degrees right")] float routeAngle = 32f;
-    [SerializeField, Range(0f, 40f), Tooltip("Bullets sit this many degrees below and above the middle in turn, so the route zigzags")] float routeZigzag = 14f;
     [SerializeField, Tooltip("Width of the line between two levels, in world units, soft edges included")] float lineWidth = 0.17f;
     [SerializeField] float selectedScale = 1.5f;
     [SerializeField, Tooltip("Speed of the current level's radar pulse (radians per second, one wave per turn)")] float pulseSpeed = 4f;
@@ -65,6 +65,9 @@ public class PlanetView : MonoBehaviour
 
     static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
     static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
+    static readonly int NormalMap = Shader.PropertyToID("_NormalMap");
+    static readonly int SunDir = Shader.PropertyToID("_SunDir");
+    static readonly int Drift = Shader.PropertyToID("_Drift");
     static readonly Color SelectedTone = new Color(0.93f, 0.97f, 1f);
 
     const float MarkerLift = 0.07f, LineLift = 0.06f;   // above the surface, so no layer sinks into the planet
@@ -73,6 +76,11 @@ public class PlanetView : MonoBehaviour
     const float FlowSpeed = 0.9f, DashSpeed = 0.8f;     // repeats per second
     const int LinePoints = 24;                          // enough for a smooth arc between two levels
     const int Meridians = 96, Parallels = 48;           // enough that the planet's outline looks round
+    const float AirHeight = 1.012f;                     // cloud sphere over the globe: below the lines and bullets
+
+    // The route runs from RouteAngle degrees left of the planet's middle to as many degrees right; bullets sit
+    // RouteZigzag degrees below and above the middle in turn. PlanetBaker paints each level's land there.
+    const float RouteAngle = 32f, RouteZigzag = 14f;
 
     // Layers of a bullet, and the order everything see-through is drawn in.
     const float PlateSize = 1.3f, RingSize = 1.55f;     // quads relative to the bullet's diameter (room for shadow and arcs)
@@ -96,7 +104,10 @@ public class PlanetView : MonoBehaviour
     Bullet[][] markers;
     LineRenderer[][] lines;        // lines[p][i] joins level i and i + 1
     LevelState[][] states;
-    Material plateArt, ringArt, checkArt, chevronArt, lockArt, pulseArt, flowLine, dashedLine, airArt;
+    Material plateArt, ringArt, checkArt, chevronArt, lockArt, pulseArt, flowLine, dashedLine, airArt, thinAirArt;
+    Material[] globes, clouds;     // per planet; null without a baked map
+    float[] haloScales;
+    int globeGraphics = -1;        // the graphics level the globes are set up for
     Mesh quad, sphere;
     Renderer pulseRing;            // only one: there is only ever one current level on the focused planet
     int current = -1;              // that level on the focused planet (-1 = all completed)
@@ -213,7 +224,15 @@ public class PlanetView : MonoBehaviour
         stage.transform.position = stagePosition;
 
         BuildArt();
-        if (glow != null) airArt = NewArt(glow, 256, 256, false, AirTexel);
+        if (glow != null)
+        {
+            airArt = NewArt(glow, 256, 256, false, q => AirTexel(q, atmosphereScale, Vector2.zero));
+            if (System.Array.Exists(list, p => p.orbit.hasMap))
+            {
+                Vector2 towardsSun = ((Vector2)sunDirection).normalized;
+                thinAirArt = NewArt(glow, 256, 256, false, q => AirTexel(q, thinAtmosphereScale, towardsSun));
+            }
+        }
         sphere = NewSphereMesh();
         pulseRing = NewQuad("Pulse", stage.transform, pulseArt, PulseOrder);
         pulseRing.enabled = false;
@@ -221,6 +240,7 @@ public class PlanetView : MonoBehaviour
         int n = list.Length;
         roots = new Transform[n]; bodies = new Transform[n]; markerRoots = new Transform[n]; halos = new Transform[n];
         markers = new Bullet[n][]; lines = new LineRenderer[n][]; states = new LevelState[n][]; spin = new float[n];
+        globes = new Material[n]; clouds = new Material[n]; haloScales = new float[n];
         for (int p = 0; p < n; p++)
         {
             roots[p] = new GameObject("Planet" + p).transform;
@@ -228,8 +248,10 @@ public class PlanetView : MonoBehaviour
             roots[p].localPosition = new Vector3((p - (n - 1) * 0.5f) * planetSpacing, 0f, 0f);
 
             // The body is scaled, so the markers are not its children (they would be squashed with it).
-            Material surface = list[p].groundMaterial;
-            if (surface != null)
+            PlanetOrbit orbit = list[p].orbit;
+            globes[p] = NewGlobe(list[p]);
+            Material surface = globes[p] != null ? globes[p] : list[p].groundMaterial;
+            if (surface != null && globes[p] == null)
             {
                 surface = new Material(surface) { mainTextureScale = surfaceTiling };
                 owned.Add(surface);
@@ -237,14 +259,17 @@ public class PlanetView : MonoBehaviour
             Renderer body = NewSphere("Body", roots[p], surface != null ? surface : mat, surface != null ? Color.white : list[p].color);
             body.transform.localScale = Vector3.one * (planetRadius * 2f);
             bodies[p] = body.transform;
+            if (globes[p] != null) clouds[p] = NewClouds(list[p], body.transform);
 
             // The atmosphere: a see-through quad in front of the planet, placed against the camera every frame (PlaceHalos).
-            if (airArt != null)
+            Material halo = globes[p] != null ? thinAirArt : airArt;
+            haloScales[p] = globes[p] != null ? thinAtmosphereScale : atmosphereScale;
+            if (halo != null)
             {
-                Renderer halo = NewQuad("Atmosphere" + p, stage.transform, airArt, 0);   // under the lines and bullets
-                Color c = list[p].color;
-                Tint(halo, new Color(c.r, c.g, c.b, atmosphereStrength));
-                halos[p] = halo.transform;
+                Renderer ring = NewQuad("Atmosphere" + p, stage.transform, halo, 0);   // under the lines and bullets
+                Color c = globes[p] != null ? orbit.atmosphere : list[p].color;
+                Tint(ring, new Color(c.r, c.g, c.b, atmosphereStrength * (globes[p] != null ? 0.55f : 1f)));
+                halos[p] = ring.transform;
             }
 
             markerRoots[p] = new GameObject("Markers").transform;
@@ -273,6 +298,55 @@ public class PlanetView : MonoBehaviour
         cam.farClipPlane = 100f;
         cam.enabled = false;                              // until the view rect is known
         return true;
+    }
+
+    // The baked look of a planet: null when it has none (then it wears its ground material).
+    Material NewGlobe(PlanetDef planet)
+    {
+        if (!planet.orbit.hasMap) return null;
+        var map = Resources.Load<Texture2D>("Planets/" + planet.id + "_Surface");
+        var source = Resources.Load<Material>("PlanetSurface");   // keeps the shader in the build
+        if (map == null || source == null) return null;
+        var mat = new Material(source);
+        mat.SetTexture(BaseMap, map);
+        mat.SetTexture(NormalMap, Resources.Load<Texture2D>("Planets/" + planet.id + "_Normal"));
+        mat.SetVector(SunDir, sunDirection.normalized);
+        mat.SetColor("_Air", planet.orbit.atmosphere);
+        owned.Add(mat);
+        globeGraphics = -1;
+        return mat;
+    }
+
+    // Clouds and dust: one see-through sphere, a child of the globe so it turns with it.
+    Material NewClouds(PlanetDef planet, Transform globe)
+    {
+        var map = Resources.Load<Texture2D>("Planets/" + planet.id + "_Air");
+        var source = Resources.Load<Material>("PlanetClouds");
+        if (map == null || source == null) return null;
+        var mat = new Material(source);
+        mat.SetTexture(BaseMap, map);
+        mat.SetVector(SunDir, sunDirection.normalized);
+        mat.SetColor("_DustColor", planet.orbit.dustColor);
+        mat.SetFloat("_DustAmount", planet.orbit.dust);
+        mat.SetFloat("_CloudAmount", planet.orbit.clouds);
+        owned.Add(mat);
+        MeshRenderer r = NewQuad("Clouds", globe, mat, 0);
+        r.GetComponent<MeshFilter>().sharedMesh = sphere;
+        r.transform.localScale = Vector3.one * AirHeight;
+        return mat;
+    }
+
+    // LOW leaves out the relief. Followed live, the setting can change while the page is open.
+    void ApplyGlobeGraphics()
+    {
+        if (globeGraphics == PerformanceSettings.CurrentGraphics) return;
+        globeGraphics = PerformanceSettings.CurrentGraphics;
+        foreach (Material m in globes)
+        {
+            if (m == null) continue;
+            if (globeGraphics > 0) m.EnableKeyword("_NORMALMAP");
+            else m.DisableKeyword("_NORMALMAP");
+        }
     }
 
     // One mesh of small camera-facing quads, built once with a fixed seed (the same sky every time): one draw call.
@@ -391,10 +465,10 @@ public class PlanetView : MonoBehaviour
 
     // Level i of n on the front of the planet (the side that faces -Z, towards the camera): a zigzag from left to right,
     // so the lines between levels never cross and the same level always gets the same spot.
-    Vector3 MarkerDirection(int i, int n)
+    public static Vector3 MarkerDirection(int i, int n)
     {
-        float yaw = n > 1 ? Mathf.Lerp(-routeAngle, routeAngle, i / (float)(n - 1)) * Mathf.Deg2Rad : 0f;
-        float pitch = n > 1 ? (i % 2 == 0 ? -routeZigzag : routeZigzag) * Mathf.Deg2Rad : 0f;
+        float yaw = n > 1 ? Mathf.Lerp(-RouteAngle, RouteAngle, i / (float)(n - 1)) * Mathf.Deg2Rad : 0f;
+        float pitch = n > 1 ? (i % 2 == 0 ? -RouteZigzag : RouteZigzag) * Mathf.Deg2Rad : 0f;
         return new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), -Mathf.Cos(yaw) * Mathf.Cos(pitch));
     }
 
@@ -610,21 +684,26 @@ public class PlanetView : MonoBehaviour
     // The atmosphere seen from outside: clear over most of the planet, thickening towards its edge, brightest right on
     // the edge, then a thin bright layer and a wide faint glow that reaches exactly zero inside the quad. The brightness
     // is stored gamma-encoded in the colour, which keeps the faint tail free of visible steps.
-    Color AirTexel(Vector2 q)
+    // With a sun direction it is the thin air of a baked planet: a tight layer, bright towards the sun, faint away
+    // from it (the globe's own shader tints its rim, so little lies over the disc).
+    static Color AirTexel(Vector2 q, float scale, Vector2 towardsSun)
     {
-        float r = q.magnitude / 128f * atmosphereScale;   // in planet radii, as seen: 1 = the planet's edge
-        float end = atmosphereScale * 0.97f, a = 0f;
+        float r = q.magnitude / 128f * scale;   // in planet radii, as seen: 1 = the planet's edge
+        bool thin = towardsSun != Vector2.zero;
+        float end = scale * 0.97f, a = 0f;
         if (r <= 1f)
         {
-            float t = Mathf.Clamp01((r - 0.78f) / 0.22f);
+            float t = Mathf.Clamp01((r - (thin ? 0.9f : 0.78f)) / (thin ? 0.1f : 0.22f));
             a = t * t * t;
         }
         else if (r < end)
         {
             float fade = (end - r) / (end - 1f);
-            a = (0.55f * Mathf.Exp((1f - r) / 0.045f) + 0.45f * Mathf.Exp((1f - r) / 0.22f)) * fade * fade;
+            a = thin ? (0.7f * Mathf.Exp((1f - r) / 0.022f) + 0.3f * Mathf.Exp((1f - r) / 0.08f)) * fade * fade
+                     : (0.55f * Mathf.Exp((1f - r) / 0.045f) + 0.45f * Mathf.Exp((1f - r) / 0.22f)) * fade * fade;
         }
-        float v = Mathf.Pow(a * 0.7f, 1f / 2.2f);
+        if (thin) a *= Mathf.Lerp(0.12f, 1.1f, Mathf.SmoothStep(0f, 1f, Vector2.Dot(q.normalized, towardsSun) * 0.62f + 0.5f));
+        float v = Mathf.Pow(Mathf.Clamp01(a * 0.7f), 1f / 2.2f);
         return new Color(v, v, v, 1f);
     }
 
@@ -698,7 +777,9 @@ public class PlanetView : MonoBehaviour
             spin[p] = p == Focus ? Mathf.MoveTowardsAngle(Mathf.Repeat(spin[p], 360f), faceAngle, faceSpeed * dt)
                                  : spin[p] + spinSpeed * dt;
             roots[p].localRotation = Quaternion.Euler(0f, spin[p], 0f);
+            if (clouds[p] != null) clouds[p].SetFloat(Drift, Mathf.Repeat(Time.unscaledTime * planets[p].orbit.drift / 360f, 1f));
         }
+        ApplyGlobeGraphics();
 
         if (Focus >= 0)
         {
@@ -737,7 +818,7 @@ public class PlanetView : MonoBehaviour
             float distance = to.magnitude, front = distance - planetRadius;
             float outline = front * planetRadius / Mathf.Sqrt(distance * distance - planetRadius * planetRadius);   // its radius there
             halos[p].SetPositionAndRotation(eye + to * (front / distance), Quaternion.LookRotation(to));
-            halos[p].localScale = Vector3.one * (2f * outline * atmosphereScale);
+            halos[p].localScale = Vector3.one * (2f * outline * haloScales[p]);
         }
     }
 

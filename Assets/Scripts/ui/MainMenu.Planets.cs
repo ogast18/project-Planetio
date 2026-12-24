@@ -60,7 +60,7 @@ public partial class MainMenu
         }
 
         int sel = planetView.SelectedLevel;
-        if (sel < 0 || sel >= planet.levels.Length) planetView.SelectedLevel = sel = DefaultLevel();
+        if (sel < 0 || sel >= planet.levels.Length) planetView.SelectedLevel = sel = Campaign.CurrentLevel(planet);
         LevelDef level = planet.levels[sel];
         bool unlocked = Campaign.IsUnlocked(planet, sel);
         bool done = Inventory.IsCompleted(level);
@@ -103,14 +103,6 @@ public partial class MainMenu
         Button attack = UIKit.NewButton(info, "ATTACK", UIKit.Red, -1f, 100f, 52);
         attack.interactable = unlocked;
         attack.onClick.AddListener(() => OpenLoadoutPicker(Inventory.SelectedLoadout));
-    }
-
-    // The first level that is open and not won yet, else the last one.
-    int DefaultLevel()
-    {
-        for (int i = 0; i < planet.levels.Length; i++)
-            if (Campaign.IsUnlocked(planet, i) && !Inventory.IsCompleted(planet.levels[i])) return i;
-        return planet.levels.Length - 1;
     }
 
     // ---- Loadout picker ----------------------------------------------------------

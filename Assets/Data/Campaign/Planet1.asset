@@ -185,6 +185,31 @@ MonoBehaviour:
       - {fileID: 2100000, guid: 69c93b5725eeee74294f9a276264125d, type: 2}
       scale: {x: 2.2, y: 3.2}
       sink: 0.12
+    caveMouth: {fileID: 919132149155446097, guid: b4b47e66202d9bb4b8cfe47f3bcc68ad, type: 3}
+    caveMouthBig: {fileID: 919132149155446097, guid: d4e20f7594b145c45b1644cff56ca7c5, type: 3}
+    scrapNest: {fileID: 919132149155446097, guid: 33e3c8ff29d768f458f49ebf41e5dcee, type: 3}
+    dropPod: {fileID: 919132149155446097, guid: 4984a0faa347db3419d97cd8e92f66af, type: 3}
+    sky: {fileID: 2100000, guid: be346d25d09dffb4b938a02aa43d8eab, type: 2}
+    haze: 0.0095
+  orbit:
+    hasMap: 1
+    seed: 4
+    seaShare: 0.14
+    mountains: 0.9
+    canyons: 0.9
+    dunes: 0.8
+    sand: {r: 0.72, g: 0.55, b: 0.36, a: 1}
+    sandDark: {r: 0.58, g: 0.38, b: 0.23, a: 1}
+    rock: {r: 0.4, g: 0.26, b: 0.18, a: 1}
+    basalt: {r: 0.3, g: 0.23, b: 0.19, a: 1}
+    salt: {r: 0.8, g: 0.72, b: 0.6, a: 1}
+    shallow: {r: 0.13, g: 0.34, b: 0.36, a: 1}
+    deep: {r: 0.025, g: 0.13, b: 0.26, a: 1}
+    atmosphere: {r: 0.93, g: 0.68, b: 0.48, a: 1}
+    dustColor: {r: 0.9, g: 0.7, b: 0.47, a: 1}
+    dust: 1.1
+    clouds: 0.45
+    drift: 0.7
   levels:
   - {fileID: 11400000, guid: a944b265046179249a40d6f861159fc9, type: 2}
   - {fileID: 11400000, guid: 8829a752d261ddb448a2e4c2a2ab6bec, type: 2}

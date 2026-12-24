@@ -40,6 +40,8 @@ public class EnemySpawner : MonoBehaviour
     readonly List<Health> spawned = new List<Health>();
     float timer;
     int spawnedTotal;
+    Entrance cave, nest;                    // this spawner's ways in (null = in the open around it)
+    bool entrancesFound;
 
     // Wave state
     bool waveRunning;
@@ -166,9 +168,11 @@ public class EnemySpawner : MonoBehaviour
     // their velocity every step) and neither can move.
     // Call it before GameObjectPool.Get: the new unit is still off then, so it is not in Health.All and cannot count
     // against itself.
-    public static Vector3 ClearSpawn(Vector3 pos, GameObject prefab)
+    public static Vector3 ClearSpawn(Vector3 pos, GameObject prefab) =>
+        ClearSpawn(pos, prefab.TryGetComponent(out Health ph) ? ph.radius : 0.6f);
+
+    public static Vector3 ClearSpawn(Vector3 pos, float own)
     {
-        float own = prefab.TryGetComponent(out Health ph) ? ph.radius : 0.6f;
         Vector3 candidate = pos;
         Vector3 fallback = pos;
         bool haveFallback = false;
@@ -188,6 +192,23 @@ public class EnemySpawner : MonoBehaviour
             candidate = new Vector3(pos.x + r.x, pos.y, pos.z + r.y);
         }
         return fallback;
+    }
+
+    // For an enemy about to step out of its entrance: inside the map and not on top of anyone who is already out.
+    public static bool IsClear(Vector3 pos, float own)
+    {
+        if (map == null) map = FindFirstObjectByType<MapBuilder>();
+        if (map != null && !map.Contains(pos, own)) return false;
+
+        for (int i = 0; i < Health.All.Count; i++)
+        {
+            Health h = Health.All[i];
+            if (h.team == Team.Neutral || !h.IsAlive || h.untouchable) continue;
+
+            float x = pos.x - h.transform.position.x, z = pos.z - h.transform.position.z, clear = h.radius + own;
+            if (x * x + z * z < clear * clear) return false;
+        }
+        return true;
     }
 
     // False if it was still overlapping something after the last pass.
@@ -238,16 +259,30 @@ public class EnemySpawner : MonoBehaviour
         GameObject prefab = PickPrefab();
         if (prefab == null) return;
 
-        Transform p = (spawnPoints != null && spawnPoints.Length > 0)
-            ? spawnPoints[Random.Range(0, spawnPoints.Length)]
-            : transform;
+        if (!entrancesFound)
+        {
+            entrancesFound = true;
+            cave = Entrance.For(this, false);
+            nest = Entrance.For(this, true);
+        }
+        // Machines that blow up burst out of the scrap, everything else walks out of the cave.
+        bool kamikaze = prefab.TryGetComponent(out EnemyController kind) && kind.stats != null
+                        && kind.stats.attackType == EnemyStats.AttackType.Kamikaze;
+        Entrance entrance = kamikaze && nest != null ? nest : cave != null ? cave : nest;
 
-        Vector2 offset = Random.insideUnitCircle * spawnRadius;
-        Vector3 pos = new Vector3(p.position.x + offset.x,
-                                  prefab.transform.position.y,   // keep the height saved in the prefab
-                                  p.position.z + offset.y);
+        float y = prefab.transform.position.y;   // keep the height saved in the prefab
+        Vector3 pos;
+        if (entrance != null) pos = entrance.StartPoint(y);
+        else
+        {
+            Transform p = (spawnPoints != null && spawnPoints.Length > 0)
+                ? spawnPoints[Random.Range(0, spawnPoints.Length)]
+                : transform;
+            Vector2 offset = Random.insideUnitCircle * spawnRadius;
+            pos = ClearSpawn(new Vector3(p.position.x + offset.x, y, p.position.z + offset.y), prefab);
+        }
 
-        GameObject enemy = GameObjectPool.Get(prefab, ClearSpawn(pos, prefab), Quaternion.identity);
+        GameObject enemy = GameObjectPool.Get(prefab, pos, Quaternion.identity);
 
         // Later waves are stronger.
         if (waveControlled)
@@ -266,6 +301,7 @@ public class EnemySpawner : MonoBehaviour
         {
             Debug.LogError("Enemy prefab '" + prefab.name + "' has no Health component, so it can never be defeated.", prefab);
         }
+        if (entrance != null) Emerger.For(enemy).Walk(entrance, false);   // after the scaling: it decides the speed
         spawnedTotal++;
     }
 }

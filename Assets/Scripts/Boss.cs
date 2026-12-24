@@ -143,7 +143,7 @@ public class Boss : MonoBehaviour
 
     void Update()
     {
-        if (health == null || !health.IsAlive) return;
+        if (health == null || !health.IsAlive || health.untouchable) return;   // still walking out of its cave
 
         float dt = Time.deltaTime;
 
@@ -262,7 +262,10 @@ public class Boss : MonoBehaviour
             float a = start + n * Mathf.PI * 2f / summonCount;
             Vector3 pos = new Vector3(transform.position.x + Mathf.Cos(a) * summonRadius, prefab.transform.position.y,
                                       transform.position.z + Mathf.Sin(a) * summonRadius);
-            GameObject go = GameObjectPool.Get(prefab, EnemySpawner.ClearSpawn(pos, prefab), Quaternion.identity);
+            // With entrances in the level they land in drop pods, and are untouchable until they step out.
+            bool pods = DropPod.Ready;
+            GameObject go = GameObjectPool.Get(prefab, pods ? EnemySpawner.ClearSpawn(pos, DropPod.Radius) : EnemySpawner.ClearSpawn(pos, prefab),
+                                               Quaternion.identity);
 
             if (go.TryGetComponent(out EnemyController ec)) ec.SetScaling(controller.healthMultiplier * summonHealthFactor, controller.damageMultiplier);
 
@@ -271,6 +274,7 @@ public class Boss : MonoBehaviour
                 h.Died += OnSummonDied;
                 summons.Add(h);
             }
+            if (pods) DropPod.Launch(go, transform.position);
         }
     }
 
@@ -300,6 +304,12 @@ public class Boss : MonoBehaviour
         UIKit.Anchor(rt, 0.25f, 1f, 0.75f, 1f);
         rt.offsetMin = new Vector2(0f, -to);
         rt.offsetMax = new Vector2(0f, -from);
+    }
+
+    // Hidden while the boss is still deep in its cave.
+    public void ShowBar(bool show)
+    {
+        if (barRoot != null) barRoot.gameObject.SetActive(show);
     }
 
     void OnDamaged(float amount) { UpdateBar(); }

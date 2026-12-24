@@ -1354,7 +1354,6 @@ MonoBehaviour:
   gridSpacing: 4
   borderThickness: 1.5
   wallHeight: 1.5
-  land: {fileID: 11400000, guid: 8bb90a43830af2a4abc8439cb7d95301, type: 2}
   groundColor: {r: 0.16, g: 0.18, b: 0.22, a: 1}
   gridColor: {r: 1, g: 1, b: 1, a: 0.07}
   borderColor: {r: 0.85, g: 0.35, b: 0.25, a: 1}

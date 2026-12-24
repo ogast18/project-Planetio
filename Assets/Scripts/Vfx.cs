@@ -8,7 +8,7 @@ using UnityEngine;
 // Particle counts are kept very low on purpose (low-end phones).
 public static class Vfx
 {
-    public enum Kind { Explosion, Death, HitSpark, MuzzleFlash, BossSlamRing, Fireball, Smoke, Debris, LaserSplash, Burn, BarrelSmoke }
+    public enum Kind { Explosion, Death, HitSpark, MuzzleFlash, BossSlamRing, Fireball, Smoke, Debris, LaserSplash, Burn, BarrelSmoke, Dust, DustRing, RoofDust }
 
     struct Recipe
     {
@@ -24,7 +24,7 @@ public static class Vfx
         public Color fadeTo;                      // colour tint at the end of life (alpha 0 = none)
     }
 
-    // Same order as Kind. For Explosion, Death, BossSlamRing, Fireball, Smoke, Debris and Burn the scale is a radius in metres; for the others use 1.
+    // Same order as Kind. For Explosion, Death, BossSlamRing, Fireball, Smoke, Debris, Burn and the dusts the scale is a radius in metres; for the others use 1.
     static readonly Recipe[] Recipes =
     {
         new Recipe { count = 24, life = 0.5f,  size = 0.7f, speed = 2.5f, radius = 0.1f,  color = new Color(1f, 0.55f, 0.1f) },
@@ -40,6 +40,10 @@ public static class Vfx
         new Recipe { life = 0.6f, size = 2.6f, speed = 0.3f, radius = 1f,   color = new Color(1f, 0.5f, 0.1f), loop = true, rate = 22f, gravity = -0.8f, growEnd = 0.3f, fadeTo = new Color(1f, 0.3f, 0.3f, 1f) },
         // Many faint puffs on top of each other, so they read as one plume from a hot barrel.
         new Recipe { life = 1.4f, size = 0.6f, speed = 0.2f, radius = 0.04f, color = new Color(0.85f, 0.85f, 0.85f, 0.4f), smoke = true, loop = true, rate = 28f, gravity = -0.12f, growEnd = 2f },
+        // Sand kicked up at the entrances: a low puff, a ring running outwards and grit falling off a cave roof.
+        new Recipe { count = 8,  life = 0.9f,  size = 1.1f, speed = 0.9f, radius = 0.5f,  color = new Color(0.66f, 0.52f, 0.36f, 0.5f), smoke = true, growEnd = 1.5f },
+        new Recipe { count = 22, life = 0.8f,  size = 0.9f, speed = 3f,   radius = 0.5f,  color = new Color(0.66f, 0.52f, 0.36f, 0.6f), smoke = true, flat = true, growEnd = 1.6f },
+        new Recipe { count = 14, life = 0.8f,  size = 0.35f, speed = 0.1f, radius = 0.9f, color = new Color(0.55f, 0.43f, 0.3f, 0.75f), smoke = true, gravity = 0.55f },
     };
 
     static Transform root;
@@ -85,6 +89,15 @@ public static class Vfx
         Play(Kind.Fireball, position, radius);
         Play(Kind.Smoke, position, radius);
         if (radius >= 0.6f) Play(Kind.Debris, position, radius);
+    }
+
+    // Makes some ready ahead of time, so the first play does not allocate.
+    public static void Prewarm(Kind kind, int count)
+    {
+        if (!Ready()) return;
+        var made = new ParticleSystem[count];
+        for (int i = 0; i < count; i++) made[i] = Take((int)kind, Recipes[(int)kind].color, 1f);
+        foreach (ParticleSystem ps in made) free[(int)kind].Push(ps);
     }
 
     // A looping effect that follows a transform (flames on a burning enemy). Give the result back with StopLoop.

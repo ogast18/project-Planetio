@@ -93,7 +93,7 @@ public class BaseDefenseTurret : MonoBehaviour
         float bestDist = s.range;
         foreach (Health h in Health.All)
         {
-            if (h.team != Team.Enemy || !h.IsAlive) continue;
+            if (h.team != Team.Enemy || !h.IsAlive || h.untouchable) continue;
             float d = FlatDistance(h.transform.position);
             if (d > bestDist) continue;
             bestDist = d;

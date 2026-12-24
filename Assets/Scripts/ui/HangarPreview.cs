@@ -3,8 +3,9 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
-// The live 3D part of the HANGAR page: a small stage with the level's ground, the real player vehicle and the real
-// player base, filmed by its own camera that fills a rectangle of the menu UI.
+// The live 3D part of the HANGAR page: the land of the level the player is at (the same ground, mountains, sea and
+// light as in the battle), with the real player vehicle and the real player base on the level's hangar spot, filmed by
+// its own camera that fills a rectangle of the menu UI.
 // Put it on the same object as MainMenu and drag in the three assets below. The stage is built the first time it is
 // shown and switched off whole (no rendering, no scripts) whenever the hangar's 3D pages are not on screen.
 //   Hull page:   the vehicle drives a slow circle, the camera follows it.
@@ -19,13 +20,13 @@ public class HangarPreview : MonoBehaviour
     [SerializeField, Tooltip("The same material the game's MapBuilder uses (MapBase)")] Material groundMaterial;
 
     [Header("Stage")]
-    [SerializeField, Tooltip("Far from the menu camera, and from the future planets 3D")] Vector3 stagePosition = new Vector3(500f, 0f, 0f);
-    [SerializeField] Vector2 groundSize = new Vector2(40f, 40f);
-    [SerializeField] Color backgroundColor = new Color(0.08f, 0.1f, 0.14f);
+    [SerializeField, Tooltip("Ground cover is scattered only this far around the models (metres, both directions)")] Vector2 coverArea = new Vector2(36f, 36f);
+    [SerializeField, Tooltip("Tallest ground cover here, in metres: the camera can go down among it")] float coverHeight = 0.28f;
+    [SerializeField, Tooltip("Behind the view when the planet has no sky material")] Color backgroundColor = new Color(0.08f, 0.1f, 0.14f);
 
     [Header("Camera")]
     [SerializeField, Range(20f, 80f)] float fieldOfView = 40f;
-    [SerializeField, Range(5f, 45f), Tooltip("Degrees the camera looks down. Low = cinematic")] float pitch = 20f;
+    [SerializeField, Range(5f, 45f), Tooltip("Degrees the camera looks down. Low = cinematic")] float pitch = 14f;
     [SerializeField, Tooltip("Degrees per second the model seems to turn clockwise (seen from above)")] float rotationSpeed = 12f;
     [SerializeField, Tooltip("Where the orbit starts (180 = looking at the front of the model)")] float startYaw = 150f;
     [SerializeField, Tooltip("Height of the point the camera looks at")] float lookHeight = 0.5f;
@@ -54,6 +55,12 @@ public class HangarPreview : MonoBehaviour
     Mode mode;
 
     GameObject stage;
+    GameObject land;           // ground, land, light and ground cover of landLevel
+    LevelDef landLevel;
+    GroundCover cover;         // cleared under the base once it has been scattered
+    Mesh farMesh;              // the plain or sea beyond the baked land
+    Vector3 spot;              // the level's hangar spot, on the ground
+    float heading;             // camera and model yaw are counted from it
     Transform camTransform;
     Camera cam;
     VehicleController vehicle;
@@ -120,7 +127,7 @@ public class HangarPreview : MonoBehaviour
             if (still)
             {
                 auto = 0f;
-                yawTarget = orbitYaw + Mathf.DeltaAngle(orbitYaw, slotsYaw);   // the short way round
+                yawTarget = orbitYaw + Mathf.DeltaAngle(orbitYaw, heading + slotsYaw);   // the short way round
                 pitchTarget = slotsPitch;
             }
         }
@@ -156,7 +163,7 @@ public class HangarPreview : MonoBehaviour
         dragging = false;
         still = false;
         viewArea = null;
-        if (stage != null) stage.SetActive(false);
+        if (stage != null) stage.SetActive(false);   // also puts the menu's light back (PlanetLighting)
     }
 
     // ---- Stage -----------------------------------------------------------------------
@@ -173,19 +180,11 @@ public class HangarPreview : MonoBehaviour
         }
 
         // Everything is made under an inactive parent, so nothing wakes up (Awake, Start, health bars) until it is set up.
+        // It stays at the world's origin: the land's textures are mapped from world positions, as in the battle.
         stage = new GameObject("HangarStage");
         stage.SetActive(false);
-        stage.transform.position = stagePosition;
-
-        var ground = new GameObject("Ground");
-        ground.transform.SetParent(stage.transform, false);
-        var map = ground.AddComponent<MapBuilder>();
-        map.size = groundSize;
-        map.baseMaterial = groundMaterial;
-        map.scenery = false;   // the stage stays bare, so the models read clearly
 
         GameObject v = Instantiate(vehiclePrefab, stage.transform);
-        Place(v.transform);
         NoWorldUI(v.GetComponent<Health>());
         vehicle = v.GetComponent<VehicleController>();
         vehicle.externalInput = true;   // no stick or WASD for the preview
@@ -194,7 +193,6 @@ public class HangarPreview : MonoBehaviour
         weapon = turret.GetComponent<TurretWeapon>();
 
         GameObject b = Instantiate(basePrefab, stage.transform);
-        Place(b.transform);
         NoWorldUI(b.GetComponent<Health>());
         playerBase = b.GetComponent<PlayerBase>();
 
@@ -203,21 +201,126 @@ public class HangarPreview : MonoBehaviour
         camTransform = camGo.transform;
         cam = camGo.AddComponent<Camera>();
         cam.depth = 10f;                                  // above the menu camera, which keeps clearing the whole screen
-        cam.clearFlags = CameraClearFlags.SolidColor;     // URP draws a camera with a viewport rect into its own texture first, so this clears only that rect
+        cam.clearFlags = CameraClearFlags.SolidColor;     // the sky once the land is built. URP draws a camera with a viewport rect into its own texture first, so this clears only that rect
         cam.backgroundColor = backgroundColor;
         cam.fieldOfView = fieldOfView;
         cam.nearClipPlane = 0.3f;
-        cam.farClipPlane = 120f;
+        cam.farClipPlane = FarReach * 1.5f;
         cam.enabled = false;                              // until the view rect is known
         return true;
     }
 
-    // Centre of the stage, keeping the prefab's own height.
-    static void Place(Transform t)
+    // The hangar spot of the level, keeping the prefab's own height.
+    void Place(Transform t)
     {
-        Vector3 p = t.localPosition;
-        t.localPosition = new Vector3(0f, p.y, 0f);
-        t.localRotation = Quaternion.identity;
+        t.SetPositionAndRotation(new Vector3(spot.x, t.position.y, spot.z), Quaternion.Euler(0f, heading, 0f));
+    }
+
+    // ---- Land of the current level ------------------------------------------------------
+
+    const float FarReach = 400f;   // how far the plain or sea beyond the baked land goes; the haze hides its end
+
+    // The land follows the player's progress: rebuilt only when the current level has changed. True if it was.
+    bool UpdateLand()
+    {
+        PlanetDef planet = Campaign.CurrentPlanet();
+        LevelDef level = planet != null && planet.levels != null && planet.levels.Length > 0 ? planet.levels[Campaign.CurrentLevel(planet)] : null;
+        if (land != null && level == landLevel) return false;
+
+        bool replaced = land != null;
+        if (replaced)
+        {
+            land.SetActive(false);
+            Destroy(land);
+            if (farMesh != null) Destroy(farMesh);
+        }
+        landLevel = level;
+        MapLand data = level != null ? level.LoadLand() : null;
+        if (data != null) planet = data.planet;
+        spot = data != null ? new Vector3(data.hangarSpot.x, 0f, data.hangarSpot.y) : Vector3.zero;
+        heading = data != null ? data.hangarHeading : 0f;
+
+        land = new GameObject("Land");
+        land.SetActive(false);
+        land.transform.SetParent(stage.transform, false);
+        var map = land.AddComponent<MapBuilder>();
+        map.land = data;
+        map.baseMaterial = groundMaterial;
+        map.scenery = false;   // no obstacles: only the light and a little cover, added here
+
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        if (planet != null)
+        {
+            PlanetLandscape look = planet.landscape;
+            if (planet.lighting.sunIntensity > 0f)
+                land.AddComponent<PlanetLighting>().Init(planet.lighting, cam, data != null ? look.sky : null, look.haze);
+            if (data != null && look.sky != null) cam.clearFlags = CameraClearFlags.Skybox;
+            if (planet.groundCover != null && planet.groundCover.Length > 0)
+            {
+                cover = land.AddComponent<GroundCover>();
+                cover.Init(planet.groundCover, coverArea, spot, coverHeight);
+            }
+            if (data != null) BuildFarGround(data);
+        }
+        land.SetActive(true);
+
+        Place(vehicle.transform);
+        Place(playerBase.transform);
+        if (replaced) Resources.UnloadUnusedAssets();   // the old level's meshes
+        return true;
+    }
+
+    // The baked land ends a few tens of metres out, which the low camera can see past. A frame of flat quads carries the
+    // plain (or the sea, on a coastal level) on to the horizon, with the land's own material, so the haze takes both.
+    void BuildFarGround(MapLand data)
+    {
+        if (data.high == null || data.high.Length == 0) return;
+        Bounds b = data.high[0].bounds;
+        for (int i = 1; i < data.high.Length; i++) b.Encapsulate(data.high[i].bounds);
+
+        bool sea = data.water != null;
+        float y = sea ? data.seaLevel : -0.7f;
+        // The inner edge tucks a little under the land, so no crack shows; the sea's meets the water mesh exactly.
+        float tuck = sea ? 0f : 1f;
+        float x0 = b.min.x + tuck, x1 = b.max.x - tuck, z0 = b.min.z + tuck, z1 = b.max.z - tuck;
+        var verts = new[]
+        {
+            new Vector3(x0, y, z0), new Vector3(x0, y, z1), new Vector3(x1, y, z1), new Vector3(x1, y, z0),
+            new Vector3(-FarReach, y, -FarReach), new Vector3(-FarReach, y, FarReach), new Vector3(FarReach, y, FarReach), new Vector3(FarReach, y, -FarReach),
+        };
+        // Vertex colour as in the baked meshes. Ground: no rock, full light. Water: deep, no foam.
+        Color32 c = sea ? new Color32(255, 0, 0, 255) : new Color32(0, 255, 128, 255);
+        var normals = new Vector3[8];
+        var colors = new Color32[8];
+        for (int i = 0; i < 8; i++) { normals[i] = Vector3.up; colors[i] = c; }
+        var tris = new int[24];
+        for (int side = 0; side < 4; side++)
+        {
+            int a = side, n = (side + 1) % 4, t = side * 6;
+            tris[t] = a + 4; tris[t + 1] = n + 4; tris[t + 2] = n;
+            tris[t + 3] = a + 4; tris[t + 4] = n; tris[t + 5] = a;
+        }
+        farMesh = new Mesh { name = "FarGround", vertices = verts, normals = normals, colors32 = colors, triangles = tris };
+
+        var go = new GameObject("FarGround", typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(land.transform, false);
+        go.GetComponent<MeshFilter>().sharedMesh = farMesh;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = sea ? data.planet.landscape.water : data.planet.landscape.land;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    // Ground cover would poke through the base's floor. Runs once, after GroundCover.Start has placed everything.
+    void ClearUnderBase()
+    {
+        if (cover == null || playerBase.Model == null) return;
+        foreach (Renderer r in playerBase.Model.GetComponentsInChildren<Renderer>()) cover.Clear(r.bounds);
+        cover = null;
+    }
+
+    void OnDestroy()
+    {
+        if (farMesh != null) Destroy(farMesh);
     }
 
     // No health bar, no floating numbers: the world UI would draw over the menu.
@@ -231,6 +334,7 @@ public class HangarPreview : MonoBehaviour
     bool Enter(Mode newMode)
     {
         if (!Build()) return false;
+        if (UpdateLand()) mode = Mode.None;   // everything moves to the new spot
         if (newMode == mode) return true;
 
         mode = newMode;
@@ -239,7 +343,7 @@ public class HangarPreview : MonoBehaviour
         playerBase.gameObject.SetActive(mode == Mode.Base);
         if (mode != Mode.Base) ResetVehicle();
 
-        orbitYaw = yawTarget = mode == Mode.Hull ? 0f : startYaw;
+        orbitYaw = yawTarget = heading + (mode == Mode.Hull ? 0f : startYaw);
         yawVelocity = 0f;
         pitchNow = pitchTarget = pitch;
         pitchVelocity = 0f;
@@ -254,11 +358,12 @@ public class HangarPreview : MonoBehaviour
     // Back to a standstill. On the hull page it starts on the left of its circle, so the circle is centred on the stage.
     void ResetVehicle()
     {
-        Vector3 p = stage.transform.position;
+        Vector3 p = spot;
         p.y = vehicle.transform.position.y;
         if (mode == Mode.Hull)
         {
-            driveAngle = vehicle.transform.eulerAngles.y;
+            vehicle.transform.rotation = vehicleBody.rotation = Quaternion.Euler(0f, heading, 0f);
+            driveAngle = heading;
             float a = driveAngle * Mathf.Deg2Rad;
             p -= new Vector3(Mathf.Cos(a), 0f, -Mathf.Sin(a)) * driveRadius;   // the right-hand side of its heading is the circle's centre
         }
@@ -284,6 +389,7 @@ public class HangarPreview : MonoBehaviour
 
         float dt = Time.deltaTime;
         ReadDrag(dt);
+        if (mode == Mode.Base) ClearUnderBase();
         if (mode == Mode.Hull) Drive(dt);
         else if (mode == Mode.Turret) vehicle.MoveInput = Vector2.zero;
         MoveCamera(dt);
@@ -377,8 +483,8 @@ public class HangarPreview : MonoBehaviour
             Vector3 goal = vehicle.transform.position + Vector3.up * lookHeight;
             if (snapCamera) { focus = goal; focusVelocity = Vector3.zero; }
             else focus = Vector3.SmoothDamp(focus, goal, ref focusVelocity, followSmoothTime);
-            // Looks along +Z like the game camera (yaw 0), so the grid shows the motion. A drag turns it; it eases back once the animation resumes.
-            yawTarget = Mathf.MoveTowardsAngle(yawTarget, 0f, 90f * auto * dt);
+            // Looks along the spot's heading, towards its view. A drag turns it; it eases back once the animation resumes.
+            yawTarget = Mathf.MoveTowardsAngle(yawTarget, heading, 90f * auto * dt);
             orbitYaw = snapCamera ? yawTarget : Mathf.SmoothDampAngle(orbitYaw, yawTarget, ref yawVelocity, dragSmoothTime);
             distance = followDistance;
         }
@@ -388,13 +494,13 @@ public class HangarPreview : MonoBehaviour
             // appear to turn CLOCKWISE on screen.
             yawTarget -= rotationSpeed * auto * dt;
             orbitYaw = Mathf.SmoothDampAngle(orbitYaw, yawTarget, ref yawVelocity, dragSmoothTime);
-            focus = stage.transform.position + Vector3.up * (mode == Mode.Base ? baseLookHeight : lookHeight);
+            focus = spot + Vector3.up * (mode == Mode.Base ? baseLookHeight : lookHeight);
             distance = mode != Mode.Base ? vehicleDistance : still ? slotsDistance : baseDistance;
         }
 
         // Vertical: from straight above down to just over the ground (the lowest angle is worked out from the height of the
         // point looked at, so the camera never goes under the floor). Eases back to the normal angle once the animation resumes.
-        float minPitch = Mathf.Asin(Mathf.Clamp((stage.transform.position.y + groundClearance - focus.y) / distance, -1f, 1f)) * Mathf.Rad2Deg;
+        float minPitch = Mathf.Asin(Mathf.Clamp((spot.y + groundClearance - focus.y) / distance, -1f, 1f)) * Mathf.Rad2Deg;
         pitchTarget = Mathf.Clamp(Mathf.MoveTowards(pitchTarget, pitch, 40f * auto * dt), minPitch, maxPitch);
         pitchNow = snapCamera ? pitchTarget : Mathf.Max(minPitch, Mathf.SmoothDamp(pitchNow, pitchTarget, ref pitchVelocity, dragSmoothTime));
         rot = Quaternion.Euler(pitchNow, orbitYaw, 0f);

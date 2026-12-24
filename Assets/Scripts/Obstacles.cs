@@ -45,6 +45,7 @@ public class Obstacles : MonoBehaviour
                     if (t != null) { keepSpawn.Add(t.position); any = true; }
             if (!any) keepSpawn.Add(sp.transform.position);
         }
+        foreach (Entrance e in Entrance.All) keepSpawn.Add(e.Exit);
         if (PlayerBase.Instance != null) keepBase = PlayerBase.Instance.transform.position;
         var vehicle = FindFirstObjectByType<VehicleController>(FindObjectsInactive.Include);   // placement may hide it
         if (vehicle != null) keepVehicle = vehicle.transform.position;

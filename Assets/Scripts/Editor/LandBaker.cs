@@ -87,6 +87,7 @@ public static class LandBaker
         BuildHeights(w);
         Erode(w, rng);
         AddDetail(w);
+        CutEntrances(w);
         BuildRockShare(w);
 
         MeshData[] high = Triangulate(w, 1), low = Triangulate(w, 2);
@@ -404,6 +405,60 @@ public static class LandBaker
             }
     }
 
+    // ---- Entrances -----------------------------------------------------------------
+
+    // Flat ground each entrance model needs: full width, and depth behind its pivot (metres).
+    static Vector2 Niche(EntranceKind kind) => kind == EntranceKind.Cave ? new Vector2(4f, 7.5f)
+                                             : kind == EntranceKind.BigCave ? new Vector2(5.5f, 8.5f) : new Vector2(5.4f, 2.6f);
+
+    // p in an entrance's frame: x to its side, y = metres behind the pivot (into the land).
+    static Vector2 Local(LandEntrance e, Vector2 p)
+    {
+        float a = e.heading * Mathf.Deg2Rad;
+        var forward = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+        Vector2 d = p - e.position;
+        return new Vector2(d.x * forward.y - d.y * forward.x, -Vector2.Dot(d, forward));
+    }
+
+    // 1 = inside the niche of an entrance, fading out to its sides and end.
+    static float Cut(LandEntrance e, Vector2 p)
+    {
+        Vector2 niche = Niche(e.kind), q = Local(e, p);
+        return (1f - Smooth(niche.x * 0.5f, niche.x * 0.5f + 1.1f, Mathf.Abs(q.x)))
+             * (1f - Smooth(niche.y, niche.y + 1.2f, q.y)) * Smooth(-6f, -5f, q.y);
+    }
+
+    // A level corridor for the walk out, cut into the slope; the sides and the end stay steep behind the rock.
+    static void CutEntrances(Work w)
+    {
+        if (w.land.entrances == null) return;
+        foreach (LandEntrance e in w.land.entrances)
+            for (int j = 0; j <= NZ; j++)
+                for (int i = 0; i <= NX; i++)
+                {
+                    float cut = Cut(e, Point(i, j));
+                    if (cut > 0f) w.h[At(i, j)] = Mathf.Lerp(w.h[At(i, j)], 0f, cut);
+                }
+    }
+
+    // True where a boulder or a heap would stand in an entrance or, for boulders, just in front of a cave on the camera's
+    // side (it looks from the south). Heaps are big: only their middle has to stay clear, or none would be left.
+    static bool BlocksEntrance(Work w, Vector2 p, float radius, bool heap)
+    {
+        if (w.land.entrances == null) return false;
+        foreach (LandEntrance e in w.land.entrances)
+        {
+            Vector2 niche = Niche(e.kind), q = Local(e, p);
+            bool cave = e.kind != EntranceKind.ScrapNest;
+            float reach = heap ? radius * 0.6f : radius;
+            float side = niche.x * 0.5f + (cave && !heap ? 1.6f : 0.2f);
+            if (Mathf.Abs(q.x) < side + reach && q.y > -4f && q.y < niche.y + reach) return true;
+            float south = e.position.y - p.y;
+            if (cave && !heap && Mathf.Abs(p.x - e.position.x) < 3.5f + radius && south > 0f && south < 6f + radius) return true;
+        }
+        return false;
+    }
+
     static void BuildRockShare(Work w)
     {
         w.rock = new float[w.h.Length];
@@ -423,6 +478,9 @@ public static class LandBaker
                 float patches = Smooth(0.42f, 0.62f, Fbm(w, p, 0.13f, 59f)) * Smooth(0.3f, 1.5f, Mathf.Abs(w.h[k]));
                 w.rock[k] = Mathf.Max(Mathf.Max(steep, lip), patches * 0.85f);
                 if (d <= 0f) w.rock[k] = Smooth(-0.35f, 0.3f, ragged) * 0.8f;
+                // Trodden sand leads out of the caves and nests.
+                if (w.land.entrances != null)
+                    foreach (LandEntrance e in w.land.entrances) w.rock[k] *= 1f - 0.75f * Cut(e, p);
             }
     }
 
@@ -756,7 +814,7 @@ public static class LandBaker
         int chunksX = NX / Root / ChunkRootsX;
         int c = Mathf.Clamp((int)((p.y - Z0) / Cell) / (Root * ChunkRootsZ), 0, NZ / Root / ChunkRootsZ - 1) * chunksX
                 + Mathf.Clamp((int)((p.x - X0) / Cell) / (Root * ChunkRootsX), 0, chunksX - 1);
-        if (reach > 0.45f) return;
+        if (reach > 0.45f || BlocksEntrance(w, p, radius, false)) return;
         AddShape(high[c], fine[model], centre, rot, scale, shade, tone);
         if (alsoLow) AddShape(low[c], coarse[model], centre, rot, scale, shade, tone);
     }
@@ -878,6 +936,7 @@ public static class LandBaker
                 for (int n = 0; n < 20 && Sample(w.d, p.x + c.x, p.y + c.z) < -0.2f; n++) p += outward * 0.25f;
             }
             float ground = Mathf.Min(Sample(w.h, p.x, p.y), Sample(w.h, p.x + outward.x, p.y + outward.y));
+            if (BlocksEntrance(w, p, radius, true)) continue;
             placed.Add(new LandPlacement
             {
                 prop = k,
@@ -1018,6 +1077,21 @@ class MapLandEditor : Editor
             land.points[i].position = new Vector2(moved.x, moved.z);
             EditorUtility.SetDirty(land);
         }
+        if (land.entrances != null)
+            for (int i = 0; i < land.entrances.Length; i++)
+            {
+                LandEntrance e = land.entrances[i];
+                var at = new Vector3(e.position.x, 0.1f, e.position.y);
+                Handles.color = Color.green;
+                Handles.ArrowHandleCap(0, at, Quaternion.Euler(0f, e.heading, 0f), 3f, EventType.Repaint);
+                Handles.Label(at, e.kind.ToString());
+                EditorGUI.BeginChangeCheck();
+                Vector3 moved = Handles.FreeMoveHandle(at, 0.6f, Vector3.zero, Handles.CubeHandleCap);
+                if (!EditorGUI.EndChangeCheck()) continue;
+                Undo.RecordObject(land, "Move entrance");
+                land.entrances[i].position = new Vector2(moved.x, moved.z);
+                EditorUtility.SetDirty(land);
+            }
         if (land.outline == null) return;
         Handles.color = Color.white;
         for (int i = 0; i < land.outline.Length; i++)

@@ -35,6 +35,9 @@ public class Health : MonoBehaviour
     public bool destroyOnDeath = true;
 
     public float Current { get; private set; }
+    // Set while an enemy is still coming out of its entrance (see Emerger): alive and counted, but nothing
+    // targets it or can hurt it (Kill still does).
+    [NonSerialized] public bool untouchable;
     public bool IsAlive => Current > 0f;
     public event Action<Health> Died;
     public event Action<float> Damaged;    // fires with the damage really applied (after armor), also on the killing hit
@@ -69,7 +72,7 @@ public class Health : MonoBehaviour
             transform.localScale = baseScale;
         }
     }
-    void OnDisable() { All.Remove(this); }
+    void OnDisable() { All.Remove(this); untouchable = false; }
 
     void Start()
     {
@@ -92,7 +95,7 @@ public class Health : MonoBehaviour
     // with no push and no penetration. armorPenetration is the fraction of this target's armor the hit ignores.
     public void TakeDamage(float amount, Vector3 hitDirection = default, float knockback = 0f, float armorPenetration = 0f)
     {
-        if (!IsAlive) return;
+        if (!IsAlive || untouchable) return;
 
         float applied = DamageCalc.Apply(amount, armorPercent, armorPenetration);
         Current -= applied;

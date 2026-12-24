@@ -28,16 +28,22 @@ public class GroundCover : MonoBehaviour
 
     GroundCoverType[] types;
     Vector2 size;
+    Vector3 centre;   // of the scattered area, from the map's centre
+    float tallest;    // metres; 0 = as big as the type says
     Batch[] batches;
     MapBuilder map;
     readonly Collider[] hits = new Collider[8];
 
     public float BuildMilliseconds { get; private set; }
 
-    public void Init(GroundCoverType[] coverTypes, Vector2 mapSize)
+    // The area is usually the whole map; the hangar only scatters around its models, and keeps everything low so no
+    // grass blade fills the screen when its camera is down at the ground.
+    public void Init(GroundCoverType[] coverTypes, Vector2 areaSize, Vector3 areaCentre = default, float maxHeight = 0f)
     {
         types = coverTypes;
-        size = mapSize;
+        size = areaSize;
+        centre = areaCentre;
+        tallest = maxHeight;
     }
 
 #if UNITY_EDITOR
@@ -59,7 +65,7 @@ public class GroundCover : MonoBehaviour
         Physics.SyncTransforms();   // walls built this frame must be known to the queries
 
         var rng = new System.Random(Seed(gameObject.scene.name));
-        Vector3 origin = transform.position;
+        Vector3 origin = transform.position + centre;
         Vector2 noise = new Vector2(Range(rng, 0f, 100f), Range(rng, 0f, 100f));
         int cx = Mathf.Max(1, Mathf.CeilToInt(size.x / ChunkSize));
         int cz = Mathf.Max(1, Mathf.CeilToInt(size.y / ChunkSize));
@@ -114,7 +120,7 @@ public class GroundCover : MonoBehaviour
 
                     int slot = chunk * variants + v;
                     if (lists[slot] == null) lists[slot] = new List<Matrix4x4>();
-                    lists[slot].Add(Pose(type, mesh, q, rng));
+                    lists[slot].Add(Pose(type, mesh, q, rng, tallest));
                     if (t == 0) anchors.Add(q);
                     placed++;
                 }
@@ -135,6 +141,8 @@ public class GroundCover : MonoBehaviour
     bool Free(Vector3 p)
     {
         if (map != null && !map.Contains(p, WallMargin)) return false;
+        foreach (Entrance e in Entrance.All)   // the trampled ground in front of a cave or a nest
+            if ((e.Exit - p).sqrMagnitude < 4f) return false;
         if (MudZone.IsMud(p, MudMargin)) return false;
 
         // The box starts just above the ground, whose top is at y = 0.
@@ -147,7 +155,7 @@ public class GroundCover : MonoBehaviour
     }
 
     // Random size, yaw and tilt, with the lowest point of the turned model slightly under the ground.
-    static Matrix4x4 Pose(GroundCoverType type, Mesh mesh, Vector3 p, System.Random rng)
+    static Matrix4x4 Pose(GroundCoverType type, Mesh mesh, Vector3 p, System.Random rng, float tallest)
     {
         float s = Range(rng, type.scale.x, type.scale.y);
         Quaternion rot = Quaternion.Euler(Range(rng, -type.tilt, type.tilt), Range(rng, 0f, 360f), Range(rng, -type.tilt, type.tilt))
@@ -160,6 +168,7 @@ public class GroundCover : MonoBehaviour
             low = b.min.y;
             high = b.max.y;
         }
+        if (tallest > 0f) s = Mathf.Min(s, tallest / Mathf.Max(0.01f, high - low));
         p.y = -(low + (high - low) * type.sink) * s;
         return Matrix4x4.TRS(p, rot, new Vector3(s, s, s));
     }

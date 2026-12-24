@@ -44,6 +44,7 @@ public class BasePlacement : MonoBehaviour
     // Defaults when the base has no BaseStats asset.
     const float DefaultWallGap = 1.5f;
     const float DefaultSpawnDistance = 10f;
+    const float EntranceDistance = 7f;           // from where enemies step out of a cave or a nest
     const float VehicleInsideDistance = 0.4f;  // how far from the base centre the vehicle waits, towards the door
     const float CavityFloor = 0.35f;           // the base's cavity floor is this far above the ground
     const float RampLength = 1.6f;             // the open door reaches this far out, so the vehicle waits past it
@@ -168,6 +169,11 @@ public class BasePlacement : MonoBehaviour
             }
             else if (TooClose(center, sp.transform.position, minSqr)) return "Too close to the enemy spawn";
         }
+
+        // Nor in front of a cave or a nest: enemies step out there.
+        float exitSqr = EntranceDistance * EntranceDistance;
+        foreach (Entrance e in Entrance.All)
+            if (TooClose(center, e.Exit, exitSqr)) return "Too close to the enemy spawn";
 
         // 3. No wall in the footprint grown by the gap, so the vehicle and enemies can pass around the base.
         float bottom = FloorClearance;

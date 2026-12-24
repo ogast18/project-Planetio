@@ -15,6 +15,7 @@ MonoBehaviour:
   id: Planet1_L1
   displayName: Level 1
   sceneName: Planet1_L1
+  land: Land_L1
   enemyHealthMultiplier: 1
   enemyDamageMultiplier: 1
   enemyCountMultiplier: 1

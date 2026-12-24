@@ -321,7 +321,7 @@ public class TurretWeapon : MonoBehaviour
     // it burns everything in the cone.
     bool EnemyInCone(Health h, Vector3 origin, Vector3 forward, float half, bool includeNeutral)
     {
-        if (h.team == team || !h.IsAlive) return false;
+        if (h.team == team || !h.IsAlive || h.untouchable) return false;
         if (h.team == Team.Neutral && !includeNeutral) return false;
 
         Vector3 to = h.transform.position - transform.position;
@@ -392,7 +392,7 @@ public class TurretWeapon : MonoBehaviour
 
         foreach (Health h in Health.All)
         {
-            if (h.team == team || !h.IsAlive) continue;
+            if (h.team == team || !h.IsAlive || h.untouchable) continue;
 
             Vector3 to = h.transform.position - origin;
             to.y = 0f;
@@ -466,7 +466,7 @@ public class TurretWeapon : MonoBehaviour
     // Enemies only: a breakable wall already burns through the cone when the flames hit it.
     bool InSideFlames(Health h)
     {
-        if (SideFlames.Count == 0 || h.team == team || h.team == Team.Neutral || !h.IsAlive) return false;
+        if (SideFlames.Count == 0 || h.team == team || h.team == Team.Neutral || !h.IsAlive || h.untouchable) return false;
 
         Vector3 at = h.transform.position;
         float reach = h.radius + SideFlameRadius;

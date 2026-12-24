@@ -11,6 +11,7 @@ public class Landscape : MonoBehaviour
     MeshFilter[] chunks;
     MeshRenderer[] chunkRenderers;
     GameObject[] details;                // scrap heaps left out on LOW
+    readonly System.Collections.Generic.List<Entrance> entrances = new System.Collections.Generic.List<Entrance>();
     int built = -1;
 
     public void Init(MapLand mapLand)
@@ -44,7 +45,46 @@ public class Landscape : MonoBehaviour
             r.transform.localScale = Vector3.one * p.scale;
             if (p.detail) details[i] = r.gameObject;
         }
+        BuildEntrances(root);
         Apply();
+    }
+
+    // The caves and nests enemies come out of, and the drop pods of a level with a boss.
+    void BuildEntrances(Transform root)
+    {
+        if (land.entrances == null) return;
+        var map = GetComponent<MapBuilder>();
+        PlanetLandscape look = land.planet.landscape;
+        bool boss = false;
+        foreach (LandEntrance data in land.entrances)
+        {
+            GameObject model = data.kind == EntranceKind.Cave ? look.caveMouth
+                             : data.kind == EntranceKind.BigCave ? look.caveMouthBig : look.scrapNest;
+            if (model == null) continue;
+            boss |= data.kind == EntranceKind.BigCave;
+
+            var go = new GameObject(data.kind.ToString());
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = new Vector3(data.position.x, 0f, data.position.y);
+            go.transform.localRotation = Quaternion.Euler(0f, data.heading, 0f);
+            GameObject shown = Instantiate(model, go.transform, false);
+
+            MeshRenderer normal = null, low = null;
+            foreach (MeshRenderer r in shown.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (data.kind == EntranceKind.ScrapNest) continue;
+                if (r.name.Contains("_col_")) r.gameObject.SetActive(false);   // the barrier already stops everything there
+                else if (r.name.EndsWith("_Low")) low = r;
+                else normal = r;
+            }
+            var entrance = go.AddComponent<Entrance>();
+            entrance.SetCaveModels(normal, low);
+            entrance.Init(map, data, land.planet.groundColor);
+            entrances.Add(entrance);
+        }
+        if (!map.scenery || entrances.Count == 0) return;   // the hangar only shows them
+        DropPod.Prepare(boss ? look.dropPod : null, land.planet.groundColor, 6);
+        Vfx.Prewarm(Vfx.Kind.RoofDust, 3);
     }
 
     void Update()
@@ -64,6 +104,7 @@ public class Landscape : MonoBehaviour
         }
         foreach (GameObject d in details)
             if (d != null) d.SetActive(built > 0);
+        foreach (Entrance e in entrances) e.SetGraphics(built, material);
     }
 
     // Shadows are baked into the land's vertex colours: it only receives the real ones (vehicles, obstacles).

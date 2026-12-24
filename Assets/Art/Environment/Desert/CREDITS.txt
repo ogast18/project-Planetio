@@ -4,3 +4,5 @@ Models and textures from Poly Haven (https://polyhaven.com), CC0 1.0 (public dom
 dry_grass.png: cut from "Foliage 002", "Foliage 003" and "Foliage 005" by ambientCG (https://ambientcg.com), CC0 1.0, recoloured.
   Boulders: namaqualand_boulder_03, _04, _05, _06 (Poly Haven, CC0).
   Scrap: barrel_03 (repainted as rust), old_tyre, rusted_wheel_rim_01, modular_industrial_pipes_01 (Poly Haven, CC0), joined into heaps.
+  CaveMouth, CaveMouthBig: shaped from namaqualand_boulder_03, _04, _05, _06 (Poly Haven, CC0); rock texture ambientCG "Rock 051" (CC0).
+  ScrapNest: barrel_03, old_tyre, rusted_wheel_rim_01, modular_industrial_pipes_01 (Poly Haven, CC0).

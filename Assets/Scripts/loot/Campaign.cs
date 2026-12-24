@@ -11,6 +11,39 @@ public static class Campaign
     public static bool IsUnlocked(PlanetDef planet, int levelIndex) =>
         levelIndex == 0 || Inventory.IsCompleted(planet.levels[levelIndex - 1]);
 
+    // The planet the player is on: the one they are playing, else the first one still to be captured, else the last one.
+    public static PlanetDef CurrentPlanet()
+    {
+        if (GameSession.Planet != null) return GameSession.Planet;
+        PlanetDef[] all = LootSettings.Instance != null ? LootSettings.Instance.planets : null;
+        if (all == null || all.Length == 0) return null;
+        foreach (PlanetDef p in all)
+            if (p.levels != null && p.levels.Length > 0 && !Inventory.IsCaptured(p)) return p;
+        return all[all.Length - 1];
+    }
+
+    // The level the player is at on a planet: the first one that is open and not won yet, else the last one.
+    public static int CurrentLevel(PlanetDef planet)
+    {
+        for (int i = 0; i < planet.levels.Length; i++)
+            if (IsUnlocked(planet, i) && !Inventory.IsCompleted(planet.levels[i])) return i;
+        return planet.levels.Length - 1;
+    }
+
+    // The level a scene belongs to: the one launched from the menu, else (a scene opened straight in the editor)
+    // the first one that uses the scene. Null for scenes that are no level.
+    public static LevelDef LevelOfScene(string scene)
+    {
+        if (GameSession.Level != null && GameSession.Level.sceneName == scene) return GameSession.Level;
+        PlanetDef[] all = LootSettings.Instance != null ? LootSettings.Instance.planets : null;
+        if (all == null) return null;
+        foreach (PlanetDef p in all)
+            if (p.levels != null)
+                foreach (LevelDef l in p.levels)
+                    if (l.sceneName == scene) return l;
+        return null;
+    }
+
     // Whole hours since the last claim, not capped. shortcut: trusts the device clock (a player can move it forward), fine for the demo.
     static int ElapsedHours(PlanetDef p)
     {

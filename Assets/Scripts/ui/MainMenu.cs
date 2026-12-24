@@ -3,6 +3,7 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 // The main menu. Put it on one empty object in the Menu scene (with a camera and a light); it builds its own UI.
@@ -55,6 +56,8 @@ public partial class MainMenu : MonoBehaviour
         {
             menuCamera.clearFlags = CameraClearFlags.SolidColor;
             menuCamera.backgroundColor = UIKit.Void;
+            menuCamera.cullingMask = 0;   // it only paints: the hangar's land stands where this camera could see it
+            menuCamera.GetUniversalAdditionalCameraData().renderPostProcessing = false;   // or the hangar's grading tints the menu
         }
 
         canvasRoot = UIKit.NewCanvas("MenuUI", transform, 0);

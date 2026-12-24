@@ -25,6 +25,19 @@ public struct LandPlacement
     public bool detail;         // left out on LOW graphics
 }
 
+// Where enemies come out: a cave in the mountain edge or a nest of scrap, just outside the outline.
+public enum EntranceKind { Cave, BigCave, ScrapNest }   // BigCave = the boss's own, also used like a Cave
+
+[Serializable]
+public struct LandEntrance
+{
+    public EntranceKind kind;
+    [Tooltip("Metres from the map's centre (x, z). Cave: middle of the threshold. Nest: middle of its hollow")]
+    public Vector2 position;
+    [Range(0f, 360f), Tooltip("Compass direction enemies walk out: 0 = away from the game camera, 90 = +X")]
+    public float heading;
+}
+
 // One level's shape: the outline of the playable area and the land around it. The outline is edited by hand (select the
 // asset and drag the points in the Scene view), everything below "Baked" is made from it by the Bake button
 // (Editor/LandBaker.cs). MapBuilder reads it; no asset on a MapBuilder = the plain rectangle with border walls.
@@ -39,6 +52,16 @@ public class MapLand : ScriptableObject
     [Tooltip("Another number gives the same outline other rocks and ridges")]
     public int seed = 1;
     public float seaLevel = -2.2f;
+
+    [Header("Enemy entrances (bake again after a change)")]
+    [Tooltip("Each serves the spawner nearest to it. A level with none spawns in the open")]
+    public LandEntrance[] entrances;
+
+    [Header("Hangar (the menu stands the models here)")]
+    [Tooltip("Flat open ground, at least 12 m inside the outline (the hull page drives a 7 m circle around it). x, z from the map's centre")]
+    public Vector2 hangarSpot;
+    [Range(0f, 360f), Tooltip("Compass direction the hangar camera starts looking: 0 = away from the game camera, 90 = +X")]
+    public float hangarHeading;
 
     [Header("Baked (do not edit)")]
     [HideInInspector] public Vector2[] outline;     // the smoothed loop: the barrier follows it

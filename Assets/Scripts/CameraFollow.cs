@@ -22,12 +22,29 @@ public class CameraFollow : MonoBehaviour
     [Header("Feel (tune these)")]
     public float smoothTime = 0.12f;   // smaller = tighter follow, 0 = glued to the vehicle
 
+    const float VehicleMargin = 3.5f;  // metres of ground the look-ahead leaves between the vehicle and the screen edge
+
+    [Header("Look-ahead (tune these)")]
+    [Tooltip("Metres the view always shifts towards where the turret points")]
+    public float lookAhead = 2.5f;
+    [Tooltip("Metres of ground to keep in view past the end of the firing cone")]
+    public float lookPastCone = 3f;
+    [Tooltip("Slower than the follow, so quick aiming does not swing the view. About 3x this is the time a shift takes")]
+    public float lookSmoothTime = 0.55f;
+
+    static CameraFollow main;          // for ShakeMain; a destroyed one reads as null and is found again
     Camera cam;
     Vector3 focus;                     // the point on the ground the camera looks at
     Vector3 velocity;
     bool overview;                     // placement phase: show the whole map instead of following
     float savedOrthoSize;
     float shakeAmplitude, shakeDuration, shakeLeft;
+    TurretController turret;
+    TurretWeapon weapon;
+    Vector3 look, lookVelocity;        // the look-ahead right now
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { main = null; }
 
     void Awake()
     {
@@ -37,6 +54,8 @@ public class CameraFollow : MonoBehaviour
     void Start()
     {
         if (target == null) return;
+        turret = target.GetComponentInChildren<TurretController>(true);
+        weapon = target.GetComponentInChildren<TurretWeapon>(true);
         focus = GetGoal();             // start exactly on the vehicle
         Apply();
     }
@@ -57,6 +76,7 @@ public class CameraFollow : MonoBehaviour
 
         if (target == null) return;
 
+        look = Vector3.SmoothDamp(look, LookAhead(), ref lookVelocity, lookSmoothTime);
         Vector3 goal = GetGoal();
         focus = smoothTime > 0f
             ? Vector3.SmoothDamp(focus, goal, ref velocity, smoothTime)
@@ -80,6 +100,13 @@ public class CameraFollow : MonoBehaviour
             Vector2 o = Random.insideUnitCircle * (shakeAmplitude * Mathf.Max(0f, shakeLeft) / shakeDuration);
             transform.position += new Vector3(o.x, 0f, o.y);
         }
+    }
+
+    // The shake, for effects that have no reference to the camera.
+    public static void ShakeMain(float amplitude, float duration)
+    {
+        if (main == null) main = FindFirstObjectByType<CameraFollow>();
+        if (main != null) main.Shake(amplitude, duration);
     }
 
     // A short random shake on the ground plane that fades to zero (used when the base lands).
@@ -111,7 +138,7 @@ public class CameraFollow : MonoBehaviour
         overview = false;
         PerformanceSettings.Overview = false;
         cam.orthographicSize = savedOrthoSize;
-        velocity = Vector3.zero;
+        velocity = lookVelocity = look = Vector3.zero;   // the look-ahead eases in from the vehicle
         if (target == null) return;
         focus = GetGoal();
         Apply();
@@ -131,9 +158,43 @@ public class CameraFollow : MonoBehaviour
         else Apply(halfH / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
     }
 
+    // How far to shift so the whole firing cone and a bit behind it are on screen. The camera only moves, it never turns.
+    // The tilted view shows much less ground towards the camera (down) than away from it, so aiming down shifts the most.
+    Vector3 LookAhead()
+    {
+        if (turret == null || weapon == null) return Vector3.zero;
+
+        // Ground in view up, down and to the sides of the focus point.
+        float up, down, side;
+        if (cam.orthographic) { up = down = cam.orthographicSize; side = up * cam.aspect; }
+        else
+        {
+            float half = cam.fieldOfView * 0.5f * Mathf.Deg2Rad, tilt = pitch * Mathf.Deg2Rad;
+            float height = distance * Mathf.Sin(tilt), back = distance * Mathf.Cos(tilt);
+            up = height / Mathf.Tan(tilt - half) - back;
+            down = back - height / Mathf.Tan(tilt + half);
+            side = distance * Mathf.Tan(half) * cam.aspect;
+        }
+
+        float a = turret.Angle * Mathf.Deg2Rad;
+        return new Vector3(Shift(Mathf.Sin(a), side, side), 0f, Shift(Mathf.Cos(a), up, down));
+    }
+
+    // One axis: the fixed look-ahead, or more if the cone's end would be off screen, but never so much that the vehicle
+    // comes near the opposite edge.
+    float Shift(float aim, float ahead, float behind)
+    {
+        float view = aim >= 0f ? ahead : behind, room = aim >= 0f ? behind : ahead;
+        float size = Mathf.Abs(aim);
+        // How far the cone reaches along this axis: its nearer side counts, not only its middle.
+        float off = Mathf.Max(0f, Mathf.Acos(Mathf.Min(1f, size)) - turret.Current.coneAngle * 0.5f * Mathf.Deg2Rad);
+        float reach = weapon.Range * Mathf.Cos(off) + lookPastCone;
+        return Mathf.Sign(aim) * Mathf.Min(Mathf.Max(lookAhead * size, reach - view), room - VehicleMargin);
+    }
+
     Vector3 GetGoal()
     {
-        Vector3 goal = new Vector3(target.position.x + offset.x, 0f, target.position.z + offset.y);
+        Vector3 goal = new Vector3(target.position.x + offset.x + look.x, 0f, target.position.z + offset.y + look.z);
 
         if (map != null)
         {
