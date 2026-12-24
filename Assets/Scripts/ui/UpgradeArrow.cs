@@ -25,7 +25,6 @@ public class UpgradeArrow : MonoBehaviour
 
         var image = go.GetComponent<Image>();
         image.sprite = UIKit.ArrowSprite();
-        image.color = UIKit.Amber;
         image.raycastTarget = false;
         return go;
     }

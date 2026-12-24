@@ -37,6 +37,11 @@ public class CameraFollow : MonoBehaviour
         Apply();
     }
 
+    void OnDestroy()
+    {
+        if (overview) PerformanceSettings.Overview = false;   // the level was left during base placement
+    }
+
     // LateUpdate so the vehicle has already moved this frame.
     void LateUpdate()
     {
@@ -94,11 +99,13 @@ public class CameraFollow : MonoBehaviour
             if (map == null) return;             // nothing to fit, keep the normal view
             savedOrthoSize = cam.orthographicSize;
             overview = true;
+            PerformanceSettings.Overview = true;
             ApplyOverview();
             return;
         }
 
         overview = false;
+        PerformanceSettings.Overview = false;
         cam.orthographicSize = savedOrthoSize;
         velocity = Vector3.zero;
         if (target == null) return;

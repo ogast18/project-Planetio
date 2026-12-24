@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 // One kind of small scenery on the ground (grass, pebbles, ...), drawn by GroundCover. Purely visual.
 [System.Serializable]
@@ -45,6 +46,27 @@ public class ObstacleType
     public bool small;
 }
 
+// The look of a planet's levels: sun, sky fill and post-processing. Applied by PlanetLighting.
+[System.Serializable]
+public class PlanetLight
+{
+    [Min(0f), Tooltip("0 = this planet has no light of its own and its scenes stay as they are")]
+    public float sunIntensity;
+    public Color sunColor = Color.white;
+    [Range(10f, 90f), Tooltip("Degrees above the horizon: lower = longer shadows")]
+    public float sunElevation = 50f;
+    [Range(0f, 360f), Tooltip("Compass direction the sunlight travels, 0 = away from the camera")]
+    public float sunHeading = 330f;
+    [Header("Ambient fill (what lights the shadows)")]
+    public Color ambientSky;
+    public Color ambientHorizon;
+    public Color ambientGround;
+    [Tooltip("Camera colour beyond the map")]
+    public Color background;
+    [Tooltip("Post-processing on MEDIUM and HIGH. Being an asset, it also keeps its shaders in a build")]
+    public VolumeProfile profile;
+}
+
 // A planet: a list of levels played in order. Winning the last one captures the planet,
 // and a captured planet produces its materials every real-time hour (see Campaign).
 [CreateAssetMenu(fileName = "NewPlanet", menuName = "Planetio/Planet")]
@@ -55,6 +77,7 @@ public class PlanetDef : ScriptableObject
     public string displayName;
     [Tooltip("Menu: the glow of the planet's atmosphere. A planet without a ground material is also tinted with it")]
     public Color color = Color.white;
+    public PlanetLight lighting;
     [Header("Ground")]
     [Tooltip("Textured URP Lit material for the ground of this planet's levels and of the hangar stage. Empty = MapBuilder's plain colour")]
     public Material groundMaterial;

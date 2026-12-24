@@ -262,13 +262,14 @@ public static class UIKit
         return gear;
     }
 
-    // A white up arrow with a near-black rim, drawn once in code. Tinted by the Image: white turns into the tint,
-    // the rim stays dark, so it reads on any icon. Never destroyed (lives as long as the app).
+    // A light amber up arrow with an orange rim, drawn once in code in its own colours: leave the Image white.
+    // Never destroyed (lives as long as the app).
     public static Sprite ArrowSprite()
     {
         if (arrowSprite != null) return arrowSprite;
         const int size = 64;
         const float rim = 6f;
+        Color32 fill = new Color32(0xFF, 0xD8, 0x8A, 255), edgeColor = new Color32(0xE0, 0x74, 0x1E, 255);
         Vector2[] corners =   // texels, from the bottom left; the tip first, then clockwise
         {
             new Vector2(32f, 62f), new Vector2(62f, 31f), new Vector2(45f, 31f), new Vector2(45f, 2f),
@@ -290,8 +291,9 @@ public static class UIKit
                 }
                 if (inside) d = -d;
 
-                byte shade = (byte)Mathf.Lerp(16f, 255f, Mathf.Clamp01(-rim - d + 0.5f));   // one texel of smoothing on both edges
-                pixels[y * size + x] = new Color32(shade, shade, shade, (byte)(Mathf.Clamp01(0.5f - d) * 255f));
+                Color32 c = Color32.Lerp(edgeColor, fill, Mathf.Clamp01(-rim - d + 0.5f));   // one texel of smoothing on both edges
+                c.a = (byte)(Mathf.Clamp01(0.5f - d) * 255f);
+                pixels[y * size + x] = c;
             }
         arrowSprite = MakeSprite(pixels, size, 100f, 0);
         return arrowSprite;

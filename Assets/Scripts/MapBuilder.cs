@@ -54,6 +54,7 @@ public class MapBuilder : MonoBehaviour
 
         // Both place themselves in Start, when the walls and mud of the level exist: first the obstacles, then the cover.
         if (!scenery || planet == null) return;
+        if (planet.lighting.sunIntensity > 0f) gameObject.AddComponent<PlanetLighting>().Init(planet.lighting);
         if (planet.obstacles != null && planet.obstacles.Length > 0)
             gameObject.AddComponent<Obstacles>().Init(planet.obstacles, size, planet.obstacleSeed);
         if (planet.groundCover != null && planet.groundCover.Length > 0)
@@ -136,7 +137,7 @@ public class MapBuilder : MonoBehaviour
         // A textured wall becomes a row of irregular rocks (UVs in metres, so the texture keeps its size).
         if (wallTextured)
             foreach (GameObject w in walls)
-                wallMeshes.Add(RockWall.Build(w.GetComponent<MeshFilter>(), 2f));
+                RockWall.Build(w.GetComponent<MeshFilter>(), 2f, wallMeshes);
     }
 
     void OnDestroy()

@@ -33,7 +33,16 @@ public class PerformanceSettings : MonoBehaviour
     // Per level (LOW, MEDIUM, HIGH). All quality levels share one URP asset, so the asset itself is changed.
     static readonly float[] RenderScales = { 0.7f, 0.85f, 1f };
     static readonly int[] MsaaSamples = { 1, 1, 2 };
-    static readonly float[] ShadowDistances = { 0f, 25f, 50f };   // 0 = no shadows
+    static readonly float[] ShadowDistances = { 0f, 42f, 42f };   // 0 = no shadows; the follow camera sees ground up to ~40 m away
+    static readonly int[] ShadowMapSizes = { 1024, 1024, 2048 };
+    const float OverviewShadowDistance = 85f;                      // the whole-map view looks from much farther
+
+    // The camera is showing the whole map (base placement), so shadows must reach farther.
+    public static bool Overview
+    {
+        set { overview = value; ApplyShadowDistance(); }
+    }
+    static bool overview;
 
     static UniversalRenderPipelineAsset urp;       // our own copy of the asset; the project asset is never touched
 #if UNITY_EDITOR
@@ -45,6 +54,7 @@ public class PerformanceSettings : MonoBehaviour
     static void ResetStatics()
     {
         urp = null;
+        overview = false;
 #if UNITY_EDITOR
         original = null;
 #endif
@@ -74,7 +84,16 @@ public class PerformanceSettings : MonoBehaviour
         int g = Graphics;
         urp.renderScale = RenderScales[g];
         urp.msaaSampleCount = MsaaSamples[g];
-        urp.shadowDistance = ShadowDistances[g];
+        urp.mainLightShadowmapResolution = ShadowMapSizes[g];
+        urp.supportsHDR = g > 0;        // bloom and tonemapping need it (MEDIUM and HIGH)
+        ApplyShadowDistance();
+    }
+
+    static void ApplyShadowDistance()
+    {
+        if (urp == null) return;
+        float near = ShadowDistances[CurrentGraphics];
+        urp.shadowDistance = overview && near > 0f ? OverviewShadowDistance : near;
     }
 
 #if UNITY_EDITOR

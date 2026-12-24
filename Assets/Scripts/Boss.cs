@@ -283,15 +283,23 @@ public class Boss : MonoBehaviour
 
         RectTransform safe = UIKit.NewSafeArea(barRoot);   // the bar is centered, but keep it off notches on narrow screens
         RectTransform back = UIKit.NewPanel(safe, "Back", UIKit.Dark);
-        UIKit.Anchor(back, 0.25f, 0.92f, 0.75f, 0.95f);
-
+        // Fixed reference pixels under GameManager's "Enemies left" text, so no screen shape makes them meet.
+        TopStrip(back, 118f, 132f);
         barFill = UIKit.NewPanel(back, "Fill", UIKit.Amber);
 
-        TextMeshProUGUI label = UIKit.NewText(safe, displayName, 38, TextAnchor.LowerCenter, UIKit.TextRole.Label);
+        TextMeshProUGUI label = UIKit.NewText(safe, displayName, 32, TextAnchor.LowerCenter, UIKit.TextRole.Label);
         label.color = UIKit.Amber;
-        UIKit.Anchor(label.rectTransform, 0.25f, 0.95f, 0.75f, 0.99f);
+        TopStrip(label.rectTransform, 84f, 116f);
 
         UpdateBar();
+    }
+
+    // The middle half of the screen, between two distances from the top.
+    static void TopStrip(RectTransform rt, float from, float to)
+    {
+        UIKit.Anchor(rt, 0.25f, 1f, 0.75f, 1f);
+        rt.offsetMin = new Vector2(0f, -to);
+        rt.offsetMax = new Vector2(0f, -from);
     }
 
     void OnDamaged(float amount) { UpdateBar(); }

@@ -132,20 +132,18 @@ Enemies drop materials and blueprints depending on their type. Tanky enemies dro
 
 What is left for the demo, in order:
 
-1. **Bug fixes:** enemies stuck inside the Warlord when he summons them, bullets flying over Detonators.
-2. **Menu:** base attributes in the blueprint list, and an amber arrow on everything that can be built or upgraded now.
-3. **First phone test:** FPS with the new ground, boulders and scrap, before heavier graphics are added.
-4. **Better graphics** (see below), one step at a time, with FPS measured on a phone after each step.
-5. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.
-6. **Auto-aim** option in the settings.
-7. **Build cleanup:** remove `SampleScene` and unused assets from the build, add an app icon.
-8. **Full playthrough on a phone:** FPS, balance and bugs.
+1. **Better graphics** (see below), one step at a time.
+2. **First phone test:** FPS on a real phone, as soon as the user wants a build. Until then all numbers are from the PC.
+3. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.
+4. **Auto-aim** option in the settings.
+5. **Build cleanup:** remove `SampleScene` and unused assets from the build, add an app icon.
+6. **Full playthrough on a phone:** FPS, balance and bugs.
 
-Done: ending screen, ground cover, boulders and scrap heaps.
+Done: ending screen, ground cover, boulders and scrap heaps, Warlord and Detonator fixes, attributes in the blueprint list, upgrade arrows, light and picture (graphics step 1).
 
 ### Better graphics, in order
 
-1. **Light and picture:** soft directional shadows (shadow mapping), HDR with a soft bloom, film-like color grading, ambient occlusion on HIGH.
+1. **Light and picture (done):** soft directional shadows (shadow mapping), HDR with a soft bloom, film-like color grading, ambient occlusion on HIGH.
 2. **PBR materials:** roughness, metal and occlusion maps for ground, rocks, walls and scrap.
 3. **Walls and the world outside the map:** much stronger noise displacement on walls and borders. The land goes on past the border, so the map is not a sandbox: big irregular mountains, giant scrap heaps, canyons and cliffs. Visual only, out of the player's reach.
 4. **Liquids:** one animated shader for water, mud, acid (glows green), lava (glows orange) and ice, with reflections. Real planar reflections draw the scene twice, so only on HIGH and only where a level has a lake; elsewhere a baked reflection.

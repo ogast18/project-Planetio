@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 // Turns a box wall into one continuous, irregular rock ridge. The wall keeps its BoxCollider (widened to match the ridge)
 // for gameplay and the NavGrid; its own renderer is switched off and a child "Rocks" object shows a procedural,
@@ -22,20 +24,19 @@ public class RockWall : MonoBehaviour
     [Tooltip("Metres of wall per texture repeat")]
     [SerializeField] float tileSize = 2f;
 
-    Mesh built;
+    readonly List<Mesh> built = new List<Mesh>(2);
 
-    void Awake() => built = Build(GetComponent<MeshFilter>(), tileSize);
+    void Awake() => Build(GetComponent<MeshFilter>(), tileSize, built);
 
     void OnDestroy()
     {
-        if (built != null) Destroy(built);
+        foreach (Mesh mesh in built) if (mesh != null) Destroy(mesh);
     }
 
-    // Returns the ridge mesh (already assigned to the child's filter) so the caller can destroy it,
-    // or null if there is no mesh filter.
-    public static Mesh Build(MeshFilter mf, float tileSize)
+    // Adds the meshes it makes (the ridge and its shadow caster) to "made", so the caller can destroy them.
+    public static void Build(MeshFilter mf, float tileSize, List<Mesh> made)
     {
-        if (mf == null) return null;
+        if (mf == null) return;
 
         Transform wall = mf.transform;
         Vector3 s = wall.lossyScale;
@@ -124,7 +125,7 @@ public class RockWall : MonoBehaviour
         for (int k = 0; k < tri.Length; k++) { fv[k] = pts[tri[k]]; idx[k] = k; }
 
         var m = new Mesh { name = "RockWall" };
-        if (fv.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        if (fv.Length > 65000) m.indexFormat = IndexFormat.UInt32;
         m.vertices = fv;
         m.triangles = idx;
         m.RecalculateNormals();
@@ -157,7 +158,7 @@ public class RockWall : MonoBehaviour
         if (wallMr != null)
         {
             mr.sharedMaterial = wallMr.sharedMaterial;
-            mr.shadowCastingMode = wallMr.shadowCastingMode;
+            mr.shadowCastingMode = ShadowCastingMode.Off;   // the welded copy below casts it
             mr.receiveShadows = wallMr.receiveShadows;
             wallMr.enabled = false;
         }
@@ -171,7 +172,24 @@ public class RockWall : MonoBehaviour
             if (alongX) size.z = WidthFactor * 0.9f; else size.x = WidthFactor * 0.9f;
             box.size = size;
         }
-        return m;
+        made.Add(m);
+
+        // The shadow pass shrinks a mesh along its normals (normal bias). The un-welded facets above would come apart
+        // and leak speckles of light into the shadow, so a welded, smooth-normal copy casts it instead.
+        if (wallMr == null || wallMr.shadowCastingMode == ShadowCastingMode.Off) return;
+        var sm = new Mesh { name = "RockWallShadow" };
+        sm.vertices = pts;
+        sm.triangles = tri;
+        sm.RecalculateNormals();
+        sm.RecalculateBounds();
+        made.Add(sm);
+
+        var shadow = new GameObject("RockShadow");
+        shadow.transform.SetParent(go.transform, false);
+        shadow.AddComponent<MeshFilter>().sharedMesh = sm;
+        MeshRenderer sr = shadow.AddComponent<MeshRenderer>();
+        sr.sharedMaterial = wallMr.sharedMaterial;
+        sr.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
     }
 
 

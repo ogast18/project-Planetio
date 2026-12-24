@@ -15,6 +15,16 @@ MonoBehaviour:
   id: Planet1
   displayName: Planet 1
   color: {r: 0.85, g: 0.5, b: 0.3, a: 1}
+  lighting:
+    sunIntensity: 1.45
+    sunColor: {r: 1, g: 0.945, b: 0.86, a: 1}
+    sunElevation: 40
+    sunHeading: 305
+    ambientSky: {r: 0.47, g: 0.56, b: 0.72, a: 1}
+    ambientHorizon: {r: 0.42, g: 0.42, b: 0.44, a: 1}
+    ambientGround: {r: 0.27, g: 0.22, b: 0.17, a: 1}
+    background: {r: 0.25, g: 0.3, b: 0.39, a: 1}
+    profile: {fileID: 11400000, guid: 5a021d923e080ae4bac749d210f9437b, type: 2}
   groundMaterial: {fileID: 2100000, guid: cd840e461cbfd5f41b8e36ccc25f86ae, type: 2}
   groundTileSize: 8
   groundColor: {r: 0.7016623, g: 0.5931498, b: 0.44519964, a: 1}
