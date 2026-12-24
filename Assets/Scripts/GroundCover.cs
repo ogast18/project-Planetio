@@ -29,6 +29,7 @@ public class GroundCover : MonoBehaviour
     GroundCoverType[] types;
     Vector2 size;
     Batch[] batches;
+    MapBuilder map;
     readonly Collider[] hits = new Collider[8];
 
     public float BuildMilliseconds { get; private set; }
@@ -54,6 +55,7 @@ public class GroundCover : MonoBehaviour
     void Start()   // after Obstacles.Start (see its execution order), so nothing grows inside a rock
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
+        map = GetComponent<MapBuilder>();
         Physics.SyncTransforms();   // walls built this frame must be known to the queries
 
         var rng = new System.Random(Seed(gameObject.scene.name));
@@ -101,7 +103,7 @@ public class GroundCover : MonoBehaviour
                 {
                     Vector3 q = p;
                     if (k > 0) q += new Vector3(Range(rng, -ClumpRadius, ClumpRadius), 0f, Range(rng, -ClumpRadius, ClumpRadius));
-                    if (!Free(q, origin)) continue;
+                    if (!Free(q)) continue;
 
                     int x = Mathf.Clamp((int)((q.x - origin.x + size.x * 0.5f) / size.x * cx), 0, cx - 1);
                     int z = Mathf.Clamp((int)((q.z - origin.z + size.y * 0.5f) / size.y * cz), 0, cz - 1);
@@ -129,10 +131,10 @@ public class GroundCover : MonoBehaviour
         BuildMilliseconds = (float)watch.Elapsed.TotalMilliseconds;
     }
 
-    // Inside the map, off the mud and not under anything fixed. Moving things and the base (it lands later) don't count.
-    bool Free(Vector3 p, Vector3 origin)
+    // Inside the playable area, off the mud and not under anything fixed. Moving things and the base (it lands later) don't count.
+    bool Free(Vector3 p)
     {
-        if (Mathf.Abs(p.x - origin.x) > size.x * 0.5f || Mathf.Abs(p.z - origin.z) > size.y * 0.5f) return false;
+        if (map != null && !map.Contains(p, WallMargin)) return false;
         if (MudZone.IsMud(p, MudMargin)) return false;
 
         // The box starts just above the ground, whose top is at y = 0.

@@ -61,6 +61,7 @@ public class NavGrid : MonoBehaviour
     int heapCount;
 
     readonly Collider[] overlapBuffer = new Collider[16];
+    MapBuilder map;
     readonly List<Vector3> smoothTemp = new List<Vector3>();
 
     static readonly int[] stepX = { 1, -1, 0, 0, 1, 1, -1, -1 };
@@ -75,7 +76,7 @@ public class NavGrid : MonoBehaviour
 
     void Awake()
     {
-        var map = FindFirstObjectByType<MapBuilder>();
+        map = FindFirstObjectByType<MapBuilder>();
         if (map == null)
         {
             Debug.LogWarning("NavGrid: no MapBuilder found, so enemies will walk in straight lines.");
@@ -121,6 +122,7 @@ public class NavGrid : MonoBehaviour
     bool TestCellSolid(int x, int z)
     {
         Vector3 center = CellCenter(x, z);
+        if (map != null && !map.Contains(center)) return true;   // beyond the edge: nothing solid needs to be there
         center.y = cellCenterY;
         return IsSolid(center, cellHalfExtents);
     }

@@ -25,6 +25,7 @@ public class Obstacles : MonoBehaviour
     readonly List<MeshCollider> groupCores = new List<MeshCollider>();
     readonly List<Vector3> keepSpawn = new List<Vector3>();
     Vector3? keepBase, keepVehicle;
+    MapBuilder map;
 
     public void Init(ObstacleType[] obstacleTypes, Vector2 mapSize, int layoutSeed)
     {
@@ -35,6 +36,7 @@ public class Obstacles : MonoBehaviour
 
     void Start()
     {
+        map = GetComponent<MapBuilder>();
         foreach (EnemySpawner sp in EnemySpawner.All)
         {
             bool any = false;
@@ -116,7 +118,7 @@ public class Obstacles : MonoBehaviour
         if (MudZone.IsMud(centre, radius + MudMargin)) return false;
 
         // The footprint grown by the gap must hold nothing solid but its own group. The box starts just above the
-        // ground, whose top is at y = 0. The map's border is solid too, so this also keeps props inside the map.
+        // ground, whose top is at y = 0. The map's edge is solid too, so this also keeps the gap to it.
         var boxCentre = new Vector3(centre.x, 0.8f, centre.z);
         var boxHalf = new Vector3(half.x + MinGap, 0.7f, half.z + MinGap);
         int n = Physics.OverlapBoxNonAlloc(boxCentre, boxHalf, hits, rot, ~0, QueryTriggerInteraction.Ignore);
@@ -128,8 +130,7 @@ public class Obstacles : MonoBehaviour
             if (group >= 0 && hits[i].transform.parent == groups[group]) continue;
             return false;
         }
-        if (Mathf.Abs(centre.x - transform.position.x) > size.x * 0.5f ||
-            Mathf.Abs(centre.z - transform.position.z) > size.y * 0.5f) return false;      // beyond the border wall
+        if (map != null && !map.Contains(centre, Mathf.Min(half.x, half.z))) return false;   // beyond the edge
 
         Transform parent = group >= 0 ? groups[group] : new GameObject("ObstacleGroup").transform;
         if (group < 0) parent.SetParent(transform, false);

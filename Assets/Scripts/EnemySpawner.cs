@@ -222,11 +222,7 @@ public class EnemySpawner : MonoBehaviour
     static bool IsOpenGround(Vector3 pos, float own)
     {
         if (map == null) map = FindFirstObjectByType<MapBuilder>();
-        if (map != null)
-        {
-            Vector3 c = map.transform.position;
-            if (Mathf.Abs(pos.x - c.x) > map.Size.x * 0.5f - own || Mathf.Abs(pos.z - c.z) > map.Size.y * 0.5f - own) return false;
-        }
+        if (map != null && !map.Contains(pos, own)) return false;
 
         // From 0.2 to 1.8 m, so the ground (its top is at y = 0) does not count.
         int n = Physics.OverlapBoxNonAlloc(new Vector3(pos.x, 1f, pos.z), new Vector3(own, 0.8f, own), spawnHits,

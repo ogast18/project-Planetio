@@ -151,10 +151,10 @@ public class BasePlacement : MonoBehaviour
         // 1. The whole footprint inside the map.
         if (map != null)
         {
-            Vector3 c = map.transform.position;
-            if (Mathf.Abs(center.x - c.x) + half.x > map.Size.x * 0.5f ||
-                Mathf.Abs(center.z - c.z) + half.z > map.Size.y * 0.5f)
-                return "Outside the map";
+            // Corners, edge middles and centre: the outline has no bays narrow enough to slip between them.
+            for (int x = -1; x <= 1; x++)
+                for (int z = -1; z <= 1; z++)
+                    if (!map.Contains(center + new Vector3(x * half.x, 0f, z * half.z))) return "Outside the map";
         }
 
         // 2. Far enough from every enemy spawn.

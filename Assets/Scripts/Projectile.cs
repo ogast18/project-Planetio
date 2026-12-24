@@ -156,7 +156,7 @@ public class Projectile : MonoBehaviour
         // a friend), an enemy right behind it must not be skipped. Colliders the bullet is already inside (an enemy that
         // walked into it between frames) come back too, at distance 0.
         int n = Physics.SphereCastNonAlloc(transform.position, hitRadius, direction, sweepBuffer, step,
-                                           ~0, QueryTriggerInteraction.Ignore);
+                                           Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);   // flies on over drops
         int nearest = -1;
         Health health = null;
         for (int i = 0; i < n; i++)
@@ -207,7 +207,7 @@ public class Projectile : MonoBehaviour
     // True if the bullet was already touching something when it appeared (and was used up by it).
     bool HitSomethingAtStart()
     {
-        int n = Physics.OverlapSphereNonAlloc(transform.position, hitRadius, overlapBuffer, ~0,
+        int n = Physics.OverlapSphereNonAlloc(transform.position, hitRadius, overlapBuffer, Physics.DefaultRaycastLayers,
                                               QueryTriggerInteraction.Ignore);
         Health target = null;
         bool blocked = false;

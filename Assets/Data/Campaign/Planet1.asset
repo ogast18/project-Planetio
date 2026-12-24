@@ -158,6 +158,33 @@ MonoBehaviour:
     gathers: 0
     small: 1
   obstacleSeed: 395
+  landscape:
+    land: {fileID: 2100000, guid: c620cf8a7ecd99244801d6852b544fc5, type: 2}
+    landLow: {fileID: 2100000, guid: a3bb4a6dcc0f9c64e890375f83b25975, type: 2}
+    water: {fileID: 2100000, guid: b0a8fa52b52470a42991c28966ee5851, type: 2}
+    rockTileSize: 4
+    rockTint: {r: 0.98, g: 0.82, b: 0.66, a: 1}
+    rocks:
+    - {fileID: 4492320665724187875, guid: 2bfbbf435e94ece4e9f916b7cfb0e02c, type: 3}
+    - {fileID: 1823495872454553952, guid: 2bfbbf435e94ece4e9f916b7cfb0e02c, type: 3}
+    - {fileID: -6825703682546139269, guid: 2bfbbf435e94ece4e9f916b7cfb0e02c, type: 3}
+    - {fileID: 2075474273963283253, guid: 2bfbbf435e94ece4e9f916b7cfb0e02c, type: 3}
+    scrap:
+    - mesh: {fileID: 610176459412748175, guid: 3eda34779b555d647a1358cc41e41471, type: 3}
+      materials:
+      - {fileID: 2100000, guid: ab4ba86ae42dbf94aaedbf00856d2b3b, type: 2}
+      - {fileID: 2100000, guid: 1886789c3fe57cc458bd409bafb88530, type: 2}
+      - {fileID: 2100000, guid: e75f43cd3191e2242bf423bdea1f11ec, type: 2}
+      - {fileID: 2100000, guid: 69c93b5725eeee74294f9a276264125d, type: 2}
+      scale: {x: 2.2, y: 3.2}
+      sink: 0.12
+    - mesh: {fileID: -3131786985190907574, guid: 3eda34779b555d647a1358cc41e41471, type: 3}
+      materials:
+      - {fileID: 2100000, guid: 1886789c3fe57cc458bd409bafb88530, type: 2}
+      - {fileID: 2100000, guid: e75f43cd3191e2242bf423bdea1f11ec, type: 2}
+      - {fileID: 2100000, guid: 69c93b5725eeee74294f9a276264125d, type: 2}
+      scale: {x: 2.2, y: 3.2}
+      sink: 0.12
   levels:
   - {fileID: 11400000, guid: a944b265046179249a40d6f861159fc9, type: 2}
   - {fileID: 11400000, guid: 8829a752d261ddb448a2e4c2a2ab6bec, type: 2}

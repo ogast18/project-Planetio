@@ -540,7 +540,7 @@ public class EnemyController : MonoBehaviour
         float len = d.magnitude;
         if (len < 0.01f) return false;
 
-        int n = Physics.RaycastNonAlloc(a, d / len, hitBuffer, len, ~0, QueryTriggerInteraction.Ignore);
+        int n = Physics.RaycastNonAlloc(a, d / len, hitBuffer, len, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);   // sight crosses drops
         for (int i = 0; i < n; i++)
         {
             Collider c = hitBuffer[i].collider;

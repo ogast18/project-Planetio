@@ -272,7 +272,7 @@ public class TurretWeapon : MonoBehaviour
     // so the beam knows what it hit.
     float WallDistance(Vector3 origin, Vector3 dir, float maxDistance, Health ignore = null)
     {
-        int n = Physics.RaycastNonAlloc(origin, dir, hitBuffer, maxDistance, ~0, QueryTriggerInteraction.Ignore);
+        int n = Physics.RaycastNonAlloc(origin, dir, hitBuffer, maxDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         float best = maxDistance;
         wallHealth = null;
 
@@ -299,7 +299,7 @@ public class TurretWeapon : MonoBehaviour
     // Our own vehicle and friendly things don't count.
     bool SolidAhead(Vector3 origin, Vector3 dir, float maxDistance)
     {
-        int n = Physics.RaycastNonAlloc(origin, dir, hitBuffer, maxDistance, ~0, QueryTriggerInteraction.Ignore);
+        int n = Physics.RaycastNonAlloc(origin, dir, hitBuffer, maxDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
         for (int i = 0; i < n; i++)
         {

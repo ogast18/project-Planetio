@@ -14,6 +14,10 @@ public class CameraFollow : MonoBehaviour
     public float pitch = 90f;          // 90 = straight down, lower = tilted toward the horizon
     public float distance = 22f;       // how far the camera is from the point it looks at
     public Vector2 offset = Vector2.zero; // shifts the look-at point on the ground (x, z)
+    [Tooltip("Metres the view may go past the map's rectangle, to show the land around it (levels with a MapLand)")]
+    public float lookBeyond = 5f;
+    [Tooltip("Whole-map view with land: shifted this far towards the camera's side, to show the cliffs there")]
+    public float overviewSouth = 2f;
 
     [Header("Feel (tune these)")]
     public float smoothTime = 0.12f;   // smaller = tighter follow, 0 = glued to the vehicle
@@ -118,7 +122,7 @@ public class CameraFollow : MonoBehaviour
         // Half of the map's height, or of its width converted to height, whichever needs more room.
         float halfH = Mathf.Max(map.Size.y * 0.5f, map.Size.x * 0.5f / cam.aspect) * 1.1f;
 
-        focus = new Vector3(map.transform.position.x, 0f, map.transform.position.z);
+        focus = new Vector3(map.transform.position.x, 0f, map.transform.position.z - (map.land != null ? overviewSouth : 0f));
         if (cam.orthographic)
         {
             cam.orthographicSize = halfH;
@@ -141,8 +145,9 @@ public class CameraFollow : MonoBehaviour
             float halfW = halfH * cam.aspect;
 
             Vector3 c = map.transform.position;
-            float maxX = Mathf.Max(0f, map.Size.x * 0.5f - halfW);
-            float maxZ = Mathf.Max(0f, map.Size.y * 0.5f - halfH);
+            float beyond = map.land != null ? lookBeyond : 0f;
+            float maxX = Mathf.Max(0f, map.Size.x * 0.5f + beyond - halfW);
+            float maxZ = Mathf.Max(0f, map.Size.y * 0.5f + beyond - halfH);
 
             goal.x = Mathf.Clamp(goal.x, c.x - maxX, c.x + maxX);
             goal.z = Mathf.Clamp(goal.z, c.z - maxZ, c.z + maxZ);

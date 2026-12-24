@@ -67,6 +67,35 @@ public class PlanetLight
     public VolumeProfile profile;
 }
 
+// A big scrap heap that stands on the land around a level (only to be looked at).
+[System.Serializable]
+public class LandProp
+{
+    public Mesh mesh;
+    [Tooltip("One per submesh")]
+    public Material[] materials;
+    public Vector2 scale = new Vector2(1.8f, 2.6f);
+    [Range(0f, 0.6f), Tooltip("Share of the height that is buried")]
+    public float sink = 0.12f;
+}
+
+// The look of the land around a planet's levels. Each level's shape is its own MapLand asset.
+[System.Serializable]
+public class PlanetLandscape
+{
+    [Tooltip("Planetio/Land materials; the bake copies the ground and wall textures into them")]
+    public Material land;
+    [Tooltip("The same without normal maps, for LOW graphics")]
+    public Material landLow;
+    public Material water;
+    [Min(0.5f), Tooltip("World units one rock texture tile covers")]
+    public float rockTileSize = 4f;
+    public Color rockTint = new Color(0.93f, 0.76f, 0.6f);
+    [Tooltip("Rock shapes the bake thins out and buries along the edge")]
+    public Mesh[] rocks;
+    public LandProp[] scrap;
+}
+
 // A planet: a list of levels played in order. Winning the last one captures the planet,
 // and a captured planet produces its materials every real-time hour (see Campaign).
 [CreateAssetMenu(fileName = "NewPlanet", menuName = "Planetio/Planet")]
@@ -93,6 +122,9 @@ public class PlanetDef : ScriptableObject
     public ObstacleType[] obstacles;
     [Tooltip("Another number gives every level of this planet another obstacle layout")]
     public int obstacleSeed;
+
+    [Tooltip("Materials and rocks of the land around the levels (used when baking MapLand assets)")]
+    public PlanetLandscape landscape;
 
     [Tooltip("In play order. Level n unlocks when level n-1 is won")]
     public LevelDef[] levels;

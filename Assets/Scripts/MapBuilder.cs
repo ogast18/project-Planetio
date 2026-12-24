@@ -1,7 +1,8 @@
 using UnityEngine;
 
-// Builds a simple 3D test arena from colored boxes when the game starts:
-// a ground, a faint grid (so you can SEE movement) and a solid border with colliders.
+// Builds the arena when the game starts: the ground and what stops you at its edge. With a MapLand asset the edge is
+// its outline, with cliffs, mountains and sea around it (Landscape). Without one (hangar stage, SampleScene) it is a
+// rectangle of colored boxes: a ground, a faint grid (so you can SEE movement) and a solid border with colliders.
 // If the planet being played has a ground material, the ground uses it (tiled) and the grid is left out:
 // the texture already shows movement.
 // Put this on an empty object called "Map" at position (0, 0, 0).
@@ -12,6 +13,13 @@ public class MapBuilder : MonoBehaviour
     public float gridSpacing = 4f;
     public float borderThickness = 1.5f;
     public float wallHeight = 1.5f;
+
+    [Header("Outline and land of this level")]
+    [Tooltip("Empty = a rectangle of this size with border walls")]
+    public MapLand land;
+
+    // Built-in "Ignore Raycast": the barrier above a drop. Bullets and lines of sight pass, bodies do not.
+    public const int OpenEdgeLayer = 2;
 
     [Header("Colors")]
     public Color groundColor = new Color(0.16f, 0.18f, 0.22f);
@@ -24,6 +32,14 @@ public class MapBuilder : MonoBehaviour
     [HideInInspector] public bool scenery = true;   // ground cover and obstacles; the hangar stage turns it off
 
     public Vector2 Size => size;
+
+    // True if the point (X/Z only) is inside the playable area, at least margin metres from its edge.
+    public bool Contains(Vector3 point, float margin = 0f)
+    {
+        float x = point.x - transform.position.x, z = point.z - transform.position.z;
+        if (land != null) return land.SignedDistance(x, z) >= margin;
+        return Mathf.Abs(x) <= size.x * 0.5f - margin && Mathf.Abs(z) <= size.y * 0.5f - margin;
+    }
 
     Material groundMat, gridMat, borderMat;
     bool wallTextured;
@@ -44,13 +60,22 @@ public class MapBuilder : MonoBehaviour
         wallTextured = planet != null && planet.wallMaterial != null;
         borderMat = wallTextured ? new Material(planet.wallMaterial) : MakeMat(baseMat, borderColor);
 
-        BuildGround();
-        if (!textured)
+        GameObject ground = BuildGround();
+        if (land != null)
         {
-            gridMat = MakeMat(baseMat, gridColor);
-            BuildGrid();
+            // The land mesh draws the ground too (it has canyons cut into it); the box only stays for its collider.
+            ground.GetComponent<Renderer>().enabled = false;
+            gameObject.AddComponent<Landscape>().Init(land);
         }
-        BuildBorder();
+        else
+        {
+            if (!textured)
+            {
+                gridMat = MakeMat(baseMat, gridColor);
+                BuildGrid();
+            }
+            BuildBorder();
+        }
 
         // Both place themselves in Start, when the walls and mud of the level exist: first the obstacles, then the cover.
         if (!scenery || planet == null) return;
@@ -96,10 +121,10 @@ public class MapBuilder : MonoBehaviour
         return borrowed;
     }
 
-    void BuildGround()
+    GameObject BuildGround()
     {
         // Top surface sits at y = 0.
-        MakeBox("Ground", new Vector3(0f, -0.1f, 0f), new Vector3(size.x, 0.2f, size.y), groundMat, true);
+        return MakeBox("Ground", new Vector3(0f, -0.1f, 0f), new Vector3(size.x, 0.2f, size.y), groundMat, true);
     }
 
     void BuildGrid()
@@ -136,8 +161,8 @@ public class MapBuilder : MonoBehaviour
 
         // A textured wall becomes a row of irregular rocks (UVs in metres, so the texture keeps its size).
         if (wallTextured)
-            foreach (GameObject w in walls)
-                RockWall.Build(w.GetComponent<MeshFilter>(), 2f, wallMeshes);
+            for (int i = 0; i < walls.Length; i++)
+                RockWall.Build(walls[i].GetComponent<MeshFilter>(), 2f, wallMeshes);
     }
 
     void OnDestroy()

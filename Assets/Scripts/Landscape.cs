@@ -1,0 +1,102 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+// Shows a level's baked land (see MapLand) and stops everything at its outline. MapBuilder adds it. The meshes are
+// assets, so nothing is generated or has to be destroyed here.
+public class Landscape : MonoBehaviour
+{
+    const float BarrierThickness = 2f;   // outwards from the outline, so a hard knockback cannot tunnel through
+
+    MapLand land;
+    MeshFilter[] chunks;
+    MeshRenderer[] chunkRenderers;
+    GameObject[] details;                // scrap heaps left out on LOW
+    int built = -1;
+
+    public void Init(MapLand mapLand)
+    {
+        land = mapLand;
+        BuildBarrier();
+
+        PlanetLandscape look = land.planet.landscape;
+        var root = new GameObject("Land").transform;
+        root.SetParent(transform, false);
+
+        int count = land.high.Length;
+        chunks = new MeshFilter[count];
+        chunkRenderers = new MeshRenderer[count];
+        for (int i = 0; i < count; i++)
+        {
+            chunkRenderers[i] = Show(root, "Chunk", null, look.land);
+            chunks[i] = chunkRenderers[i].GetComponent<MeshFilter>();
+        }
+        if (land.water != null) Show(root, "Water", land.water, look.water);
+
+        details = new GameObject[land.scrap.Length];
+        for (int i = 0; i < land.scrap.Length; i++)
+        {
+            LandPlacement p = land.scrap[i];
+            LandProp prop = look.scrap[p.prop];
+            MeshRenderer r = Show(root, "Scrap", prop.mesh, null);
+            r.sharedMaterials = prop.materials;
+            r.transform.localPosition = p.position;
+            r.transform.localRotation = p.rotation;
+            r.transform.localScale = Vector3.one * p.scale;
+            if (p.detail) details[i] = r.gameObject;
+        }
+        Apply();
+    }
+
+    void Update()
+    {
+        if (built != PerformanceSettings.CurrentGraphics) Apply();   // the setting was changed live
+    }
+
+    void Apply()
+    {
+        built = PerformanceSettings.CurrentGraphics;
+        Mesh[] meshes = built >= 2 ? land.high : land.low;
+        Material material = built == 0 ? land.planet.landscape.landLow : land.planet.landscape.land;
+        for (int i = 0; i < chunks.Length; i++)
+        {
+            chunks[i].sharedMesh = meshes[i];
+            chunkRenderers[i].sharedMaterial = material;
+        }
+        foreach (GameObject d in details)
+            if (d != null) d.SetActive(built > 0);
+    }
+
+    // Shadows are baked into the land's vertex colours: it only receives the real ones (vehicles, obstacles).
+    static MeshRenderer Show(Transform parent, string name, Mesh mesh, Material material)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.AddComponent<MeshRenderer>();
+        r.sharedMaterial = material;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        return r;
+    }
+
+    // One box per outline segment, its inner face on the outline. Direct children of the map, like the border walls
+    // were, so Obstacles does not take them for props. Drops go on the Ignore Raycast layer: they stop bodies, but
+    // bullets and lines of sight (Physics.DefaultRaycastLayers) pass over them.
+    void BuildBarrier()
+    {
+        Vector2[] line = land.outline;
+        for (int i = 0; i < line.Length; i++)
+        {
+            Vector2 a = line[i], b = line[(i + 1) % line.Length], along = b - a;
+            float length = along.magnitude;
+            var outward = new Vector2(along.y, -along.x) / length;    // the loop is counter-clockwise
+            Vector2 mid = (a + b) * 0.5f + outward * (BarrierThickness * 0.5f);
+
+            var go = new GameObject("Edge");
+            if (land.openEdge[i]) go.layer = MapBuilder.OpenEdgeLayer;
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(mid.x, 1f, mid.y);
+            go.transform.localRotation = Quaternion.LookRotation(new Vector3(along.x, 0f, along.y));
+            go.AddComponent<BoxCollider>().size = new Vector3(BarrierThickness, 4f, length + 0.1f);
+        }
+    }
+}

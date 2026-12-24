@@ -703,6 +703,8 @@ MonoBehaviour:
   pitch: 60
   distance: 22
   offset: {x: 0, y: 0}
+  lookBeyond: 5
+  overviewSouth: 2
   smoothTime: 0.12
 --- !u!1 &616160934
 GameObject:
@@ -1277,10 +1279,12 @@ MonoBehaviour:
   gridSpacing: 4
   borderThickness: 1.5
   wallHeight: 1.5
+  land: {fileID: 11400000, guid: 6b7c9d42c8c2267489399b2cb292452a, type: 2}
   groundColor: {r: 0.16, g: 0.18, b: 0.22, a: 1}
   gridColor: {r: 1, g: 1, b: 1, a: 0.07}
   borderColor: {r: 0.85, g: 0.35, b: 0.25, a: 1}
   baseMaterial: {fileID: 2100000, guid: 934cd860da56a4142bc851c159869437, type: 2}
+  scenery: 1
 --- !u!4 &1065001596
 Transform:
   m_ObjectHideFlags: 0
@@ -2278,6 +2282,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FireButton
   idleColor: {r: 0.49803922, g: 0.83137256, b: 0.9019608, a: 0.5882353}
   heldColor: {r: 0.49803922, g: 0.83137256, b: 0.9019608, a: 1}
+  chargeColor: {r: 1, g: 1, b: 1, a: 1}
+  lockedColor: {r: 1, g: 0.3529412, b: 0.12156863, a: 1}
 --- !u!114 &2028912236
 MonoBehaviour:
   m_ObjectHideFlags: 0
