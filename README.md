@@ -134,28 +134,34 @@ Enemies drop materials and blueprints depending on their type. Tanky enemies dro
 What is left for the demo, in order:
 
 1. **Better graphics** (see below), one step at a time.
-2. **The world in the menus (done):** the hangar stands in the land of the level the player is at, with the same light. The planet on the PLANETS page gets its own map from orbit, with seas, mountain ranges, canyons and drifting dust storms that match its levels, at a realistic scale.
-3. **Natural enemy spawning**, right after the new map edges. Every entrance gives a short warning (dust, shaking, sound), and enemies neither take nor deal damage until they are out.
+2. **Natural enemy spawning (in progress, before the rest of 1).** Every entrance gives a short warning (dust, shaking, sound), and enemies neither take nor deal damage until they are out.
    - **Cave** in a mountain or cliff face: the main entrance, for Warriors and Throwers. The Warlord comes out of a big cave with a camera shake.
    - **Scrap heap** that shakes and bursts open: Detonators.
    - **Drop pods** with a growing shadow on the ground: the enemies the Warlord calls.
+   - Status: caves and scrap heaps were tested in levels 1 and 2. Left: test the drop pods (never run yet) and level 3, make the caves look better (flat black inside, hard edge on the sand, angular rocks), make the dust visible, put cover scrap back in level 3, check LOW graphics and performance.
    - Later planets: burrowing out of the ground, climbing over a cliff edge, a transport with a ramp, coming out of the sea, organic nests.
-4. **Safe save file:** a crash, a kill or a full disk while saving must not lose progress. Write to a temporary file first, then swap it in and keep the previous save as a backup. If the save cannot be read, load the backup instead of starting over.
-5. **Camera look-ahead:** the camera shifts a little towards where the turret points, slowly and smoothly, so the player sees more of what they aim at. It stays inside the map limits. Shift distance and speed are tunable.
-6. **First phone test:** FPS on a real phone, as soon as the user wants a build. Until then all numbers are from the PC.
-7. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.
+3. **Safe save file:** a crash, a kill or a full disk while saving must not lose progress. Write to a temporary file first, then swap it in and keep the previous save as a backup. If the save cannot be read, load the backup instead of starting over.
+4. **Camera look-ahead (written, not tested in motion):** the camera shifts a little towards where the turret points, slowly and smoothly, so the player sees more of what they aim at. It stays inside the map limits. Shift distance and speed are tunable.
+5. **First phone test:** FPS on a real phone, as soon as the user wants a build. Until then all numbers are from the PC.
+6. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.
    - **Sound variations**, once all the sounds are in: 3-4 versions of every sound effect that differ in length, bass, pitch and character, so repeated shots, hits and explosions do not sound the same. The game picks one at random and never the same one twice in a row.
-8. **Auto-aim** option in the settings.
-9. **Build cleanup:** remove `SampleScene` and unused assets from the build, add an app icon.
-10. **Full playthrough on a phone:** FPS, balance and bugs.
+7. **Auto-aim** option in the settings.
+8. **Build cleanup:** remove `SampleScene` and unused assets from the build, add an app icon.
+9. **Full playthrough on a phone:** FPS, balance and bugs.
 
-Done: ending screen, ground cover, boulders and scrap heaps, Warlord and Detonator fixes, attributes in the blueprint list, upgrade arrows, light and picture (graphics step 1).
+### Done so far
+
+- **Screens:** level path on the planet, round planet with an atmosphere, "PLANET CAPTURED" ending screen, attributes in the blueprint list, upgrade arrows.
+- **The world in the menus:** the hangar stands in the land of the level the player is at, with the same light. The planet has its own map from orbit, with seas, mountain ranges, canyons and drifting dust.
+- **Environment:** ground cover, boulders and scrap heaps, new light and picture, natural map edges instead of border walls.
+- **Fixes:** the Warlord no longer gets stuck on its summons, bullets hit Detonators and other small enemies, the "Enemies left" text no longer covers the boss bar.
+- **Performance:** 60 FPS is the default, 120 stays as an option.
 
 ### Better graphics, in order
 
 1. **Light and picture (done):** soft directional shadows (shadow mapping), HDR with a soft bloom, film-like color grading, ambient occlusion on HIGH.
 2. **PBR materials:** roughness, metal and occlusion maps for ground, rocks, walls and scrap.
-3. **Map edges and the world outside (done):** no border walls. Each level has its own irregular outline, and the land itself stops you: layered mountains in the north, canyons or a sea in the south, ravines and scrap fields at the sides. The land is baked in the editor, so it costs nothing at level start. To change a level, select its `Land_L*` asset in `Assets/Data/Campaign`, drag the points in the Scene view (with the level's scene open) and press **Bake**, or use **Planetio > Bake All Land**. Every obstacle, spawner and passage must stay inside the outline.
+3. **Map edges and the world outside (done):** no border walls. Each level has its own irregular outline, and the land itself stops you: layered mountains in the north, canyons or a sea in the south, ravines and scrap fields at the sides. The land is baked in the editor, so it costs nothing at level start. To change a level, select its `Land_L*` asset in `Assets/Data/Campaign/Resources`, drag the points in the Scene view (with the level's scene open) and press **Bake**, or use **Planetio > Bake All Land**. Every obstacle, spawner and passage must stay inside the outline.
 4. **Liquids:** one animated shader for water, mud, acid (glows green), lava (glows orange) and ice, with reflections. Real planar reflections draw the scene twice, so only on HIGH and only where a level has a lake; elsewhere a baked reflection.
 5. **Air and weather:** height fog and light shafts (cheap versions, not true volumetrics, except where HIGH can afford it), dust, rain and snow, chosen per level.
 6. **Trees**, and grass that sways in the wind.
