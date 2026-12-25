@@ -25,6 +25,14 @@ public class TurretVisual : MonoBehaviour
     [Header("Muzzle flash (optional)")]
     [SerializeField] ParticleSystem muzzleFlash;
 
+    [Header("Accent light (scaled by the graphics setting: off on LOW)")]
+    [Tooltip("Colour that glowing parts spill around the turret (tier 3's cyan strips). Alpha 0 = none")]
+    [SerializeField] Color accentLight = Color.clear;
+    [SerializeField] float accentIntensity = 1.5f;
+    [SerializeField] float accentRange = 2f;
+
+    const float AccentHeight = 0.6f;   // metres above the turret's pivot
+
     public Transform Muzzle => muzzle;
     public float ModelYaw => modelYaw;
 
@@ -57,6 +65,9 @@ public class TurretVisual : MonoBehaviour
             float s = parent ? Mathf.Max(0.0001f, parent.lossyScale.y) : 1f;
             localDistance = recoilDistance / s;
         }
+
+        if (accentLight.a > 0f)
+            GlowLight.Add(transform, Root.position + Vector3.up * AccentHeight, accentLight, accentIntensity, accentRange);
     }
 
     /// <summary>Called every time the turret fires.</summary>

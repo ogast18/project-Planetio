@@ -1,4 +1,4 @@
-# usage: blender -b --python bases.py -- OUT TIER [quick]
+# usage: blender -b --python bases.py -- OUT TIER [quick|mask]
 # The player base (lander ship) per tier, on top of hk.py. Metres, front (door) -Y, up Z, ground z = 0, legs deployed.
 # T1 = plain light hull, T2 = armour plates, T3 = dark armour + neon cyan (same tier language as hulls and turrets).
 # Tier N has N attribute sockets on the roof (Base_Slot_1..N) and a lid for each (Base_Cap_1..N, shown only when the
@@ -12,7 +12,7 @@ import hk
 from hk import box, plate, lathe, tube, bolts, group
 from attrs import SPEC, ARM, ROOF, UP
 
-SPEC = dict(SPEC, glass=dict(a=(.40, .72, .82), emit=(.10, .32, .40)), inside=dict(a=(.09, .10, .11), edge=.2, chips=0, dust=.2),
+SPEC = dict(SPEC, glass=dict(a=(.13, .17, .21), emit=(.012, .018, .024)), inside=dict(a=(.09, .10, .11), edge=.2, chips=0, dust=.2),
             deck=dict(a=(.24, .26, .29), b=(.30, .32, .35), wear=(.55, .56, .58), edge=.7, dust=.12, dust_h=3))
 OCT = math.radians(22.5); HALF = 2.2; C = math.cos(OCT); R = HALF / C; FLOOR = .3; TOP = 1.67      # TOP: apothem of the roof platform
 DOOR_W, DOOR_H, DOOR_Z = 2.0, 1.5, FLOOR + .05
@@ -192,6 +192,8 @@ if __name__ == "__main__":
     os.makedirs(out, exist_ok=True); base = os.path.join(out, name)
     hk.reset(); hull(T); door(T); leg(T); cap(T); tool(T); siren(T)
     o, groups = hk.assemble(SPEC, name)
+    if "mask" in a: hk.bake_mask(o, groups, 1024, os.path.join(out, name), f"Blender/{name}.blend"); sys.exit()
+    if "colour" in a: hk.bake(o, 1024, os.path.join(out, name), 1, (groups, f"Blender/{name}.blend")); sys.exit()
     paths = None if quick else hk.bake(o, 1024, base, 1)
     D = (0, -HALF - .02, DOOR_Z); P0 = (0, 0, 0); cp = lambda i: (*SLOTS[i], ROOF)
     legs = {"Leg_FL": 225, "Leg_FR": 315, "Leg_BL": 135, "Leg_BR": 45}

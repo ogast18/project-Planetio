@@ -20,6 +20,14 @@ public class FlameTurretVisual : TurretVisual
     const float FlameRate = 130f;        // puffs per second
     const float NozzleRadius = 0.03f;
 
+    // Light of the flame
+    const float FireLightIntensity = 8f;
+    const float FireLightRange = 5f;
+    const float FireLightAlong = 0.4f;      // share of the range in front of the muzzle
+    const float FireFlickerSpeed = 14f;
+    const float FireFlicker = 0.35f;        // share of the intensity that flickers
+    GlowLight fireLight;
+
     // Flames against solid things
     const float PuffStartRadius = 0.15f;    // metres a puff keeps clear of surfaces when it leaves the barrel
     const float PuffEndRadius = 0.7f;       // the same at the end of its life; less than it looks, so flames lick the surface
@@ -59,6 +67,9 @@ public class FlameTurretVisual : TurretVisual
         base.Initialize(turretRoot);
         FindCapsules();
         SetUpFlame();
+
+        fireLight = GlowLight.Add(transform, transform.position, Vfx.PlayerFire, FireLightIntensity, FireLightRange);
+        fireLight.Level = 0f;
     }
 
     void SetUpFlame()
@@ -99,8 +110,12 @@ public class FlameTurretVisual : TurretVisual
         size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.15f), new Keyframe(0.35f, 0.55f), new Keyframe(1f, 1f)));
 
         // Big soft puffs that glow into each other, so they read as one flame and not as separate sparks.
-        var mat = Resources.Load<Material>("VfxParticle");
-        if (mat != null) flame.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
+        var mat = Vfx.FireMaterial;
+        if (mat != null)
+        {
+            flame.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
+            Vfx.UseTile(flame, Vfx.CloudTile);
+        }
         main.startColor = Color.white;
         var fade = flame.colorOverLifetime;
         fade.enabled = true;
@@ -121,6 +136,7 @@ public class FlameTurretVisual : TurretVisual
     public override void OnFireStop()
     {
         base.OnFireStop();
+        if (fireLight) fireLight.Level = 0f;
         if (flame) flame.Stop(true, ParticleSystemStopBehavior.StopEmitting);   // no new flames, the ones out fade away
     }
 
@@ -131,10 +147,23 @@ public class FlameTurretVisual : TurretVisual
         base.Update();
         if (Root == null || Weapon == null) return;
         Reload();
-        if (!flame || !Weapon.IsFiring) return;
+        if (!flame || !Weapon.IsFiring)
+        {
+            fireLight.Level = 0f;
+            return;
+        }
 
         Aim();
         if (!flame.isEmitting) flame.Play(true);
+        LightFlame();
+    }
+
+    // Part-way along the flame, flickering.
+    void LightFlame()
+    {
+        Vector3 from = Muzzle ? Muzzle.position : flame.transform.position;
+        fireLight.transform.position = from + Root.forward * (Weapon.Range * FireLightAlong) + Vector3.up * 0.2f;
+        fireLight.Level = 1f - FireFlicker * Mathf.PerlinNoise(Time.time * FireFlickerSpeed, 0.5f);
     }
 
     // Follows the muzzle, and fits the reach and width to what the weapon damages right now.

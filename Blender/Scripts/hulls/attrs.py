@@ -1,4 +1,4 @@
-# usage: blender -b --python attrs.py -- OUT SpikeWall|RegenReactor|RepairBay|RepairBeacon|SalvageScanner TIER [quick]
+# usage: blender -b --python attrs.py -- OUT SpikeWall|RegenReactor|RepairBay|RepairBeacon|SalvageScanner TIER [quick|mask]
 # Base attribute kit on top of hk.py. Lander base space: metres, front -Y (door), up Z, ground z = 0.
 # Hull: octagon, apothem 2.2 (diagonal plates 2.26), walls to z 2.2, roof slope to a flat platform (apothem 1.67, z 2.87), dome r .62.
 # Roof attributes plug into the sockets of bases.py; SpikeWall and RepairBay have their own place on the hull.
@@ -184,6 +184,7 @@ if __name__ == "__main__":
     os.makedirs(out, exist_ok=True); name = f"{kind}_T{T}"
     hk.reset(); group("Hull"); B = KINDS[kind](T) or {}
     o, groups = hk.assemble(SPEC, name); base = os.path.join(out, name)
+    if "mask" in a: hk.bake_mask(o, groups, 256, os.path.join(out, name), f"Blender/{name}.blend"); sys.exit()
     paths = None if quick else hk.bake(o, 256, base)
     R = hk.split(o, groups, B.get("piv", {}), {}, {}); bpy.data.objects.remove(o)
     if not quick:

@@ -93,7 +93,8 @@ public class DropPod : MonoBehaviour
         {
             quad = new Mesh { name = "Pod shadow" };
             quad.vertices = new[] { new Vector3(-0.5f, 0f, -0.5f), new Vector3(-0.5f, 0f, 0.5f), new Vector3(0.5f, 0f, 0.5f), new Vector3(0.5f, 0f, -0.5f) };
-            quad.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            // The soft dot: the bottom right tile of the effects atlas.
+            quad.uv = new[] { new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0f) };
             quad.colors = new[] { Color.white, Color.white, Color.white, Color.white };
             quad.triangles = new[] { 0, 1, 2, 0, 2, 3 };
         }

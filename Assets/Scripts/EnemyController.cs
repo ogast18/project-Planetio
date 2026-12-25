@@ -86,6 +86,12 @@ public class EnemyController : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         health = GetComponent<Health>();
         reportHit = CreditDamage;
+        // For good, not per enable: it can be killed while Emerger has this script switched off.
+        if (health != null)
+        {
+            health.Pushed += OnPushed;
+            health.Died += OnDied;
+        }
         if (stats != null && stats.mechanical) DamageSmoke.Attach(health, health.radius, health.radius);
 
         // Set here so you don't have to configure the Rigidbody by hand.
@@ -131,21 +137,11 @@ public class EnemyController : MonoBehaviour
     {
         ResetState();
         All.Add(this);
-        if (health != null)
-        {
-            health.Pushed += OnPushed;
-            health.Died += OnDied;
-        }
     }
 
     void OnDisable()
     {
         All.Remove(this);
-        if (health != null)
-        {
-            health.Pushed -= OnPushed;
-            health.Died -= OnDied;
-        }
     }
 
     void OnPushed(Vector3 velocity) { pushVelocity = velocity * (1f - s.knockbackResistance); }
@@ -153,9 +149,12 @@ public class EnemyController : MonoBehaviour
     // Died without dealing damage = a bad place to go. The NavGrid works out how bad.
     void OnDied(Health h)
     {
-        if (stats == null) return;
-        NavGrid.Instance.RecordDeath(transform.position, damageDealt, s.damage);
-        LootPickup.Drop(stats, transform.position);   // also when a kamikaze blew itself up: it still died
+        if (stats == null || health.untouchable) return;   // unseen: killed with the boss before it came out
+
+        // Shot inside a cave: the loot lies in front of it, where the vehicle can reach it.
+        Vector3 ground = health.emerging ? Emerger.For(gameObject).ExitPoint : transform.position;
+        NavGrid.Instance.RecordDeath(ground, damageDealt, s.damage);
+        LootPickup.Drop(stats, ground);   // also when a kamikaze blew itself up: it still died
 
         // A kamikaze that blew itself up already played its explosion.
         if (exploded) return;

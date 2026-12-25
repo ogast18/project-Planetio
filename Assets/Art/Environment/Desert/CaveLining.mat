@@ -25,10 +25,10 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Boost: 3
+    - _Boost: 0.25
     - _Cull: 2
     - _Front: -2
-    - _Shade: 3
+    - _Shade: 2.2
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

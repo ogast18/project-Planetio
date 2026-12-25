@@ -9,7 +9,9 @@ public class Entrance : MonoBehaviour
     public static readonly List<Entrance> All = new List<Entrance>();
 
     // Where on the lane things are, in metres behind the model's pivot (cave: threshold, nest: hollow).
-    const float CaveDepth = 3.5f, BigCaveDepth = 4.6f;  // where a walker starts, unseen under the roof
+    const float CaveDepth = 7.4f, BigCaveDepth = 9.2f; // where a walker starts: behind the tunnel's back wall, so it walks out of the dark
+    const float CaveEnd = 4.2f, BigCaveEnd = 5f;        // how deep the camera sees: shots stop here, and enemies can be hurt from here on
+    const float CaveHalfWidth = 1.6f, BigCaveHalfWidth = 2.3f;   // of the tunnel; the rock leaves 1.5 / 2.2 free
     const float CaveHold = -0.2f, NestHold = -1.2f;     // where it waits if the exit is blocked (negative = before the pivot)
 
     const float ShakeTime = 0.7f, FlyTime = 0.55f, CloseTime = 0.6f, IdleToClose = 2.5f;
@@ -47,8 +49,8 @@ public class Entrance : MonoBehaviour
         map = builder;
         Kind = data.kind;
         Forward = transform.forward;
-        dust = groundColor;
-        dust.a = 0.55f;
+        dust = Color.Lerp(groundColor, Color.white, 0.4f);   // paler than the sand, or it does not show against it
+        dust.a = 0.8f;
         depth = Kind == EntranceKind.ScrapNest ? 0f : Kind == EntranceKind.BigCave ? BigCaveDepth : CaveDepth;
 
         // The first point along the lane that is inside the arena.
@@ -56,6 +58,31 @@ public class Entrance : MonoBehaviour
         for (exit = 0f; exit < 8f && !map.Contains(p + Forward * exit, 0.2f); exit += 0.25f) { }
 
         if (Kind == EntranceKind.ScrapNest) InitNest();
+        else BuildTunnel();
+    }
+
+    public static float HalfWidth(EntranceKind kind) => kind == EntranceKind.BigCave ? BigCaveHalfWidth : CaveHalfWidth;
+
+    // The barrier lets shots into the mouth (see Landscape), so something has to stop them: the tunnel's two sides, and the dark.
+    // A direct child of the map, like the barrier, so Obstacles does not take it for a prop.
+    void BuildTunnel()
+    {
+        var go = new GameObject("Tunnel");
+        go.transform.SetParent(map.transform, false);
+        go.transform.SetPositionAndRotation(transform.position, transform.rotation);
+
+        float half = HalfWidth(Kind), end = Kind == EntranceKind.BigCave ? BigCaveEnd : CaveEnd;
+        float front = exit - 1.5f;   // at least 1 m outside the outline, so no corner reaches into the arena
+        for (int side = -1; side <= 1; side += 2)
+            AddBox(go, new Vector3(side * (half + 0.5f), 1f, (front - end) * 0.5f), new Vector3(1f, 4f, front + end));
+        AddBox(go, new Vector3(0f, 1f, -end - 0.5f), new Vector3(2f * half + 2f, 4f, 1f));
+    }
+
+    static void AddBox(GameObject go, Vector3 centre, Vector3 size)
+    {
+        var box = go.AddComponent<BoxCollider>();
+        box.center = centre;
+        box.size = size;
     }
 
     public void SetCaveModels(MeshRenderer normal, MeshRenderer low)
@@ -123,6 +150,10 @@ public class Entrance : MonoBehaviour
         return p;
     }
 
+    // Where a walker comes into view and can be hurt. A nest has no tunnel: only once it is out.
+    public float ExposeDistance =>
+        Kind == EntranceKind.ScrapNest ? float.MaxValue : depth - (Kind == EntranceKind.BigCave ? BigCaveEnd : CaveEnd);
+
     public float HoldDistance => depth + (Kind == EntranceKind.ScrapNest ? -NestHold : CaveHold);
 
     // Metres along the lane to a spot where a body of this radius stands clear of the edge.
@@ -160,8 +191,8 @@ public class Entrance : MonoBehaviour
         }
         else if (quiet)
         {
-            Vfx.Play(Vfx.Kind.RoofDust, mouth + Vector3.up * 2.6f, dust, 1.2f);
-            Vfx.Play(Vfx.Kind.Dust, mouth, dust, 1f);
+            Vfx.Play(Vfx.Kind.RoofDust, mouth + Vector3.up * 2.6f, dust, 1.6f);
+            Vfx.Play(Vfx.Kind.Dust, mouth, dust, 1.7f);
             Audio.Play(SoundBank.Instance.wallBreak, mouth, 0.25f, 1f);
         }
     }

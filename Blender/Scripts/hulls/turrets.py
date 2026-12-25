@@ -1,4 +1,4 @@
-# usage: blender -b --python turrets.py -- OUT Cannon|Heavy|Shotgun|Minigun|Flame|Laser TIER [quick]
+# usage: blender -b --python turrets.py -- OUT Cannon|Heavy|Shotgun|Minigun|Flame|Laser TIER [quick|mask]
 # Turret kit on top of hk.py. Model metres, front -Y, up Z, the turret turns around (0, 0).
 # T1 = the old shape with detail, T2 = armoured and longer barrel, T3 = heavier, longest barrel, neon cyan.
 import sys, os, math
@@ -189,6 +189,7 @@ if __name__ == "__main__":
     os.makedirs(out, exist_ok=True); name = f"{kind}Turret_T{T}"
     hk.reset(); group("Hull"); B = KINDS[kind](T); pre = B["pre"]
     o, groups = hk.assemble(SPEC, name); base = os.path.join(out, name)
+    if "mask" in a: hk.bake_mask(o, groups, 512, os.path.join(out, name), f"Blender/{name}.blend"); sys.exit()
     paths = None if quick else hk.bake(o, 512, base)
     Rr = hk.split(o, groups, B["piv"], {}, {}); bpy.data.objects.remove(o)
     if not quick:

@@ -55,6 +55,8 @@ public class DamageSmoke : MonoBehaviour
         main.startSize = new ParticleSystem.MinMaxCurve(0.6f * smokeScale, 1.1f * smokeScale);
         main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.4f);
         main.gravityModifier = -0.05f;
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        Vfx.UseTile(ps, Vfx.CloudTile);
 
         var emission = ps.emission;
         emission.rateOverTime = 0f;
@@ -81,6 +83,7 @@ public class DamageSmoke : MonoBehaviour
         var rend = go.GetComponent<ParticleSystemRenderer>();
         rend.renderMode = ParticleSystemRenderMode.Billboard;
         rend.sharedMaterial = mat;
+        rend.sortingFudge = 2f;   // behind the flames
         rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         rend.receiveShadows = false;
 
@@ -101,8 +104,8 @@ public class DamageSmoke : MonoBehaviour
         var main = ps.main;
         var emission = ps.emission;
         emission.rateOverTime = next == 0 ? 0f : next == 1 ? lightRate : heavyRate;
-        if (next == 1) { main.startColor = new Color(0.55f, 0.55f, 0.55f, 0.55f); main.startSize = new ParticleSystem.MinMaxCurve(0.6f * smokeScale, 1.1f * smokeScale); }
-        else if (next == 2) { main.startColor = new Color(0.25f, 0.25f, 0.25f, 0.75f); main.startSize = new ParticleSystem.MinMaxCurve(0.8f * smokeScale, 1.4f * smokeScale); }
+        if (next == 1) { main.startColor = new Color(0.42f, 0.37f, 0.33f, 0.7f); main.startSize = new ParticleSystem.MinMaxCurve(0.6f * smokeScale, 1.1f * smokeScale); }
+        else if (next == 2) { Color dark = Vfx.SmokeColor; dark.a = 0.85f; main.startColor = dark; main.startSize = new ParticleSystem.MinMaxCurve(0.8f * smokeScale, 1.4f * smokeScale); }
 
         if (next == 2 && fire == null) fire = Vfx.StartLoop(Vfx.Kind.Burn, health.transform, fireSize);
         else if (next != 2 && fire != null) { Vfx.StopLoop(fire); fire = null; }

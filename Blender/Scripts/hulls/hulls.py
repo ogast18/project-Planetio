@@ -1,4 +1,4 @@
-# usage: blender -b --python hulls.py -- OUT Wheeled|Tank|Flying TIER [quick]
+# usage: blender -b --python hulls.py -- OUT Wheeled|Tank|Flying TIER [quick|mask]
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -267,6 +267,7 @@ if __name__ == "__main__":
     os.makedirs(out, exist_ok=True); name = f"{kind}_T{T}"
     hk.reset(); hk.group("Hull"); B = {"Wheeled": wheeled, "Tank": tank, "Flying": flying}[kind](T)
     o, groups = hk.assemble(B["spec"], name); base = os.path.join(out, name)
+    if "mask" in a: hk.bake_mask(o, groups, 1024, os.path.join(out, name), f"Blender/Hull_{name}.blend"); sys.exit()
     paths = None if quick else hk.bake(o, 1024, base)
     Rr = hk.split(o, groups, B["pivots"], B["mirror"], B["share"]); bpy.data.objects.remove(o)
     if not quick:

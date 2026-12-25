@@ -36,7 +36,7 @@ public class BreakableWall : MonoBehaviour
 
         Audio.Play(SoundBank.Instance.wallBreak, bounds.center);
         float size = Mathf.Max(bounds.extents.x, bounds.extents.z);
-        Vfx.Play(Vfx.Kind.Explosion, bounds.center, size * 0.5f);
-        Vfx.Play(Vfx.Kind.Death, bounds.center, Color.gray, size);
+        Vfx.Play(Vfx.Kind.Rubble, bounds.center, size * 0.8f);
+        Vfx.Play(Vfx.Kind.Dust, bounds.center, size);
     }
 }

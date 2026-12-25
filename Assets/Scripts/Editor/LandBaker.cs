@@ -408,8 +408,8 @@ public static class LandBaker
     // ---- Entrances -----------------------------------------------------------------
 
     // Flat ground each entrance model needs: full width, and depth behind its pivot (metres).
-    static Vector2 Niche(EntranceKind kind) => kind == EntranceKind.Cave ? new Vector2(4f, 7.5f)
-                                             : kind == EntranceKind.BigCave ? new Vector2(5.5f, 8.5f) : new Vector2(5.4f, 2.6f);
+    static Vector2 Niche(EntranceKind kind) => kind == EntranceKind.Cave ? new Vector2(5.4f, 7.5f)
+                                             : kind == EntranceKind.BigCave ? new Vector2(7.2f, 8.5f) : new Vector2(5.4f, 2.6f);
 
     // p in an entrance's frame: x to its side, y = metres behind the pivot (into the land).
     static Vector2 Local(LandEntrance e, Vector2 p)

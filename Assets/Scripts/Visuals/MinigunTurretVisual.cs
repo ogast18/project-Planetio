@@ -22,6 +22,12 @@ public class MinigunTurretVisual : TurretVisual
     [SerializeField] Color glowColor = new Color(0.45f, 0.012f, 0.006f);   // plain red: brighter values turn yellow with bloom
     [SerializeField, Range(0f, 1f), Tooltip("How much of the metal turns red at full heat")] float maxMix = 0.7f;
 
+    // Light of the hot barrels.
+    static readonly Color HeatLightColor = new Color(1f, 0.25f, 0.05f);
+    const float HeatLightIntensity = 4f;
+    const float HeatLightRange = 2.5f;
+    GlowLight heatLight;
+
     static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -48,6 +54,12 @@ public class MinigunTurretVisual : TurretVisual
             Vector3 fwd = Root.forward;
             spinStart = spinPart.localRotation;
             spinAxis = (parent ? parent.InverseTransformDirection(fwd) : fwd).normalized;
+        }
+
+        if (Muzzle)
+        {
+            heatLight = GlowLight.Add(transform, Muzzle.position + Vector3.up * 0.1f, HeatLightColor, HeatLightIntensity, HeatLightRange);
+            heatLight.Level = 0f;   // cold
         }
     }
 
@@ -80,6 +92,7 @@ public class MinigunTurretVisual : TurretVisual
         float k = Weapon.Load01;
         if (k == shownGlow) return;
         shownGlow = k;
+        if (heatLight) heatLight.Level = k * k;   // only a really hot gun lights its surroundings
         if (barrels == null) FindBarrels();
 
         float mix = maxMix * k;

@@ -4,11 +4,12 @@ import bpy, bmesh, math, os, sys
 import numpy as np
 from mathutils import Vector, Matrix, Euler
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "enemies"))
 import eb2
 from eb2 import _node, _link, _mix, _ramp, _math, _noise, _base, _bump, lin
 
-REPO = "D:/gitlab_projects/PP/project-Planetio/"
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")) + "/"
 PARTS = []        # (group, kind, object)
 GROUP = "Hull"
 
@@ -244,11 +245,21 @@ def tread_texture(path, style, size=128):
 
 
 # ------------------------------------------------------------------ paint
+# (metallic, smoothness) of the parts that are not painted armour; everything else is slightly shiny paint
+SHINE = {"steel": (1, .7), "rim": (1, .7), "barrel": (1, .7), "dark": (.7, .5), "armor2": (.7, .5), "deck": (.7, .5),
+         "tyre": (0, .2), "tread": (0, .2), "bore": (0, .15), "inside": (0, .15), "glass": (.9, .95)}
+
+
 def paint(name, a, b=None, wear=(0.62, 0.63, 0.65), edge=0.9, chips=0.5, scratch=0.5, dust=0.35, dust_h=0.9, spin=False,
-          rough=0.5, seams=(), hazard=None, emit=None, grain=3.0):
+          rough=0.5, seams=(), hazard=None, emit=None, grain=3.0, metal=None, gloss=None):
+    sm, sg = SHINE.get(name, (0, .6) if emit else (.55, .62))
+    metal, gloss = sm if metal is None else metal, sg if gloss is None else gloss
     m, nt, bs, tcn = _base(name); tc = tcn.outputs["Object"]
     a, b, wear = lin(a), lin(b or tuple(x * .82 for x in a)), lin(wear)
-    col = _mix(nt, _ramp(nt, _noise(nt, tc, grain, 6), ((.35, 0), (.65, 1))), a, b)
+    gr = _ramp(nt, _noise(nt, tc, grain, 6), ((.35, 0), (.65, 1)))
+    col = _mix(nt, gr, a, b)
+    # mask (R metallic, G smoothness) follows the colour's own node masks; the grain keeps clean parts from looking flat
+    v = 0 if emit else .08; mk = _mix(nt, gr, (metal, gloss - v, 1), (metal, gloss + v, 1))
     sp = _node(nt, "ShaderNodeSeparateXYZ"); nt.links.new(tc, sp.inputs[0]); ax = {c: sp.outputs[c] for c in "XYZ"}
     if hazard:
         s = _math(nt, "FRACT", _math(nt, "MULTIPLY", _math(nt, "ADD", _math(nt, "ADD", ax["X"], ax["Y"]), ax["Z"]), hazard[1]))
@@ -271,16 +282,20 @@ def paint(name, a, b=None, wear=(0.62, 0.63, 0.65), edge=0.9, chips=0.5, scratch
                 mp = _node(nt, "ShaderNodeMapping"); mp.inputs["Scale"].default_value = sc; nt.links.new(tc, mp.inputs["Vector"])
                 mask = _math(nt, "MAXIMUM", mask, _ramp(nt, _noise(nt, mp.outputs[0], 1.6, 2), ((.71, 0), (.725, scratch))))
         col = _mix(nt, mask, col, wear)
+        if metal: mk = _mix(nt, mask, mk, (1.0, .75, 1))     # bare metal shows through; worn rubber stays rubber
         if dust:
             n = _ramp(nt, _noise(nt, tc, 5, 7, .62), ((.4, .25), (.65, 1)))
             if not spin:
                 mr = _node(nt, "ShaderNodeMapRange"); mr.inputs["From Max"].default_value = dust_h; mr.inputs["To Min"].default_value = 1.0; mr.inputs["To Max"].default_value = .12
                 nt.links.new(ax["Z"], mr.inputs["Value"]); n = _math(nt, "MULTIPLY", n, mr.outputs["Result"])
             col = _mix(nt, _math(nt, "MULTIPLY", n, dust), col, lin((.60, .49, .35)))
+            # doubled: the colour's dust is faint, but even a thin layer must kill the shine (glass keeps its mirror look)
+            if name != "glass": mk = _mix(nt, _math(nt, "MULTIPLY", n, dust * 2, clamp=True), mk, (0, .12, 1))
         h = _math(nt, "ADD", h, _math(nt, "MULTIPLY", _noise(nt, tc, 16, 3), .12))
         _bump(nt, bs, h, .8, .012)
     else:
         bs.inputs["Emission Color"].default_value = lin(emit) + (1,); bs.inputs["Emission Strength"].default_value = 1.0
+    mk.node.name = "MASK"      # unlinked, so the normal bake ignores it
     _link(nt, bs.inputs["Base Color"], col); bs.inputs["Roughness"].default_value = rough
     return m
 
@@ -328,13 +343,19 @@ def assemble(spec, name):
     return o, groups
 
 
-def bake(o, size, out, hi=2):
+def unwrap(o):
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
     bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
     bpy.ops.uv.pack_islands(margin=0.006, rotate=True, shape_method="AABB")
     bpy.ops.object.mode_set(mode="OBJECT"); o.data.uv_layers[0].name = "UVMap"
+
+
+def bake(o, size, out, hi=2, shipped=None):
+    """shipped: (groups, .blend) of a model already in the game: only its colours change, so its UVs, normals and mesh stay."""
+    if shipped: shipped_uvs(o, *shipped); bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    else: unwrap(o)
     sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 12; sc.cycles.use_denoising = False
     sc.world = sc.world or bpy.data.worlds.new("W"); sc.world.light_settings.distance = .35
     b = sc.render.bake; b.use_selected_to_active = False; b.margin = 10; b.margin_type = "EXTEND"; b.use_clear = True; b.normal_space = "TANGENT"
@@ -348,11 +369,68 @@ def bake(o, size, out, hi=2):
         bpy.ops.object.bake(type=typ); R[key] = np.array(img.pixels[:]).reshape(-1, 4); bpy.data.images.remove(img); print("BAKED", key, flush=True)
     R["Color"][:, :3] *= (.4 + .6 * R["AO"][:, :1]); paths = {}
     for key, s in (("Normal", size), ("Color", size), ("Emission", size // 4)):
+        if shipped and key == "Normal": continue
         a = eb2._down(R[key].copy(), s, key == "Normal"); a[:, 3] = 1
         img = bpy.data.images.new(key + "f", s, s, alpha=False)
         if key == "Normal": img.colorspace_settings.name = "Non-Color"
         img.pixels = a.ravel(); paths[key] = img.filepath_raw = out + "_" + key + ".png"; img.file_format = "PNG"; img.save()
     return paths
+
+
+def shipped_uvs(o, groups, blend):
+    """Copies the atlas UVs of the shipped model onto the rebuilt one. Unwrapping again does not repeat them:
+    the face order changes between runs, so the islands get packed differently."""
+    me = o.data; grp = np.zeros(len(me.polygons), np.int32); me.attributes["grp"].data.foreach_get("value", grp)
+    with bpy.data.libraries.load(REPO + blend) as (src, dst): dst.objects = list(src.objects)
+    objs = sorted((q for q in dst.objects if q and q.type == "MESH"), key=lambda q: q.name); used = set()
+    uv = me.uv_layers.new(name="UVMap").data
+    centre = lambda m, faces: sum((m.vertices[i].co for i in {i for p in faces for i in p.vertices}), Vector()) / len({i for p in faces for i in p.vertices})
+    def match(mine, m):
+        faces = [p for p in m.polygons if not m.materials[p.material_index].name.endswith("_Tread")]   # tiled, not in the atlas
+        if len(faces) != len(mine): return None
+        off = centre(me, mine) - centre(m, faces)      # groups are pushed apart in x for the bake
+        t = KDTree(len(faces))
+        for k, q in enumerate(faces): t.insert(q.center + off, k)
+        t.balance(); R = {}
+        for p in mine:
+            for _, k, _ in t.find_range(p.center, 2e-3):
+                q = faces[k]
+                if len(q.vertices) != len(p.vertices) or q.normal.dot(p.normal) < .99: continue
+                qv = [m.vertices[i].co + off for i in q.vertices]
+                near = [min(range(len(qv)), key=lambda j: (qv[j] - me.vertices[i].co).length_squared) for i in p.vertices]
+                if all((qv[j] - me.vertices[i].co).length < 2e-3 for i, j in zip(p.vertices, near)):
+                    for li, j in zip(p.loop_indices, near): R[li] = m.uv_layers["UVMap"].data[q.loop_start + j].uv.copy()
+                    break
+            else: return None
+        return R
+    for g in np.unique(grp):
+        mine = [p for p in me.polygons if grp[p.index] == g]
+        # identical twins (tracks, fuel capsules) have their own islands: try the object named after the group first
+        cand = sorted(objs, key=lambda q: not q.name.endswith(groups[g]))
+        m, found = next(((q.data, r) for q in cand if q.data not in used for r in [match(mine, q.data)] if r), (None, None))
+        assert found, f"{blend}: group {g} does not match the rebuilt geometry"
+        used.add(m)
+        for li, v in found.items(): uv[li].uv = v
+
+
+def bake_mask(o, groups, size, out, blend):
+    """Unity metallic-smoothness map (RGB metallic, A smoothness) in the shipped UV layout, at half the colour's size."""
+    shipped_uvs(o, groups, blend); s = size // 2
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    img = bpy.data.images.new("Mask", s * 2, s * 2, alpha=False); img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(np.tile(np.array((0, .3, 0, 1), np.float32), (s * 2) ** 2))      # outside the islands
+    for ms in o.material_slots:
+        nt = ms.material.node_tree; nd = nt.nodes.new("ShaderNodeTexImage"); nd.image = img; nt.nodes.active = nd
+        em = nt.nodes.new("ShaderNodeEmission"); nt.links.new(nt.nodes["MASK"].outputs[2], em.inputs["Color"])
+        nt.links.new(em.outputs[0], next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL").inputs[0])
+    sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 8; sc.cycles.use_denoising = False
+    b = sc.render.bake; b.use_selected_to_active = False; b.margin = 10; b.margin_type = "EXTEND"; b.use_clear = False
+    bpy.ops.object.bake(type="EMIT")
+    a = eb2._down(np.array(img.pixels[:]).reshape(-1, 4), s)[:, [0, 0, 0, 1]]
+    t = np.clip((a - .08) / .64, 0, 1); a = a * .3 + t * t * (3 - 2 * t) * .7      # more contrast: paint shinier, dust duller (the baked values alone look matt from the game's camera)
+    img = bpy.data.images.new("Maskf", s, s, alpha=True); img.colorspace_settings.name = "Non-Color"
+    img.alpha_mode = "CHANNEL_PACKED"      # alpha is data: RGB must survive where it is low
+    img.pixels = a.ravel(); img.filepath_raw = out + "_Mask.png"; img.file_format = "PNG"; img.save()
 
 
 def split(o, groups, pivots, mirror, share):

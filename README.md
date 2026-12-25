@@ -134,11 +134,11 @@ Enemies drop materials and blueprints depending on their type. Tanky enemies dro
 What is left for the demo, in order:
 
 1. **Better graphics** (see below), one step at a time.
-2. **Natural enemy spawning (in progress, before the rest of 1).** Every entrance gives a short warning (dust, shaking, sound), and enemies neither take nor deal damage until they are out.
+2. **Natural enemy spawning (in progress, before the rest of 1).** Every entrance gives a short warning (dust, shaking, sound), and enemies neither take nor deal damage until they are out. In a cave they can be hurt as soon as they come into view, and shots reach just that far.
    - **Cave** in a mountain or cliff face: the main entrance, for Warriors and Throwers. The Warlord comes out of a big cave with a camera shake.
    - **Scrap heap** that shakes and bursts open: Detonators.
    - **Drop pods** with a growing shadow on the ground: the enemies the Warlord calls.
-   - Status: caves, scrap heaps and drop pods were tested, the pods on a phone in level 3. Left: retest a pod that lands next to a wall (its Warrior once walked through it), make the caves look better (flat black inside, hard edge on the sand, angular rocks), make the dust visible, put cover scrap back in level 3, check LOW graphics.
+   - Status: caves, scrap heaps and drop pods were tested, the pods on a phone in level 3. Left: retest a pod that lands next to a wall (its Warrior once walked through it), play-test the new effects and bullets (orange = yours, green = enemy, cyan = energy), the lights and the flying hull's dust, put cover scrap back in level 3, check LOW graphics on a phone.
    - Later planets: burrowing out of the ground, climbing over a cliff edge, a transport with a ramp, coming out of the sea, organic nests.
 3. **Safe save file (done, not yet tested on a phone):** a crash, a kill or a full disk while saving must not lose progress. Write to a temporary file first, then swap it in and keep the previous save as a backup. If the save cannot be read, load the backup instead of starting over.
 4. **Camera look-ahead (done, tested on a phone):** the camera shifts a little towards where the turret points, slowly and smoothly, so the player sees more of what they aim at. It stays inside the map limits. Shift distance and speed are tunable.
@@ -160,7 +160,7 @@ What is left for the demo, in order:
 ### Better graphics, in order
 
 1. **Light and picture (done):** soft directional shadows (shadow mapping), HDR with a soft bloom, film-like color grading, ambient occlusion on HIGH.
-2. **PBR materials:** roughness, metal and occlusion maps for ground, rocks, walls and scrap.
+2. **PBR materials:** roughness, metal and occlusion maps. Vehicle, turrets and base are done (metal that turns dull where dusty, dark tinted windows). Their glowing parts cast real light: full on HIGH, faint on MEDIUM, off on LOW. Left: scrap, rocks and walls, ground.
 3. **Map edges and the world outside (done):** no border walls. Each level has its own irregular outline, and the land itself stops you: layered mountains in the north, canyons or a sea in the south, ravines and scrap fields at the sides. The land is baked in the editor, so it costs nothing at level start. To change a level, select its `Land_L*` asset in `Assets/Data/Campaign/Resources`, drag the points in the Scene view (with the level's scene open) and press **Bake**, or use **Planetio > Bake All Land**. Every obstacle, spawner and passage must stay inside the outline.
 4. **Liquids:** one animated shader for water, mud, acid (glows green), lava (glows orange) and ice, with reflections. Real planar reflections draw the scene twice, so only on HIGH and only where a level has a lake; elsewhere a baked reflection.
 5. **Air and weather:** height fog and light shafts (cheap versions, not true volumetrics, except where HIGH can afford it), dust, rain and snow, chosen per level.
@@ -199,6 +199,7 @@ Each planet gets its own look, effects and a rule that changes the strategy. Fir
 - Attributes that boost vehicle stats.
 - More planets and more enemy variety, including planet-specific skins and stats.
 - Bosses with unique abilities.
+- Something against camping at the entrances, now that enemies can be shot inside the caves. Ideas: enemies get a buff (armor or speed) while the vehicle waits near their exit, a defence on the enemy side (a turret or an acid spitter by the cave), or the wave switches to another entrance.
 - Destructible obstacles and shooting through obstacles.
 - Vehicle respawn as a special attribute or ability.
 - Monetization: ads, subscriptions, gems and the daily shop.

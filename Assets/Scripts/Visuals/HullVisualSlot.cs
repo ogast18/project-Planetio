@@ -179,28 +179,8 @@ public class HullVisualSlot : MonoBehaviour
             return;
         }
 
-        bool found = false;
-        Bounds b = new Bounds();
-        Matrix4x4 toRoot = vehicleRoot.worldToLocalMatrix;
-        Transform skip = Current != null && Current.PlaceholderTurret ? Current.PlaceholderTurret.transform : null;
-
-        foreach (MeshFilter mf in model.GetComponentsInChildren<MeshFilter>())
-        {
-            if (mf.sharedMesh == null) continue;
-            if (skip != null && mf.transform.IsChildOf(skip)) continue;
-
-            Bounds mb = mf.sharedMesh.bounds;
-            Matrix4x4 m = toRoot * mf.transform.localToWorldMatrix;
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 corner = mb.center + Vector3.Scale(mb.extents,
-                    new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
-                Vector3 p = m.MultiplyPoint3x4(corner);
-                if (!found) { b = new Bounds(p, Vector3.zero); found = true; }
-                else b.Encapsulate(p);
-            }
-        }
-        if (!found) return;
+        GameObject skip = Current != null ? Current.PlaceholderTurret : null;
+        if (!HullVisual.MeshBounds(model, vehicleRoot, skip, out Bounds b)) return;
 
         // Keep the bottom a little above the ground.
         float groundLocalY = (groundWorldY - driveY) / Mathf.Max(0.0001f, vehicleRoot.lossyScale.y);

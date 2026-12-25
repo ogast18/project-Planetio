@@ -38,6 +38,8 @@ public class Health : MonoBehaviour
     // Set while an enemy is still coming out of its entrance (see Emerger): alive and counted, but nothing
     // targets it or can hurt it (Kill still does).
     [NonSerialized] public bool untouchable;
+    // Set until it is really out. In the visible part of a cave it is still emerging, but can already be hurt.
+    [NonSerialized] public bool emerging;
     public bool IsAlive => Current > 0f;
     public event Action<Health> Died;
     public event Action<float> Damaged;    // fires with the damage really applied (after armor), also on the killing hit
@@ -72,7 +74,7 @@ public class Health : MonoBehaviour
             transform.localScale = baseScale;
         }
     }
-    void OnDisable() { All.Remove(this); untouchable = false; }
+    void OnDisable() { All.Remove(this); untouchable = emerging = false; }
 
     void Start()
     {

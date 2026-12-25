@@ -18,6 +18,12 @@ public class LaserTurretVisual : TurretVisual
 
     float baseWidth = 1f;
 
+    // Light where the beam hits.
+    const float HitLightIntensity = 3f;
+    const float HitLightRange = 3f;
+    const float HitLightPullBack = 0.3f;   // metres back towards the muzzle, so it lights the face of what is hit
+    GlowLight hitLight;
+
     // For DimWithCharge: the glowing material slots of the model and their own colours.
     List<(MeshRenderer renderer, int slot, Color color)> glowing;
     MaterialPropertyBlock dimBlock;
@@ -40,6 +46,9 @@ public class LaserTurretVisual : TurretVisual
             baseWidth = beam.widthMultiplier;
             beam.enabled = false;
             for (int i = 0; i < zaps.Length; i++) zaps[i] = NewZap();
+
+            hitLight = GlowLight.Add(transform, transform.position, Vfx.Energy, HitLightIntensity, HitLightRange);
+            hitLight.Level = 0f;
         }
     }
 
@@ -64,6 +73,7 @@ public class LaserTurretVisual : TurretVisual
     {
         base.OnFireStop();
         if (beam) beam.enabled = false;
+        if (hitLight) hitLight.Level = 0f;
         if (impact) impact.Stop();
     }
 
@@ -77,6 +87,7 @@ public class LaserTurretVisual : TurretVisual
         if (!Weapon.IsFiring)
         {
             if (beam.enabled) beam.enabled = false;
+            hitLight.Level = 0f;
             return;
         }
 
@@ -87,6 +98,9 @@ public class LaserTurretVisual : TurretVisual
         beam.SetPosition(0, start);
         beam.SetPosition(1, end);
         beam.widthMultiplier = baseWidth * (1f + Mathf.Sin(Time.time * pulseSpeed) * pulseAmount);
+
+        hitLight.transform.position = Vector3.MoveTowards(end, start, HitLightPullBack);
+        hitLight.Level = 1f;
 
         if (impact)
         {

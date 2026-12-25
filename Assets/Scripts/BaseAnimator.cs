@@ -31,6 +31,18 @@ public class BaseAnimator : MonoBehaviour
     const float LampHeight = 0.5f;           // of the lamp above Base_Siren's origin (the roof)
     static readonly Color Amber = new Color(1f, 0.65f, 0.2f, 0.7f);
 
+    // Lights (GlowLight scales them by the graphics setting)
+    static readonly Color HullLightColor = new Color(1f, 0.65f, 0.25f);   // tiers 1-2; tier 3 is cyan
+    const float HullLightIntensity = 3.5f;
+    const float HullLightRange = 5f;
+    const float TopHullLightIntensity = 6f;
+    const float TopHullLightRange = 7f;
+    const float HullLightForward = 2.7f;     // metres in front of the base's centre (its -Z), just outside the hull
+    const float HullLightHeight = 1f;
+    const float SirenLightIntensity = 8f;
+    const float SirenLightRange = 6f;
+    const float SirenLightDim = 0.25f;       // share of the intensity between two flashes
+
     // Idle
     const float DishSpin = 40f;
     const float BeaconPeriod = 1.2f;
@@ -46,6 +58,7 @@ public class BaseAnimator : MonoBehaviour
     Texture2D lineTex;
     LineRenderer beam;
     Transform sweepPivot;
+    GlowLight hullLight, sirenLight;
 
     // Parts of the current model and modules (null = not there).
     Transform tool, toolMuzzle, boom, boomMuzzle, siren, dish;
@@ -104,6 +117,7 @@ public class BaseAnimator : MonoBehaviour
             AddGlow(siren, sirenGlow);
         }
         if (sweepPivot != null) sweepPivot.gameObject.SetActive(false);
+        BuildLights(model);
 
         for (int i = 0; i < modules.Count; i++)
         {
@@ -122,6 +136,24 @@ public class BaseAnimator : MonoBehaviour
             if (attributes[i].idleGlow == BaseAttribute.IdleGlow.Reactor) AddGlow(module, reactorGlow);
             else if (attributes[i].idleGlow == BaseAttribute.IdleGlow.Beacon) AddGlow(module, beaconGlow);
         }
+    }
+
+    // Made again with every model, as the colour depends on the tier and the siren's place on the model.
+    void BuildLights(Transform model)
+    {
+        if (hullLight != null) Destroy(hullLight.gameObject);
+        if (sirenLight != null) Destroy(sirenLight.gameObject);
+        hullLight = sirenLight = null;
+        if (model == null) return;
+
+        bool top = playerBase.tier >= BaseStats.MaxTier;
+        Vector3 front = transform.position + transform.rotation * new Vector3(0f, HullLightHeight, -HullLightForward);
+        hullLight = GlowLight.Add(transform, front, top ? Vfx.Energy : HullLightColor,
+                                  top ? TopHullLightIntensity : HullLightIntensity, top ? TopHullLightRange : HullLightRange);
+
+        if (siren == null) return;
+        sirenLight = GlowLight.Add(transform, siren.position + transform.up * LampHeight, Amber, SirenLightIntensity, SirenLightRange);
+        sirenLight.Level = 0f;
     }
 
     static Transform FindSuffix(Transform root, string suffix)
@@ -216,6 +248,7 @@ public class BaseAnimator : MonoBehaviour
     {
         float dt = Time.deltaTime;
         bool alive = playerBase.Health.IsAlive;
+        if (hullLight != null) hullLight.Level = alive ? 1f : 0f;
         Siren(alive && RepairZoneDisplay.ReturnZoneOn, dt);
 
         if (!alive)
@@ -318,6 +351,7 @@ public class BaseAnimator : MonoBehaviour
         if (!on)
         {
             SetGlow(sirenGlow, SirenDim);   // every frame: HealGlow clears the block when a heal ends, which would light the lamp
+            if (sirenLight != null) sirenLight.Level = 0f;
             return;
         }
 
@@ -325,7 +359,9 @@ public class BaseAnimator : MonoBehaviour
         Quaternion spin = transform.rotation * Quaternion.Euler(0f, sirenAngle, 0f);
         siren.rotation = spin * sirenRest;
         if (sweepPivot != null) sweepPivot.SetPositionAndRotation(siren.position + transform.up * LampHeight, spin);
-        SetGlow(sirenGlow, 1f + 1.5f * Mathf.Max(0f, Mathf.Sin(Time.time * SirenFlashSpeed)));
+        float flash = Mathf.Max(0f, Mathf.Sin(Time.time * SirenFlashSpeed));
+        SetGlow(sirenGlow, 1f + 1.5f * flash);
+        if (sirenLight != null) sirenLight.Level = Mathf.Lerp(SirenLightDim, 1f, flash);
 
         if (Time.time >= nextSirenSound)
         {

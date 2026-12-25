@@ -1,7 +1,8 @@
 using UnityEngine;
 
 // Brings a new enemy into the arena by script: out of a cave or a nest (see Entrance), or out of a drop pod
-// (DropPod). Meanwhile it is alive and counted but untouchable: its brain and colliders are off and its body is
+// (DropPod). Meanwhile it is alive and counted but untouchable (in a cave: until it comes into view): its brain and
+// colliders are off and its body is
 // kinematic, so it walks through the barrier. EnemyVisual animates it from how it moves, as always.
 // Added to a pooled enemy the first time it needs it and reused after that.
 [DefaultExecutionOrder(-10)]                     // moves before EnemyVisual reads the position
@@ -25,13 +26,15 @@ public class Emerger : MonoBehaviour
 
     Entrance entrance;
     Vector3 start, forward, target;
-    float travelled, holdAt, exitAt, speed, delay, waited, timer, height, startHeight;
+    float travelled, holdAt, exitAt, exposeAt, speed, delay, waited, timer, height, startHeight;
     bool barShown, shown = true;
 
     // Changes every time the enemy is switched off, so a drop pod can tell its passenger is gone.
     public int Life { get; private set; }
     public float Radius => health.radius;
     public float Travelled => travelled;
+    // Where it leaves its entrance or pod, inside the arena.
+    public Vector3 ExitPoint => mode == Mode.Lane ? At(exitAt) : mode == Mode.Free ? target : transform.position;
 
     public static Emerger For(GameObject enemy)
     {
@@ -53,7 +56,7 @@ public class Emerger : MonoBehaviour
     // Takes the enemy out of the game until Release.
     void Hold()
     {
-        health.untouchable = true;
+        health.untouchable = health.emerging = true;
         controller.enabled = false;
         body.isKinematic = true;
         body.interpolation = RigidbodyInterpolation.None;   // moved through the transform
@@ -71,7 +74,7 @@ public class Emerger : MonoBehaviour
         if (entrance != null) entrance.Leave(this);
         entrance = null;
         Show(true);
-        health.untouchable = false;
+        health.untouchable = health.emerging = false;
         body.isKinematic = false;
         body.interpolation = RigidbodyInterpolation.Interpolate;
         foreach (Collider c in colliders) c.enabled = true;
@@ -111,6 +114,7 @@ public class Emerger : MonoBehaviour
         transform.rotation = Quaternion.LookRotation(forward);
         travelled = 0f;
         holdAt = from.HoldDistance;
+        exposeAt = from.ExposeDistance;
         exitAt = from.ExitDistance(health.radius);
         speed = controller.stats != null
             ? Mathf.Max(MinSpeed, controller.stats.Get(controller.healthMultiplier, controller.damageMultiplier).speed)
@@ -180,7 +184,13 @@ public class Emerger : MonoBehaviour
         travelled = next;
         transform.position = At(travelled);
 
-        if (!barShown && travelled >= holdAt - 2.5f)
+        if (health.untouchable && travelled >= exposeAt)
+        {
+            health.untouchable = false;
+            foreach (Collider c in colliders) c.enabled = true;   // still kinematic: bullets hit it, the barrier does not stop it
+        }
+
+        if (!barShown && travelled >= Mathf.Min(exposeAt, holdAt - 2.5f))
         {
             barShown = true;
             boss.ShowBar(true);

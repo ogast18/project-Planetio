@@ -154,6 +154,7 @@ MonoBehaviour:
   muzzle: {fileID: 0}
   placeholderTurret: {fileID: 0}
   modelYaw: 180
+  accentLight: {r: 0.3, g: 0.9, b: 1, a: 1}
   leftTrack: {fileID: 0}
   rightTrack: {fileID: 0}
   trackHalfWidth: 1.37

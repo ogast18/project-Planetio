@@ -203,7 +203,7 @@ public class EnemySpawner : MonoBehaviour
         for (int i = 0; i < Health.All.Count; i++)
         {
             Health h = Health.All[i];
-            if (h.team == Team.Neutral || !h.IsAlive || h.untouchable) continue;
+            if (h.team == Team.Neutral || !h.IsAlive || h.emerging) continue;
 
             float x = pos.x - h.transform.position.x, z = pos.z - h.transform.position.z, clear = h.radius + own;
             if (x * x + z * z < clear * clear) return false;

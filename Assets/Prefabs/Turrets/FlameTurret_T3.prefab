@@ -5283,4 +5283,7 @@ MonoBehaviour:
   recoilDistance: 0.12
   recoilTime: 0.18
   muzzleFlash: {fileID: 0}
+  accentLight: {r: 0.3, g: 0.9, b: 1, a: 1}
+  accentIntensity: 1.5
+  accentRange: 2
   flame: {fileID: 4199000888129180186}

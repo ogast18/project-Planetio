@@ -143,7 +143,7 @@ public class Boss : MonoBehaviour
 
     void Update()
     {
-        if (health == null || !health.IsAlive || health.untouchable) return;   // still walking out of its cave
+        if (health == null || !health.IsAlive || health.emerging) return;   // still walking out of its cave
 
         float dt = Time.deltaTime;
 

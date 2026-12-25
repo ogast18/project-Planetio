@@ -111,6 +111,7 @@ MonoBehaviour:
   muzzle: {fileID: 0}
   placeholderTurret: {fileID: 0}
   modelYaw: 180
+  accentLight: {r: 0.3, g: 0.9, b: 1, a: 1}
   steerPivotLeft: {fileID: 6985872291950975836}
   steerPivotRight: {fileID: 8483365448223738681}
   wheelBase: 2.3

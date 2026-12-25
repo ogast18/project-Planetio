@@ -52,6 +52,9 @@ MonoBehaviour:
   recoilDistance: 0.2
   recoilTime: 0.7
   muzzleFlash: {fileID: 0}
+  accentLight: {r: 0.3, g: 0.9, b: 1, a: 1}
+  accentIntensity: 1.5
+  accentRange: 2
 --- !u!1 &2461674996066661177
 GameObject:
   m_ObjectHideFlags: 0

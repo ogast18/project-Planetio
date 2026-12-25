@@ -2,7 +2,7 @@ using UnityEngine;
 
 // Moves the lander base's door and four legs, and makes its thruster flames and landing dust. The pieces are
 // found by name, so an old base model without them simply does nothing. No Update: BasePlacement drives it.
-// The effects use the shared materials "VfxParticle" (flames) and "GroundFx" (dust); without them nothing is shown.
+// The effects use the shared materials of Vfx; without them nothing is shown.
 public class LanderBaseVisual : MonoBehaviour
 {
     [Tooltip("How far the legs fold up in flight, in degrees around the local X axis")]
@@ -105,7 +105,7 @@ public class LanderBaseVisual : MonoBehaviour
 
     void BuildFlames()
     {
-        Material mat = Resources.Load<Material>("VfxParticle");
+        Material mat = Vfx.FireMaterial;
         if (mat == null) return;
 
         flames = new ParticleSystem[nozzles.Length];
@@ -134,6 +134,7 @@ public class LanderBaseVisual : MonoBehaviour
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 8f;
             shape.radius = 0.15f;
+            Vfx.UseTile(ps, Vfx.GlowTile);
 
             var fade = ps.colorOverLifetime;
             fade.enabled = true;
@@ -150,10 +151,11 @@ public class LanderBaseVisual : MonoBehaviour
     {
         if (dust == null)
         {
-            Material mat = Resources.Load<Material>("GroundFx");
+            Material mat = Vfx.SmokeMaterial;
             if (mat == null) return false;
 
             dust = NewParticles("LandingDust", mat);
+            Vfx.UseTile(dust, Vfx.CloudTile);
             dust.transform.rotation = Quaternion.identity;
 
             PlanetDef planet = MapBuilder.CurrentPlanet();

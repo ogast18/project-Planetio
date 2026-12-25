@@ -174,12 +174,17 @@ MonoBehaviour:
   recoilDistance: 0.15
   recoilTime: 0.1
   muzzleFlash: {fileID: 0}
+  accentLight: {r: 0.3, g: 0.9, b: 1, a: 1}
+  accentIntensity: 1.5
+  accentRange: 2
   spinPart: {fileID: 6501681221319315049}
   maxSpinSpeed: 1080
   spinUpTime: 0.4
   spinDownTime: 0.8
   keepSpinningFor: 0.2
   invertSpin: 0
+  glowColor: {r: 0.45, g: 0.012, b: 0.006, a: 1}
+  maxMix: 0.7
 --- !u!1 &8906485760716509136
 GameObject:
   m_ObjectHideFlags: 0

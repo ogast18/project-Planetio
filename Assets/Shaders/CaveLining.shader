@@ -1,4 +1,4 @@
-// The inside of a cave mouth: unlit vertex colours that fade to black with depth. The floor patch is drawn as a
+// The inside of a cave mouth: unlit vertex colours that darken with depth. The floor patch is drawn as a
 // shadow over the real ground, so the sand runs on into the cave with no edge.
 Shader "Planetio/CaveLining"
 {
@@ -6,7 +6,7 @@ Shader "Planetio/CaveLining"
     {
         _Boost ("Brightness", Float) = 1
         _Front ("Hide walls in front of this z (model space)", Float) = 100
-        _Shade ("Depth at which the floor is black (m)", Float) = 3
+        _Shade ("Depth at which the floor is darkest (m)", Float) = 3
     }
     SubShader
     {
@@ -48,7 +48,7 @@ Shader "Planetio/CaveLining"
             half4 Frag(Varyings i) : SV_Target
             {
                 if (IsFloor(i.positionOS))
-                    return half4(MixFog(half3(0, 0, 0), i.fog), smoothstep(0, _Shade, -i.positionOS.z));
+                    return half4(MixFog(half3(0.03, 0.021, 0.014), i.fog), 0.94 * smoothstep(-1.5, _Shade, -i.positionOS.z));
                 // The front of the walls would stand out as a thin sheet before the rock.
                 clip(_Front - i.positionOS.z);
                 // Warm like the sand around it.

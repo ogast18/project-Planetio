@@ -36,6 +36,10 @@ public class PerformanceSettings : MonoBehaviour
     static readonly float[] ShadowDistances = { 0f, 42f, 42f };   // 0 = no shadows; the follow camera sees ground up to ~40 m away
     static readonly int[] ShadowMapSizes = { 1024, 1024, 2048 };
     const float OverviewShadowDistance = 85f;                      // the whole-map view looks from much farther
+    static readonly int[] AdditionalLights = { 1, 4, 8 };         // glow lights one object can take; LOW has none on (URP's minimum is kept at 1)
+
+    // Raised after a graphics level is applied, so glow lights follow it without checking every frame.
+    public static event System.Action GraphicsChanged;
 
     // The camera is showing the whole map (base placement), so shadows must reach farther.
     public static bool Overview
@@ -55,6 +59,7 @@ public class PerformanceSettings : MonoBehaviour
     {
         urp = null;
         overview = false;
+        GraphicsChanged = null;
 #if UNITY_EDITOR
         original = null;
 #endif
@@ -86,7 +91,9 @@ public class PerformanceSettings : MonoBehaviour
         urp.msaaSampleCount = MsaaSamples[g];
         urp.mainLightShadowmapResolution = ShadowMapSizes[g];
         urp.supportsHDR = g > 0;        // bloom and tonemapping need it (MEDIUM and HIGH)
+        urp.maxAdditionalLightsCount = AdditionalLights[g];
         ApplyShadowDistance();
+        GraphicsChanged?.Invoke();
     }
 
     static void ApplyShadowDistance()
