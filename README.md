@@ -140,7 +140,7 @@ What is left for the demo, in order:
    - **Drop pods** with a growing shadow on the ground: the enemies the Warlord calls.
    - Status: caves, scrap heaps and drop pods were tested, the pods on a phone in level 3. Left: retest a pod that lands next to a wall (its Warrior once walked through it), make the caves look better (flat black inside, hard edge on the sand, angular rocks), make the dust visible, put cover scrap back in level 3, check LOW graphics.
    - Later planets: burrowing out of the ground, climbing over a cliff edge, a transport with a ramp, coming out of the sea, organic nests.
-3. **Safe save file:** a crash, a kill or a full disk while saving must not lose progress. Write to a temporary file first, then swap it in and keep the previous save as a backup. If the save cannot be read, load the backup instead of starting over.
+3. **Safe save file (done, not yet tested on a phone):** a crash, a kill or a full disk while saving must not lose progress. Write to a temporary file first, then swap it in and keep the previous save as a backup. If the save cannot be read, load the backup instead of starting over.
 4. **Camera look-ahead (done, tested on a phone):** the camera shifts a little towards where the turret points, slowly and smoothly, so the player sees more of what they aim at. It stays inside the map limits. Shift distance and speed are tunable.
 5. **First phone test (done):** almost a steady 60 FPS on HIGH on a Galaxy S24 Ultra, with a development build. That is a high-end phone, so a mid-range one still has to be tested.
 6. **Missing sounds:** menu and battle music, victory, defeat, boss roar, small explosion, alien death.

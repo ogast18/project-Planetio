@@ -5,6 +5,7 @@ using UnityEngine;
 
 // What the player owns for good: materials, unlocked blueprints, item levels, the 5 loadouts, level progress and captured planets.
 // Saved as JSON in the persistent data folder. Loaded the first time it is used.
+// Each save goes to a temp file first and the previous save is kept as a backup, so a crash or a full disk loses nothing.
 // With no save file yet (or an old one without item levels), the starter blueprints from LootSettings are owned
 // and built at the first level of their tier, and all 5 loadouts use the first starter hull and turret.
 public static class Inventory
@@ -63,6 +64,7 @@ public static class Inventory
     static readonly Dictionary<string, long> planets = new Dictionary<string, long>();   // captured planet id -> last claim (UTC ticks)
     static int selectedLoadout;
     static bool loaded;
+    static bool mainGood;   // the file at Path is known to be readable (we loaded it or wrote it)
 
     public static LoadoutData Loadout(int i)
     {
@@ -87,12 +89,14 @@ public static class Inventory
     public static void SetLastClaim(PlanetDef p, long ticks) { Load(); planets[p.id] = ticks; }
 
     static string Path => System.IO.Path.Combine(Application.persistentDataPath, "inventory.json");
+    static string Backup => Path + ".bak";
+    static string Temp => Path + ".tmp";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         materials.Clear(); blueprints.Clear(); levels.Clear(); loadouts.Clear(); completedLevels.Clear(); planets.Clear();
-        selectedLoadout = 0; loaded = false;
+        selectedLoadout = 0; loaded = false; mainGood = false;
     }
 
     public static int Count(LootMaterial m)
@@ -151,8 +155,48 @@ public static class Inventory
         data.selectedLoadout = selectedLoadout;
         data.completedLevels.AddRange(completedLevels);
         foreach (var kv in planets) data.planets.Add(new PlanetEntry { id = kv.Key, lastClaim = kv.Value });
-        try { File.WriteAllText(Path, JsonUtility.ToJson(data)); }
+        try
+        {
+            // Write the whole save next to the real one first: if this fails, the old save is still untouched.
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(data));
+            using (var file = new FileStream(Temp, FileMode.Create))
+            {
+                file.Write(bytes, 0, bytes.Length);
+                file.Flush(true);   // on the disk, not just in the OS cache, before it replaces anything
+            }
+            if (File.Exists(Path))
+            {
+                // Only a readable save may become the backup, so a broken one never replaces a good backup.
+                if (mainGood)
+                {
+                    File.Delete(Backup);
+                    File.Move(Path, Backup);
+                }
+                else File.Delete(Path);
+            }
+            // With no file at Path the backup is left alone: it may be the only copy after a crash between the moves.
+            File.Move(Temp, Path);
+            mainGood = true;
+        }
         catch (Exception e) { Debug.LogWarning("Could not save inventory: " + e.Message); }
+    }
+
+    // False if the file is missing or cannot be read.
+    static bool TryRead(string path, out Data data)
+    {
+        data = null;
+        if (!File.Exists(path)) return false;
+        try
+        {
+            data = JsonUtility.FromJson<Data>(File.ReadAllText(path));
+            if (data == null) throw new InvalidDataException("the file is empty");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Could not read " + System.IO.Path.GetFileName(path) + ": " + e.Message);
+            return false;
+        }
     }
 
     static void Load()
@@ -162,35 +206,21 @@ public static class Inventory
 
         bool hasLevels = false;
         string oldHull = null, oldTurret = null;
-        try
+        if (TryRead(Path, out Data data)) mainGood = true;
+        // The temp file is only left behind by a save that was cut short, and if it is whole it is the newest.
+        else if (TryRead(Temp, out data) || TryRead(Backup, out data)) Debug.LogWarning("Inventory restored from the temp or backup save.");
+        if (data != null)
         {
-            if (File.Exists(Path))
-            {
-                Data data = JsonUtility.FromJson<Data>(File.ReadAllText(Path));
-                foreach (Entry e in data.materials) materials[e.id] = e.count;
-                foreach (string id in data.blueprints) blueprints.Add(id);
-                foreach (Entry e in data.levels) levels[e.id] = e.count;
-                loadouts.AddRange(data.loadouts);
-                selectedLoadout = data.selectedLoadout;
-                foreach (string id in data.completedLevels) completedLevels.Add(id);
-                foreach (PlanetEntry e in data.planets) planets[e.id] = e.lastClaim;
-                oldHull = data.selectedHull;
-                oldTurret = data.selectedTurret;
-                hasLevels = data.levels.Count > 0;
-            }
-        }
-        catch (Exception e)
-        {
-            Debug.LogWarning("Inventory file is corrupt, starting fresh: " + e.Message);
-            materials.Clear();
-            blueprints.Clear();
-            levels.Clear();
-            loadouts.Clear();
-            completedLevels.Clear();
-            planets.Clear();
-            selectedLoadout = 0;
-            oldHull = oldTurret = null;
-            hasLevels = false;
+            foreach (Entry e in data.materials) materials[e.id] = e.count;
+            foreach (string id in data.blueprints) blueprints.Add(id);
+            foreach (Entry e in data.levels) levels[e.id] = e.count;
+            loadouts.AddRange(data.loadouts);
+            selectedLoadout = data.selectedLoadout;
+            foreach (string id in data.completedLevels) completedLevels.Add(id);
+            foreach (PlanetEntry e in data.planets) planets[e.id] = e.lastClaim;
+            oldHull = data.selectedHull;
+            oldTurret = data.selectedTurret;
+            hasLevels = data.levels.Count > 0;
         }
 
         // No save, or a save from before item levels existed: the starters are owned and built.
@@ -221,7 +251,10 @@ public static class Inventory
     // Deletes the save and starts over (the starters again). Also the editor menu item below.
     public static void ResetProgress()
     {
-        if (File.Exists(Path)) File.Delete(Path);
+        // The backup and temp too, or the old progress would come back from them.
+        File.Delete(Path);
+        File.Delete(Backup);
+        File.Delete(Temp);
         ResetStatics();
     }
 
