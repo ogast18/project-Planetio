@@ -113,19 +113,32 @@ public class DropPod : MonoBehaviour
         Vector3 spot = walker.transform.position;
         transform.position = new Vector3(spot.x, 0f, spot.z);
 
-        // Steps out away from the boss, facing that way; the petals follow.
+        // Steps out away from the boss, or as close to that as there is an open way; it faces there and the petals follow.
         Vector3 away = spot - summoner;
         away.y = 0f;
         if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
         away.Normalize();
-        transform.rotation = Quaternion.identity;
-        pod.localRotation = Quaternion.LookRotation(away) * model.transform.rotation;
-        stepTo = EnemySpawner.ClearSpawn(spot + away * StepDistance, walker.Radius);
 
+        // Stowed before the search, or IsClear would count the passenger itself. Raised before that: Stow keeps the height.
         passenger = walker;
-        walker.transform.SetPositionAndRotation(spot + Vector3.up * FloorHeight, Quaternion.LookRotation(away));
+        walker.transform.position = spot + Vector3.up * FloorHeight;
         walker.Stow();
         life = walker.Life;
+
+        stepTo = spot;   // walled in: it stays where the pod landed
+        for (int i = 0; i < 8; i++)
+        {
+            // 0, +45, -45, +90, -90, +135, -135, 180 degrees from "away".
+            Vector3 dir = Quaternion.Euler(0f, (i + 1) / 2 * (i % 2 == 1 ? 45f : -45f), 0f) * away;
+            Vector3 to = spot + dir * StepDistance;
+            if (!EnemySpawner.IsClear(to, walker.Radius) || !EnemySpawner.HasClearWay(spot, to, walker.Radius)) continue;
+            stepTo = to;
+            away = dir;
+            break;
+        }
+        transform.rotation = Quaternion.identity;
+        pod.localRotation = Quaternion.LookRotation(away) * model.transform.rotation;
+        walker.transform.rotation = Quaternion.LookRotation(away);
 
         time = 0f;
         landed = stepped = false;

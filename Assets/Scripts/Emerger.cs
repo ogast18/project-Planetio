@@ -226,7 +226,9 @@ public class Emerger : MonoBehaviour
         // Something may have driven onto the spot meanwhile (the vehicle).
         if (timer < FreeTimeout && !EnemySpawner.IsClear(p, health.radius))
         {
-            target = EnemySpawner.ClearSpawn(p, health.radius);
+            // Only a spot it can walk straight to; otherwise it tries again next frame.
+            Vector3 other = EnemySpawner.ClearSpawn(p, health.radius);
+            if (EnemySpawner.HasClearWay(p, other, health.radius)) target = other;
             return;
         }
         Release();

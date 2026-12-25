@@ -211,6 +211,17 @@ public class EnemySpawner : MonoBehaviour
         return true;
     }
 
+    // For an enemy that walks there with its colliders off: a free destination is not enough, it may be behind a wall.
+    public static bool HasClearWay(Vector3 from, Vector3 to, float own)
+    {
+        Vector3 d = to - from;
+        d.y = 0f;
+        int steps = Mathf.Max(1, Mathf.CeilToInt(d.magnitude / Mathf.Max(own, 0.3f)));
+        for (int i = 1; i <= steps; i++)
+            if (!IsOpenGround(from + d * ((float)i / steps), own)) return false;
+        return true;
+    }
+
     // False if it was still overlapping something after the last pass.
     static bool PushOutOfUnits(ref Vector3 pos, float own)
     {
